@@ -1,7 +1,7 @@
 use tauri::State;
 
-use crate::db::dto::AppInfo;
-use crate::db::read;
+use crate::db::dto::{AppInfo, BackupInfo};
+use crate::db::{read, restore};
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -34,4 +34,19 @@ pub async fn backup_database(state: State<'_, AppState>, path: String) -> AppRes
         .execute(&state.pool)
         .await?;
     Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn inspect_backup(path: String) -> AppResult<BackupInfo> {
+    restore::inspect_backup(&path).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stage_restore(state: State<'_, AppState>, path: String) -> AppResult<BackupInfo> {
+    restore::stage_restore(&state.app_data_dir, &path).await
+}
+
+#[tauri::command]
+pub fn restart_app(app: tauri::AppHandle) {
+    app.restart();
 }

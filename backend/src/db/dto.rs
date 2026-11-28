@@ -101,6 +101,11 @@ pub struct ClassListItem {
     pub approved_count: i64,
     pub attendance_pct: Option<f64>,
     pub last_import_at: Option<i64>,
+    pub last_opened_at: Option<i64>,
+    pub pinned: bool,
+    pub archived: bool,
+    pub archived_at: Option<i64>,
+    pub open_count: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,6 +115,9 @@ pub struct ClassDetail {
     pub partials: Vec<PartialInfo>,
     pub imports: Vec<ImportInfo>,
     pub course: CourseAnalysis,
+    pub pinned: bool,
+    pub archived: bool,
+    pub last_opened_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -120,6 +128,15 @@ pub struct AppInfo {
     pub class_count: i64,
     pub student_count: i64,
     pub schema_version: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupInfo {
+    pub class_count: i64,
+    pub student_count: i64,
+    pub partial_count: i64,
+    pub schema_version: i64,
+    pub modified_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]

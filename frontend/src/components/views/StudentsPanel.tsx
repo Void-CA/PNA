@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useDensity } from '../../context/DensityContext';
 import { ArrowUpDown, Search } from 'lucide-react';
 
 import { Badge } from '../ui/badge';
@@ -27,6 +28,9 @@ interface StudentsPanelProps {
 type SortKey = 'name' | 'np1' | 'np2' | 'final' | 'attendance';
 
 export function StudentsPanel({ course, onSelect }: StudentsPanelProps) {
+  const { density } = useDensity();
+  const compact = density === 'compact';
+  const showNeeded = !compact && course.students.some((student) => student.np1 !== null && student.np2 === null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({
     key: 'final',
@@ -96,16 +100,20 @@ export function StudentsPanel({ course, onSelect }: StudentsPanelProps) {
               <TableHead>
                 <SortButton label="Nombre" onClick={() => handleSort('name')} />
               </TableHead>
-              <TableHead className="text-center cursor-pointer" onClick={() => handleSort('np1')}>
-                <SortButton label="P1" onClick={() => handleSort('np1')} center />
-              </TableHead>
-              <TableHead className="text-center cursor-pointer" onClick={() => handleSort('np2')}>
-                <SortButton label="P2" onClick={() => handleSort('np2')} center />
-              </TableHead>
+              {!compact && (
+                <>
+                  <TableHead className="text-center cursor-pointer" onClick={() => handleSort('np1')}>
+                    <SortButton label="P1" onClick={() => handleSort('np1')} center />
+                  </TableHead>
+                  <TableHead className="text-center cursor-pointer" onClick={() => handleSort('np2')}>
+                    <SortButton label="P2" onClick={() => handleSort('np2')} center />
+                  </TableHead>
+                </>
+              )}
               <TableHead className="text-center cursor-pointer" onClick={() => handleSort('final')}>
                 <SortButton label="Final" onClick={() => handleSort('final')} center />
               </TableHead>
-              <TableHead className="text-center">Para P2</TableHead>
+              {showNeeded && <TableHead className="text-center">Para P2</TableHead>}
               <TableHead
                 className="text-center cursor-pointer"
                 onClick={() => handleSort('attendance')}
@@ -120,6 +128,8 @@ export function StudentsPanel({ course, onSelect }: StudentsPanelProps) {
               <StudentRow
                 key={student.carnet}
                 student={student}
+                compact={compact}
+                showNeeded={showNeeded}
                 onClick={() => onSelect(student.carnet)}
               />
             ))}
@@ -138,17 +148,25 @@ export function StudentsPanel({ course, onSelect }: StudentsPanelProps) {
 
 function StudentRow({
   student,
+  compact,
+  showNeeded,
   onClick,
 }: {
   student: CourseStudentSummary;
+  compact: boolean;
+  showNeeded: boolean;
   onClick: () => void;
 }) {
   return (
     <TableRow className="cursor-pointer hover:bg-indigo-50/40" onClick={onClick}>
       <TableCell className="font-mono text-xs text-slate-500">{student.carnet}</TableCell>
       <TableCell className="font-semibold text-slate-800">{student.name}</TableCell>
-      <TableCell className="text-center font-mono">{fmtScore(student.np1)}</TableCell>
-      <TableCell className="text-center font-mono">{fmtScore(student.np2)}</TableCell>
+      {!compact && (
+        <>
+          <TableCell className="text-center font-mono">{fmtScore(student.np1)}</TableCell>
+          <TableCell className="text-center font-mono">{fmtScore(student.np2)}</TableCell>
+        </>
+      )}
       <TableCell className="text-center">
         <span
           className={`font-black ${
@@ -162,11 +180,13 @@ function StudentRow({
           {fmtScore(student.final_grade)}
         </span>
       </TableCell>
-      <TableCell className="text-center text-xs text-slate-500">
-        {student.np1 !== null && student.np2 === null
-          ? needsLabel(student.points_needed_in_p2)
-          : '—'}
-      </TableCell>
+      {showNeeded && (
+        <TableCell className="text-center text-xs text-slate-500">
+          {student.np1 !== null && student.np2 === null
+            ? needsLabel(student.points_needed_in_p2)
+            : '—'}
+        </TableCell>
+      )}
       <TableCell className="text-center font-mono text-xs">
         {fmtPercent(student.attendance_pct, 1)}
       </TableCell>

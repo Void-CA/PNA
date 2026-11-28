@@ -47,8 +47,8 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
                   <div className="text-sm font-semibold text-slate-800 truncate">
                     {assignment.path.split(/[\\/]/).pop()}
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">
-                    {assignment.path}
+                  <div className="text-[10px] text-slate-400">
+                    Archivo de origen
                   </div>
                 </div>
                 <Badge variant="secondary">{partialLabel(assignment.partial_ordinal)}</Badge>
@@ -93,7 +93,6 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
                 <TableHead>Archivo</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Importado</TableHead>
-                <TableHead>Ruta</TableHead>
                 <TableHead className="text-right">Acción</TableHead>
               </TableRow>
             </TableHeader>
@@ -110,9 +109,6 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
                   </TableCell>
                   <TableCell className="text-xs text-slate-500">
                     {fmtDate(item.imported_at)}
-                  </TableCell>
-                  <TableCell className="text-[10px] text-slate-400 font-mono max-w-[280px] truncate">
-                    {item.stored_path ?? '—'}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

@@ -21,8 +21,8 @@
         "title": "PNA - Procesador de Notas y Asistencias",
         "width": 1280,
         "height": 800,
-        "minWidth": 1024,
-        "minHeight": 700
+        "minWidth": 960,
+        "minHeight": 540
       }
     ],
     "security": {

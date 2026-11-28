@@ -87,7 +87,7 @@ async fn imports_and_reloads_a_full_class() {
     assert_eq!(first.official_final, Some(54.0));
     assert!(first.attendance_pct.is_some());
 
-    let classes = read::load_class_list(&pool).await.unwrap();
+    let classes = read::load_class_list(&pool, "active").await.unwrap();
     assert_eq!(classes.len(), 1);
     assert_eq!(classes[0].student_count, 31);
     assert_eq!(classes[0].partial_count, 2);
@@ -134,7 +134,7 @@ async fn quick_check_does_not_persist() {
     assert!(result.courses[0].class_group_id.is_none());
     assert_eq!(result.courses[0].course.class.student_count, 31);
 
-    let classes = read::load_class_list(&pool).await.unwrap();
+    let classes = read::load_class_list(&pool, "active").await.unwrap();
     assert!(classes.is_empty());
 
     std::fs::remove_dir_all(dir).ok();
@@ -157,7 +157,7 @@ async fn reimport_is_idempotent() {
         .unwrap();
     }
 
-    let classes = read::load_class_list(&pool).await.unwrap();
+    let classes = read::load_class_list(&pool, "active").await.unwrap();
     assert_eq!(classes.len(), 1);
     assert_eq!(classes[0].student_count, 31);
 
@@ -246,7 +246,7 @@ async fn delete_class_removes_data() {
         .await
         .unwrap();
 
-    let classes = read::load_class_list(&pool).await.unwrap();
+    let classes = read::load_class_list(&pool, "active").await.unwrap();
     assert!(classes.is_empty());
 
     let partial_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM partials")
@@ -375,6 +375,100 @@ async fn generated_backup_is_readable() {
         .unwrap();
     let class_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM class_groups")
         .fetch_one(&backup_pool)
+        .await
+        .unwrap();
+    assert_eq!(class_count, 1);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn class_lifecycle_pin_archive_and_touch() {
+    use pna_lib::db::classes;
+
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_id = result.courses[0].class_group_id.unwrap();
+
+    classes::set_pinned(&pool, class_id, true).await.unwrap();
+    classes::touch(&pool, class_id).await.unwrap();
+    let active = read::load_class_list(&pool, "active").await.unwrap();
+    assert_eq!(active.len(), 1);
+    assert!(active[0].pinned);
+    assert!(active[0].last_opened_at.is_some());
+    assert_eq!(active[0].open_count, 1);
+
+    classes::set_archived(&pool, class_id, true).await.unwrap();
+    assert!(read::load_class_list(&pool, "active")
+        .await
+        .unwrap()
+        .is_empty());
+    let archived = read::load_class_list(&pool, "archived").await.unwrap();
+    assert_eq!(archived.len(), 1);
+    assert!(archived[0].archived);
+    assert!(!archived[0].pinned);
+
+    classes::set_archived(&pool, class_id, false).await.unwrap();
+    let active = read::load_class_list(&pool, "active").await.unwrap();
+    assert_eq!(active.len(), 1);
+    assert!(!active[0].archived);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn backup_can_be_inspected_and_staged() {
+    use pna_lib::db::restore;
+
+    let (pool, dir) = database().await;
+    import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+
+    let backup_path = dir.join("backup.db");
+    sqlx::query("VACUUM INTO ?")
+        .bind(backup_path.to_string_lossy().to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let info = restore::inspect_backup(backup_path.to_string_lossy().as_ref())
+        .await
+        .unwrap();
+    assert_eq!(info.class_count, 1);
+    assert_eq!(info.student_count, 31);
+    assert_eq!(info.partial_count, 2);
+
+    restore::stage_restore(&dir, backup_path.to_string_lossy().as_ref())
+        .await
+        .unwrap();
+    assert!(dir.join("pna.db.restore").exists());
+
+    pool.close().await;
+    let applied = restore::apply_pending_restore(&dir).await.unwrap();
+    assert!(applied);
+
+    let reopened = Sqlite::pool(dir.join("pna.db").to_string_lossy().as_ref())
+        .await
+        .unwrap();
+    let class_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM class_groups")
+        .fetch_one(&reopened)
         .await
         .unwrap();
     assert_eq!(class_count, 1);

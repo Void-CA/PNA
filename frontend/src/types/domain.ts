@@ -195,6 +195,9 @@ export interface ClassDetail {
   partials: PartialInfo[];
   imports: ImportInfo[];
   course: CourseAnalysis;
+  pinned: boolean;
+  archived: boolean;
+  last_opened_at: number | null;
 }
 
 export interface ClassListItem {
@@ -211,6 +214,11 @@ export interface ClassListItem {
   approved_count: number;
   attendance_pct: number | null;
   last_import_at: number | null;
+  last_opened_at: number | null;
+  pinned: boolean;
+  archived: boolean;
+  archived_at: number | null;
+  open_count: number;
 }
 
 export interface DuplicateInfo {
@@ -301,3 +309,14 @@ export interface AttendanceSheet {
   sessions: AttendanceSessionDto[];
   students: AttendanceSheetStudent[];
 }
+
+export interface BackupInfo {
+  class_count: number;
+  student_count: number;
+  partial_count: number;
+  schema_version: number;
+  modified_at: number | null;
+}
+
+export type ClassScope = 'active' | 'archived' | 'all';
+export type Density = 'comfortable' | 'compact';

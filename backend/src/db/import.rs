@@ -807,8 +807,9 @@ async fn upsert_class_group(
 ) -> AppResult<i64> {
     let (id,): (i64,) = sqlx::query_as(
         "INSERT INTO class_groups \
-         (period_id, course_id, group_label, year_label, program_label, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?) \
+         (period_id, course_id, group_label, year_label, program_label, \
+          pinned, archived_at, last_opened_at, open_count, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) \
          ON CONFLICT(period_id, course_id, group_label) DO UPDATE SET \
             year_label = COALESCE(excluded.year_label, class_groups.year_label), \
             program_label = COALESCE(excluded.program_label, class_groups.program_label), \

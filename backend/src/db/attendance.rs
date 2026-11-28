@@ -177,10 +177,13 @@ pub async fn create_session(
     .execute(pool)
     .await
     .map_err(|error| {
-        AppError::new(
-            "session_conflict",
-            format!("No se pudo crear la sesión: {error}"),
-        )
+        eprintln!("[pna] create session error: {error:?}");
+        let message = if error.to_string().contains("UNIQUE") {
+            "Ya existe una sesión con esa fecha."
+        } else {
+            "No se pudo crear la sesión. Intenta de nuevo."
+        };
+        AppError::new("session_conflict", message)
     })?;
 
     load_sheet(pool, partial_id).await
@@ -212,10 +215,13 @@ pub async fn update_session(
         .execute(pool)
         .await
         .map_err(|error| {
-            AppError::new(
-                "session_conflict",
-                format!("No se pudo actualizar la sesión: {error}"),
-            )
+            eprintln!("[pna] update session error: {error:?}");
+            let message = if error.to_string().contains("UNIQUE") {
+                "Ya existe una sesión con esa fecha."
+            } else {
+                "No se pudo actualizar la sesión. Intenta de nuevo."
+            };
+            AppError::new("session_conflict", message)
         })?;
 
     load_sheet(pool, partial_id).await

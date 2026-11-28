@@ -1,8 +1,9 @@
 use std::fs;
 
+use chrono::Utc;
 use sqlx::SqlitePool;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 
 /// Elimina una clase y todos sus datos asociados.
 ///
@@ -27,4 +28,63 @@ pub async fn delete_class(pool: &SqlitePool, class_group_id: i64) -> AppResult<(
     }
 
     Ok(())
+}
+
+pub async fn set_pinned(pool: &SqlitePool, class_group_id: i64, pinned: bool) -> AppResult<()> {
+    let result = sqlx::query("UPDATE class_groups SET pinned = ?, updated_at = ? WHERE id = ?")
+        .bind(pinned)
+        .bind(now_ms())
+        .bind(class_group_id)
+        .execute(pool)
+        .await?;
+
+    ensure_found(result.rows_affected())
+}
+
+pub async fn set_archived(pool: &SqlitePool, class_group_id: i64, archived: bool) -> AppResult<()> {
+    let now = now_ms();
+    let result = if archived {
+        sqlx::query(
+            "UPDATE class_groups SET archived_at = ?, pinned = 0, updated_at = ? WHERE id = ?",
+        )
+        .bind(now)
+        .bind(now)
+        .bind(class_group_id)
+        .execute(pool)
+        .await?
+    } else {
+        sqlx::query(
+            "UPDATE class_groups SET archived_at = NULL, last_opened_at = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(now)
+        .bind(now)
+        .bind(class_group_id)
+        .execute(pool)
+        .await?
+    };
+
+    ensure_found(result.rows_affected())
+}
+
+pub async fn touch(pool: &SqlitePool, class_group_id: i64) -> AppResult<()> {
+    let result = sqlx::query(
+        "UPDATE class_groups SET last_opened_at = ?, open_count = open_count + 1 WHERE id = ?",
+    )
+    .bind(now_ms())
+    .bind(class_group_id)
+    .execute(pool)
+    .await?;
+
+    ensure_found(result.rows_affected())
+}
+
+fn ensure_found(rows_affected: u64) -> AppResult<()> {
+    if rows_affected == 0 {
+        return Err(AppError::new("not_found", "La clase no existe"));
+    }
+    Ok(())
+}
+
+fn now_ms() -> i64 {
+    Utc::now().timestamp_millis()
 }

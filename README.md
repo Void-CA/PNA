@@ -7,12 +7,16 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 ## Funcionalidades
 
 - Importación de notas y asistencia en `.xls` / `.xlsx`.
+- Inicio con clases recientes y fijadas; archivo para las que ya no estás revisando.
+- Vistas completas de estudiante y evaluación, con métricas descriptivas y reportes.
 - Detección automática de periodo, asignatura, grupo, estudiantes y tipo de archivo.
 - Dos parciales por clase y cálculo de la nota final `(NP1 + NP2) / 2`.
 - Chequeo rápido sin guardar o guardado en la biblioteca local.
 - Detección de archivos ya importados por huella SHA-256.
 - Asistencias editables: grilla por sesión, marcado masivo, creación y eliminación de sesiones.
-- Reportes PDF y CSV de la clase y de cada parcial.
+- Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
+- Análisis exploratorio separado (correlaciones y dificultad por evaluación).
+- Densidad cómoda/compacta y ventana adaptada al monitor.
 - Base SQLite local con respaldo consistente (`VACUUM INTO`).
 
 ## Estructura

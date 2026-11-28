@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,27 +17,19 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { pickExcelFiles, api } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import { saveQuickCheck } from '../../lib/quickCheck';
+import { warningText } from '../../lib/warnings';
 import { fmtDate } from '../../lib/format';
 import type {
   ImportAssignment,
   ImportPreview,
-  ImportedCourse,
   FileImportPreview,
 } from '../../types/domain';
 
-interface ImportWizardProps {
-  onCancel: () => void;
-  onSaved: (classGroupId: number) => void;
-  onQuickCheck: (course: ImportedCourse, assignments: ImportAssignment[]) => void;
-  onOpenClass: (classGroupId: number) => void;
-}
-
-export function ImportWizard({
-  onCancel,
-  onSaved,
-  onQuickCheck,
-  onOpenClass,
-}: ImportWizardProps) {
+export function ImportWizard() {
+  const navigate = useNavigate();
+  const toast = useToast();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [assignments, setAssignments] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
@@ -105,14 +98,20 @@ export function ImportWizard({
       if (persist) {
         const saved = result.courses.find((course) => course.class_group_id !== null);
         if (saved?.class_group_id) {
-          onSaved(saved.class_group_id);
+          toast.push('Clase guardada en tu biblioteca');
+          navigate(`/classes/${saved.class_group_id}`);
         } else {
           setError('Se guardaron los datos, pero no se pudo abrir la clase.');
         }
       } else {
         const quick = result.courses[0];
         if (quick) {
-          onQuickCheck(quick, files);
+          saveQuickCheck({
+            course: quick.course,
+            metadata: quick.metadata,
+            assignments: files,
+          });
+          navigate('/classes/quick');
         } else {
           setError('No se generó ningún análisis.');
         }
@@ -158,9 +157,9 @@ export function ImportWizard({
                 Selecciona los archivos Excel
               </h2>
               <p className="text-sm text-slate-500 mt-1 max-w-md">
-                Formato esperado: <strong>Notas</strong> con columnas ACU/CEC/EXA y{' '}
-                <strong>Asistencia</strong> con fechas y porcentaje. Puedes elegir los 4
-                archivos de una clase a la vez.
+                Archivos de <strong>notas</strong> y <strong>asistencia</strong>{' '}
+                exportados por el sistema académico. Puedes elegir los 4 archivos de una
+                clase a la vez.
               </p>
             </div>
             <Button onClick={pickFiles} disabled={busy} className="gap-2">
@@ -168,7 +167,7 @@ export function ImportWizard({
               {busy ? 'Leyendo archivos...' : 'Elegir archivos'}
             </Button>
             <button
-              onClick={onCancel}
+              onClick={() => navigate('/')}
               className="text-xs text-slate-400 hover:text-slate-700"
             >
               Volver a la biblioteca
@@ -299,7 +298,7 @@ export function ImportWizard({
                       }
                       onOpenDuplicate={() => {
                         if (file.duplicate) {
-                          onOpenClass(file.duplicate.class_group_id);
+                          navigate(`/classes/${file.duplicate.class_group_id}`);
                         }
                       }}
                     />
@@ -405,7 +404,7 @@ function FileRow({
             <li key={index} className="text-xs text-slate-600 flex items-start gap-2">
               <X size={12} className="mt-0.5 text-amber-500 shrink-0" />
               <span>
-                {warning.message}
+                {warningText(warning)}
                 {warning.row !== null ? ` (fila ${warning.row + 1})` : ''}
               </span>
             </li>

@@ -1,0 +1,20 @@
+import { useLocation, useNavigate } from 'react-router-dom';
+
+import { StudentsPanel } from '../components/views/StudentsPanel';
+import { useClassData } from './ClassDataContext';
+
+export function StudentsPage() {
+  const { course, classId } = useClassData();
+  const navigate = useNavigate();
+  const location = useLocation();
+  if (!course) return null;
+
+  return (
+    <StudentsPanel
+      course={course}
+      onSelect={(carnet) =>
+        navigate(`/classes/${classId}/students/${encodeURIComponent(carnet)}${location.search}`)
+      }
+    />
+  );
+}

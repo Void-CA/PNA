@@ -30,6 +30,10 @@ pub struct ClassGroup {
     pub group_label: String,
     pub year_label: Option<String>,
     pub program_label: Option<String>,
+    pub pinned: bool,
+    pub archived_at: Option<i64>,
+    pub last_opened_at: Option<i64>,
+    pub open_count: i64,
     pub created_at: i64,
     pub updated_at: i64,
 }

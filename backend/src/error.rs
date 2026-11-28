@@ -38,24 +38,37 @@ impl From<pna_core::EngineError> for AppError {
 
 impl From<sqlx::Error> for AppError {
     fn from(error: sqlx::Error) -> Self {
-        Self::new("database_error", error.to_string())
+        eprintln!("[pna] database error: {error:?}");
+        Self::new(
+            "database_error",
+            "No se pudo completar la operación. Intenta de nuevo.",
+        )
     }
 }
 
 impl From<anyhow::Error> for AppError {
     fn from(error: anyhow::Error) -> Self {
-        Self::new("database_error", error.to_string())
+        eprintln!("[pna] database error: {error:?}");
+        Self::new(
+            "database_error",
+            "No se pudo completar la operación. Intenta de nuevo.",
+        )
     }
 }
 
 impl From<std::io::Error> for AppError {
     fn from(error: std::io::Error) -> Self {
-        Self::new("io_error", error.to_string())
+        eprintln!("[pna] io error: {error:?}");
+        Self::new(
+            "io_error",
+            "No se pudo acceder al archivo. Verifica los permisos e intenta de nuevo.",
+        )
     }
 }
 
 impl From<serde_json::Error> for AppError {
     fn from(error: serde_json::Error) -> Self {
-        Self::new("serialization_error", error.to_string())
+        eprintln!("[pna] serialization error: {error:?}");
+        Self::new("serialization_error", "No se pudo procesar la información.")
     }
 }

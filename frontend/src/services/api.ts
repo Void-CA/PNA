@@ -4,6 +4,8 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import type {
   AppInfo,
   AttendanceSheet,
+  BackupInfo,
+  ClassScope,
   ClassDetail,
   ClassListItem,
   CommitImportInput,
@@ -53,8 +55,38 @@ export const api = {
     return call<ImportResult>('commit_import', { input });
   },
 
-  listClasses(): Promise<ClassListItem[]> {
-    return call<ClassListItem[]>('list_classes');
+  listClasses(scope: ClassScope = 'active'): Promise<ClassListItem[]> {
+    return call<ClassListItem[]>('list_classes', { scope });
+  },
+
+  setClassPinned(classGroupId: number, pinned: boolean): Promise<void> {
+    return call<void>('set_class_pinned', {
+      class_group_id: classGroupId,
+      pinned,
+    });
+  },
+
+  setClassArchived(classGroupId: number, archived: boolean): Promise<void> {
+    return call<void>('set_class_archived', {
+      class_group_id: classGroupId,
+      archived,
+    });
+  },
+
+  touchClass(classGroupId: number): Promise<void> {
+    return call<void>('touch_class', { class_group_id: classGroupId });
+  },
+
+  inspectBackup(path: string): Promise<BackupInfo> {
+    return call<BackupInfo>('inspect_backup', { path });
+  },
+
+  stageRestore(path: string): Promise<BackupInfo> {
+    return call<BackupInfo>('stage_restore', { path });
+  },
+
+  restartApp(): Promise<void> {
+    return call<void>('restart_app');
   },
 
   getClass(classGroupId: number): Promise<ClassDetail> {
@@ -139,6 +171,18 @@ export const api = {
     });
   },
 };
+
+export async function pickBackupFile(): Promise<string | null> {
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [
+      { name: 'Copia de PNA', extensions: ['db', 'sqlite', 'backup'] },
+    ],
+  });
+
+  return typeof selected === 'string' ? selected : null;
+}
 
 export async function pickExcelFiles(): Promise<string[]> {
   const selected = await open({

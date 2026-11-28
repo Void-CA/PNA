@@ -10,7 +10,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  AlertTriangle,
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
@@ -93,7 +92,7 @@ function PartialOverview({
       { name: 'Buenos', value: analysis.class.on_track_count, status: 'OnTrack' },
       { name: 'Advertencia', value: analysis.class.warning_count, status: 'Warning' },
       { name: 'Críticos', value: analysis.class.critical_count, status: 'Critical' },
-      { name: 'Sin posibilidad', value: analysis.class.failed_count, status: 'Failed' },
+      { name: 'Imposible', value: analysis.class.failed_count, status: 'Failed' },
       { name: 'En curso', value: analysis.class.in_progress_count, status: 'InProgress' },
     ],
     [analysis],
@@ -112,7 +111,7 @@ function PartialOverview({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           icon={Users}
           label="Estudiantes"
@@ -131,15 +130,8 @@ function PartialOverview({
           icon={CheckCircle2}
           label="Aprobando"
           value={String(analysis.class.approved_count + analysis.class.on_track_count)}
-          hint="aprobados + buenos"
+          hint={`${analysis.class.warning_count + analysis.class.critical_count} en riesgo`}
           tone="emerald"
-        />
-        <KpiCard
-          icon={AlertTriangle}
-          label="En riesgo"
-          value={String(analysis.class.warning_count + analysis.class.critical_count)}
-          hint="advertencia + crítico"
-          tone="amber"
         />
         <KpiCard
           icon={CalendarCheck}
@@ -271,7 +263,7 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           icon={Users}
           label="Estudiantes"
@@ -290,15 +282,8 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
           icon={CheckCircle2}
           label="Aprobados"
           value={String(course.class.approved_count)}
-          hint="nota final ≥ 70"
+          hint={`${course.class.failed_count} reprobados · ${course.class.in_progress_count} en curso`}
           tone="emerald"
-        />
-        <KpiCard
-          icon={AlertTriangle}
-          label="Reprobados"
-          value={String(course.class.failed_count)}
-          hint={`${course.class.in_progress_count} en curso`}
-          tone="rose"
         />
         <KpiCard
           icon={CalendarCheck}
@@ -511,7 +496,7 @@ function KpiCard({
     <Card className="shadow-sm">
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
-          <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             {label}
           </div>
           <div className={`h-7 w-7 rounded-lg flex items-center justify-center ${tones[tone]}`}>
@@ -519,7 +504,7 @@ function KpiCard({
           </div>
         </div>
         <div className="text-2xl font-black text-slate-900 mt-1">{value}</div>
-        {hint && <div className="text-[10px] text-slate-400 mt-0.5">{hint}</div>}
+        {hint && <div className="text-[11px] text-slate-400 mt-0.5">{hint}</div>}
       </CardContent>
     </Card>
   );
