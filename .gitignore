@@ -5,13 +5,12 @@ node_modules/
 dist/
 target/
 
-# Temporary WASM package kept during the Tauri migration
-frontend/pkg/
 
 # Input data
 *.xls
 *.xlsx
 !backend/crates/core/tests/fixtures/*.xls
+!backend/crates/core/tests/fixtures/*.xlsx
 
 # Office lock files
 .~lock.*

@@ -1,8 +1,10 @@
-pub mod domain;
+pub mod attendance;
 pub mod gradebook;
-pub mod raw;
-pub mod stats;
+pub mod metadata;
 
-pub use stats::{GradeStats, GradeStatsOwned};
-pub use gradebook::AcademicTable;
-pub use raw::RawTable;
+pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
+pub use gradebook::{
+    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, MaxScoreSource,
+    ParseWarning, ParsedGradebook,
+};
+pub use metadata::{ClassMetadata, parse_metadata};

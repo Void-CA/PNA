@@ -1,195 +1,207 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
-    Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { ArrowUpDown } from 'lucide-react';
+
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from '../ui/sheet';
 import {
-    Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '../ui/table';
 import { Badge } from '../ui/badge';
 import { ScrollArea } from '../ui/scroll-area';
 import { Card, CardContent } from '../ui/card';
-import { ArrowUpDown } from 'lucide-react';
-
-import KDEPlot from '../charts/KDEPlot';
-import type { Evaluation, ExtendedAnalysis } from '../../hooks/useGradeData';
+import {
+  fmtNumber,
+  fmtScore,
+  gradeValueScore,
+  gradeValueText,
+} from '../../lib/format';
+import type { EvaluationSummary, PartialAnalysis } from '../../types/domain';
 
 interface EvaluationDetailSheetProps {
-    evaluation: Evaluation | null;
-    data: ExtendedAnalysis;
-    isOpen: boolean;
-    onClose: () => void;
+  evaluation: EvaluationSummary | null;
+  partial: PartialAnalysis | null;
+  open: boolean;
+  onClose: () => void;
 }
 
 export function EvaluationDetailSheet({
-    evaluation,
-    data,
-    isOpen,
-    onClose
+  evaluation,
+  partial,
+  open,
+  onClose,
 }: EvaluationDetailSheetProps) {
-    const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' }>({ key: 'score', direction: 'desc' });
-
-    const stats = useMemo(() => {
-        if (!evaluation || !data) return null;
-
-        // Calculate distribution stats for this evaluation
-        const scores: number[] = [];
-        const studentGrades = data.summary.students.map((student) => {
-            // Find the score for this specific evaluation
-            // We need to look up in records
-            const record = data.table.records?.find((r: any) => r.carnet === student.id);
-            if (!record) return { student, score: 0 };
-
-            const evalIndex = data.table.evaluations?.indexOf(evaluation.name);
-            if (evalIndex === undefined || evalIndex === -1) return { student, score: 0 };
-
-            let score = 0;
-            if (record.grades && record.grades[evalIndex]) {
-                const g = record.grades[evalIndex];
-                // Parse Logic (duplicated from StudentDirectory - could be util)
-                if (g.status === 'Numeric') score = g.value;
-                else if (g.status === 'Fraction') score = g.value.obtained;
-            }
-
-            if (score > 0) scores.push(score);
-
-            return {
-                student,
-                score
-            };
-        });
-
+  const rows = useMemo(() => {
+    if (!evaluation || !partial) return [];
+    return partial.students
+      .map((student) => {
+        const grade = student.grades[evaluation.position];
         return {
-            studentGrades,
-            kdeData: [{
-                name: evaluation.name,
-                values: scores
-            }]
+          carnet: student.carnet,
+          name: student.name,
+          score: gradeValueScore(grade),
+          text: gradeValueText(grade),
         };
-    }, [evaluation, data]);
+      })
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  }, [evaluation, partial]);
 
-    const sortedGrades = useMemo(() => {
-        if (!stats) return [];
-        const items = [...stats.studentGrades];
-        items.sort((a, b) => {
-            if (sortConfig.key === 'score') {
-                return sortConfig.direction === 'asc' ? a.score - b.score : b.score - a.score;
-            }
-            if (sortConfig.key === 'name') {
-                return sortConfig.direction === 'asc'
-                    ? a.student.name.localeCompare(b.student.name)
-                    : b.student.name.localeCompare(a.student.name);
-            }
-            return 0;
-        });
-        return items;
-    }, [stats, sortConfig]);
+  const distribution = useMemo(() => {
+    if (!evaluation) return [];
+    const max = evaluation.max_score ?? 100;
+    const ranges = [
+      { label: '0-50%', min: 0, max: 50 },
+      { label: '50-60%', min: 50, max: 60 },
+      { label: '60-70%', min: 60, max: 70 },
+      { label: '70-80%', min: 70, max: 80 },
+      { label: '80-90%', min: 80, max: 90 },
+      { label: '90-100%', min: 90, max: 100.0001 },
+    ];
+    return ranges.map((range) => ({
+      label: range.label,
+      count: rows.filter((row) => {
+        if (row.score === null || max <= 0) return false;
+        const pct = (row.score / max) * 100;
+        return pct >= range.min && pct < range.max;
+      }).length,
+    }));
+  }, [evaluation, rows]);
 
-    const handleSort = (key: string) => {
-        setSortConfig(current => ({
-            key,
-            direction: current.key === key && current.direction === 'desc' ? 'asc' : 'desc'
-        }));
-    };
+  if (!open || !evaluation || !partial) {
+    return null;
+  }
 
-    if (!evaluation || !stats) return null;
+  const aboveAverage = rows.filter(
+    (row) => row.score !== null && row.score >= (evaluation.average ?? 0),
+  ).length;
 
-    return (
-        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <SheetContent className="w-full sm:max-w-2xl p-0 flex flex-col gap-0 bg-slate-50">
-                <div className="bg-white p-6 border-b border-slate-200">
-                    <SheetHeader className="text-left space-y-4">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <SheetTitle className="text-2xl font-bold text-slate-900">{evaluation.name}</SheetTitle>
-                                <SheetDescription className="mt-1">
-                                    Detalles y distribución de resultados
-                                </SheetDescription>
-                            </div>
-                            <Badge variant="outline" className="text-base px-3 py-1">
-                                Max: {evaluation.max_possible_score || evaluation.highest_score}
-                            </Badge>
-                        </div>
-                    </SheetHeader>
+  return (
+    <Sheet open={open} onOpenChange={(value) => !value && onClose()}>
+      <SheetContent className="w-full sm:max-w-2xl p-0 flex flex-col gap-0 bg-slate-50">
+        <div className="bg-white p-6 border-b border-slate-200">
+          <SheetHeader className="text-left space-y-4">
+            <div className="flex justify-between items-start gap-4">
+              <div>
+                <SheetTitle className="text-2xl font-bold text-slate-900">
+                  {evaluation.name}
+                </SheetTitle>
+                <SheetDescription className="mt-1">
+                  Distribución y notas por estudiante
+                </SheetDescription>
+              </div>
+              <Badge variant="secondary" className="text-base px-3 py-1">
+                Máx. {fmtScore(evaluation.max_score)}
+              </Badge>
+            </div>
+          </SheetHeader>
+        </div>
+
+        <ScrollArea className="flex-1">
+          <div className="p-6 space-y-6">
+            <div className="grid grid-cols-4 gap-3">
+              <MetricCard label="Promedio" value={fmtNumber(evaluation.average, 2)} />
+              <MetricCard label="Desv. est." value={fmtNumber(evaluation.std_dev, 2)} />
+              <MetricCard label="Entregas" value={String(evaluation.evaluated_count)} />
+              <MetricCard label="≥ promedio" value={String(aboveAverage)} />
+            </div>
+
+            <Card>
+              <CardContent className="p-5">
+                <h4 className="font-bold text-sm text-slate-900 mb-1">
+                  Distribución del aula
+                </h4>
+                <p className="text-xs text-slate-500 mb-4">
+                  Porcentaje de la nota máxima obtenida.
+                </p>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={distribution} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
+              </CardContent>
+            </Card>
 
-                <ScrollArea className="flex-1">
-                    <div className="p-6 space-y-8">
-                        {/* Stats Cards */}
-                        <div className="grid grid-cols-4 gap-4">
-                            <Card>
-                                <CardContent className="p-4 pt-5 text-center">
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Promedio</div>
-                                    <div className="text-2xl font-black text-slate-900">{evaluation.average.toFixed(2)}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4 pt-5 text-center">
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Desv. Est.</div>
-                                    <div className="text-2xl font-black text-slate-700">{evaluation.std_dev?.toFixed(2)}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4 pt-5 text-center">
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Max Posible</div>
-                                    <div className="text-2xl font-black text-indigo-600">{evaluation.max_possible_score || evaluation.highest_score}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4 pt-5 text-center">
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Entregas</div>
-                                    <div className="text-2xl font-black text-slate-700">{evaluation.evaluated_count}</div>
-                                </CardContent>
-                            </Card>
-                        </div>
+            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Estudiante</TableHead>
+                    <TableHead className="text-right">Nota</TableHead>
+                    <TableHead className="text-right">Estado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const good =
+                      row.score !== null &&
+                      row.score >= (evaluation.average ?? 0);
+                    return (
+                      <TableRow key={row.carnet}>
+                        <TableCell className="font-medium text-slate-800">
+                          {row.name}
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {row.carnet}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-slate-700">
+                          {row.text}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant={good ? 'success' : 'secondary'}>
+                            {good ? '≥ promedio' : '< promedio'}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
 
-                        {/* Distribution Chart */}
-                        <Card>
-                            <CardContent className="p-6">
-                                <h4 className="font-bold text-sm text-slate-900 mb-4">Distribución del Aula</h4>
-                                <div className="h-48">
-                                    <KDEPlot data={stats.kdeData} />
-                                </div>
-                            </CardContent>
-                        </Card>
+            <div className="text-[11px] text-slate-400 flex items-center gap-1">
+              <ArrowUpDown size={11} /> {rows.length} estudiantes ·{' '}
+              {evaluation.missing_count} sin nota · {evaluation.applied ? 'aplicada' : 'pendiente'}
+            </div>
+          </div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
+  );
+}
 
-                        {/* Student List */}
-                        <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-sm">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="cursor-pointer hover:bg-slate-50" onClick={() => handleSort('name')}>
-                                            <div className="flex items-center gap-1">
-                                                Estudiante <ArrowUpDown size={12} />
-                                            </div>
-                                        </TableHead>
-                                        <TableHead className="text-right cursor-pointer hover:bg-slate-50" onClick={() => handleSort('score')}>
-                                            <div className="flex items-center gap-1 justify-end">
-                                                Nota <ArrowUpDown size={12} />
-                                            </div>
-                                        </TableHead>
-                                        <TableHead className="text-right w-[100px]">Estado</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {sortedGrades.map((item) => (
-                                        <TableRow key={item.student.id}>
-                                            <TableCell className="font-medium">{item.student.name}</TableCell>
-                                            <TableCell className="text-right font-mono font-bold text-slate-700">
-                                                {item.score}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <Badge variant={item.score >= (evaluation.average || 0) ? 'secondary' : 'destructive'} className="text-[10px]">
-                                                    {item.score >= (evaluation.average || 0) ? '> Avg' : '< Avg'}
-                                                </Badge>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </div>
-                </ScrollArea>
-            </SheetContent>
-        </Sheet>
-    );
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardContent className="p-3 text-center">
+        <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+          {label}
+        </div>
+        <div className="text-xl font-black text-slate-900 mt-1">{value}</div>
+      </CardContent>
+    </Card>
+  );
 }

@@ -1,38 +1,77 @@
 # PNA — Procesador de Notas y Asistencias
 
-Aplicación de escritorio para analizar notas y asistencias académicas desde archivos `.xls`/`.xlsx`, con persistencia local en SQLite.
+Aplicación de escritorio para docentes: importa los archivos de notas y asistencia del sistema académico, analiza el rendimiento del curso y guarda todo localmente para no volver a buscar los `.xls`.
+
+Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante MagicORM.
+
+## Funcionalidades
+
+- Importación de notas y asistencia en `.xls` / `.xlsx`.
+- Detección automática de periodo, asignatura, grupo, estudiantes y tipo de archivo.
+- Dos parciales por clase y cálculo de la nota final `(NP1 + NP2) / 2`.
+- Chequeo rápido sin guardar o guardado en la biblioteca local.
+- Detección de archivos ya importados por huella SHA-256.
+- Asistencias editables: grilla por sesión, marcado masivo, creación y eliminación de sesiones.
+- Reportes PDF y CSV de la clase y de cada parcial.
+- Base SQLite local con respaldo consistente (`VACUUM INTO`).
 
 ## Estructura
 
 ```text
-backend/                 # Aplicación Tauri (Rust)
-  src/                   # Comandos, estado y capa de base de datos
-  crates/core/           # pna_core: parser, estadísticas y reglas de negocio
-  tauri.conf.json
-frontend/                # Interfaz React + Vite
+backend/                     # Aplicación Tauri (Rust)
   src/
-data/                    # Archivos de entrada para pruebas manuales
+    commands/                # Comandos expuestos al frontend
+    db/                      # Modelos MagicORM, repositorios e importación
+    lib.rs                   # Arranque de Tauri y base de datos
+  crates/core/               # pna_core: parseo, reglas y análisis
+    tests/fixtures/          # Archivos de prueba
+  tauri.conf.json
+frontend/                    # React + Vite + Tailwind
+  src/
+    components/              # Biblioteca, importación, clase y asistencias
+    services/api.ts          # Cliente tipado de comandos Tauri
+    types/domain.ts
+data/                        # Archivos de entrada para pruebas manuales
 ```
 
 ## Requisitos
 
-- Rust (edición 2024 para `pna_core`)
+- Rust 1.85+ (el core usa edición 2024)
 - Node.js 22+
 - pnpm 10+
-- Dependencias de Tauri para el sistema operativo
+- Dependencias del sistema para Tauri (WebKitGTK en Linux)
 
 ## Comandos
 
 ```bash
-pnpm install          # instala frontend y CLI de Tauri
-pnpm dev              # inicia la app en modo desarrollo
-pnpm build            # genera el instalador
-pnpm frontend:build   # compila solo el frontend
-pnpm backend:test     # pruebas de Rust
+pnpm install              # instala frontend y CLI de Tauri
+pnpm dev                  # inicia la app en modo desarrollo
+pnpm build                # genera el instalador
+pnpm frontend:build       # compila solo el frontend
+pnpm backend:test         # pruebas de Rust (core + base de datos)
 ```
 
-## Estado
+## Reglas de cálculo
 
-En migración desde la versión WASM hacia Tauri + SQLite (MagicORM).
+- **NP parcial**: suma de los puntos obtenidos en las evaluaciones del parcial. El NP oficial del archivo es la fuente de verdad para la nota final.
+- **Nota final**: `round((NP1 + NP2) / 2)`.
+- **Aprobación**: nota final ≥ 70.
+- **Puntos necesarios en P2**: `140 − NP1`. Si supera 100, el estudiante ya no puede aprobar.
+- **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. Riesgo: menos de 75 %.
 
-> Durante la migración, `frontend/pkg/` contiene el build WASM legado solo para desarrollo local. No se versiona y se elimina cuando el frontend pase a consumir los comandos de Tauri.
+## Datos
+
+La base se guarda en el directorio de datos de la aplicación:
+
+- Linux: `~/.local/share/com.void.pna/pna.db`
+- Windows: `%APPDATA%\com.void.pna\pna.db`
+
+Los archivos importados se copian a `imports/` dentro de esa carpeta. Los respaldos se crean desde **Ajustes**.
+
+## Pruebas
+
+```bash
+pnpm backend:test
+```
+
+Las pruebas de `pna_core` usan los archivos reales en `backend/crates/core/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias.
