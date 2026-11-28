@@ -1,0 +1,65 @@
+use sqlx::{Row, SqlitePool};
+
+use crate::app::error::{AppError, AppResult};
+use crate::db::metadata::metadata_for_class_group;
+use crate::domain::CourseAnalysis;
+use crate::features::classes::dto::ClassDetail;
+
+use super::attendance::load_attendance;
+use super::gradebook::load_gradebook;
+use super::imports::load_imports;
+use super::partials::load_partials;
+
+pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<ClassDetail> {
+    let metadata = metadata_for_class_group(pool, class_group_id).await?;
+    let partials = load_partials(pool, class_group_id).await?;
+    let imports = load_imports(pool, class_group_id).await?;
+    let lifecycle =
+        sqlx::query("SELECT pinned, archived_at, last_opened_at FROM class_groups WHERE id = ?")
+            .bind(class_group_id)
+            .fetch_optional(pool)
+            .await?
+            .ok_or_else(|| AppError::new("not_found", "La clase no existe"))?;
+
+    let mut partial1 = None;
+    let mut partial2 = None;
+    let mut attendance1 = None;
+    let mut attendance2 = None;
+
+    for partial in &partials {
+        let gradebook = load_gradebook(pool, partial.id).await?;
+        let attendance = load_attendance(pool, partial.id).await?;
+
+        match partial.ordinal {
+            1 => {
+                partial1 = gradebook;
+                attendance1 = attendance;
+            }
+            2 => {
+                partial2 = gradebook;
+                attendance2 = attendance;
+            }
+            _ => {}
+        }
+    }
+
+    let course = CourseAnalysis::build(
+        partial1.as_ref(),
+        partial2.as_ref(),
+        attendance1.as_ref(),
+        attendance2.as_ref(),
+    );
+
+    Ok(ClassDetail {
+        class_group_id,
+        metadata,
+        partials,
+        imports,
+        course,
+        pinned: lifecycle.try_get::<i64, _>("pinned")? != 0,
+        archived: lifecycle
+            .try_get::<Option<i64>, _>("archived_at")?
+            .is_some(),
+        last_opened_at: lifecycle.try_get("last_opened_at")?,
+    })
+}

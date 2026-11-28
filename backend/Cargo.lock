@@ -2951,10 +2951,10 @@ name = "pna"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "calamine",
  "chrono",
  "magic_derive",
  "magic_orm",
- "pna_core",
  "serde",
  "serde_json",
  "sha2",
@@ -2965,15 +2965,6 @@ dependencies = [
  "tauri-plugin-opener",
  "tokio",
  "uuid",
-]
-
-[[package]]
-name = "pna_core"
-version = "0.1.0"
-dependencies = [
- "calamine",
- "serde",
- "serde_json",
 ]
 
 [[package]]

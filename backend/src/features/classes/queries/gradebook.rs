@@ -1,0 +1,183 @@
+use std::collections::HashMap;
+
+use sqlx::{Row, SqlitePool};
+
+use crate::app::error::AppResult;
+use crate::db::mapping::{parse_aggregate_kind, parse_max_score_source};
+use crate::db::metadata::metadata_for_partial;
+use crate::domain::{
+    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, ParseWarning,
+    ParsedGradebook,
+};
+
+use super::enrollments::load_enrollments;
+
+pub async fn load_gradebook(
+    pool: &SqlitePool,
+    partial_id: i64,
+) -> AppResult<Option<ParsedGradebook>> {
+    let evaluation_rows = sqlx::query(
+        "SELECT id, name, position, max_score, max_score_source, weight_percent \
+         FROM evaluations WHERE partial_id = ? ORDER BY position",
+    )
+    .bind(partial_id)
+    .fetch_all(pool)
+    .await?;
+
+    if evaluation_rows.is_empty() {
+        return Ok(None);
+    }
+
+    let metadata = metadata_for_partial(pool, partial_id).await?;
+    let evaluations = evaluation_rows
+        .iter()
+        .map(|row| {
+            let source: String = row.try_get("max_score_source")?;
+            Ok(EvaluationColumn {
+                index: row.try_get::<i64, _>("position")? as usize,
+                name: row.try_get("name")?,
+                max_score: row.try_get("max_score")?,
+                max_score_source: parse_max_score_source(&source),
+                weight_percent: row.try_get("weight_percent")?,
+            })
+        })
+        .collect::<AppResult<Vec<_>>>()?;
+
+    let aggregate_rows = sqlx::query(
+        "SELECT name, kind, position, weight_percent \
+         FROM aggregate_columns WHERE partial_id = ? ORDER BY position",
+    )
+    .bind(partial_id)
+    .fetch_all(pool)
+    .await?;
+
+    let aggregates = aggregate_rows
+        .iter()
+        .map(|row| {
+            let kind: String = row.try_get("kind")?;
+            Ok(AggregateColumn {
+                name: row.try_get("name")?,
+                index: row.try_get::<i64, _>("position")? as usize,
+                kind: parse_aggregate_kind(&kind),
+                weight_percent: row.try_get("weight_percent")?,
+            })
+        })
+        .collect::<AppResult<Vec<_>>>()?;
+
+    let enrollments = load_enrollments(pool, partial_id).await?;
+
+    let grade_rows = sqlx::query(
+        "SELECT g.enrollment_id, g.evaluation_id, g.status, g.numeric_value, g.obtained, \
+                g.total, g.label \
+         FROM grades g \
+         JOIN evaluations ev ON ev.id = g.evaluation_id \
+         WHERE ev.partial_id = ?",
+    )
+    .bind(partial_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut grades: HashMap<(i64, i64), GradeValue> = HashMap::new();
+    for row in grade_rows {
+        let enrollment_id: i64 = row.try_get("enrollment_id")?;
+        let evaluation_id: i64 = row.try_get("evaluation_id")?;
+        grades.insert((enrollment_id, evaluation_id), grade_from_row(&row)?);
+    }
+
+    let result_rows = sqlx::query(
+        "SELECT enrollment_id, acu, cec, exa, np, final_grade \
+         FROM partial_results WHERE partial_id = ?",
+    )
+    .bind(partial_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut results: HashMap<i64, StoredPartialResult> = HashMap::new();
+    for row in result_rows {
+        results.insert(
+            row.try_get("enrollment_id")?,
+            StoredPartialResult {
+                acu: row.try_get("acu")?,
+                cec: row.try_get("cec")?,
+                exa: row.try_get("exa")?,
+                np: row.try_get("np")?,
+                final_grade: row.try_get("final_grade")?,
+            },
+        );
+    }
+
+    let records = enrollments
+        .iter()
+        .map(|enrollment| {
+            let grade_values = evaluation_rows
+                .iter()
+                .map(|row| {
+                    let evaluation_id: i64 = row.try_get("id").unwrap_or_default();
+                    grades
+                        .get(&(enrollment.enrollment_id, evaluation_id))
+                        .cloned()
+                        .unwrap_or(GradeValue::Absent)
+                })
+                .collect::<Vec<_>>();
+
+            let result = results.get(&enrollment.enrollment_id);
+            let aggregate_values = aggregates
+                .iter()
+                .map(|aggregate| match aggregate.kind {
+                    AggregateKind::Acu => result.and_then(|value| value.acu),
+                    AggregateKind::Cec => result.and_then(|value| value.cec),
+                    AggregateKind::Exa => result.and_then(|value| value.exa),
+                    AggregateKind::Np => result.and_then(|value| value.np),
+                    AggregateKind::Final => result.and_then(|value| value.final_grade),
+                    AggregateKind::Other => None,
+                })
+                .map(|value| value.map(GradeValue::Numeric).unwrap_or(GradeValue::Absent))
+                .collect::<Vec<_>>();
+
+            GradeRecord {
+                carnet: enrollment.carnet.clone(),
+                name: enrollment.name.clone(),
+                email: enrollment.email.clone(),
+                program: metadata.program_label.clone(),
+                grades: grade_values,
+                aggregates: aggregate_values,
+            }
+        })
+        .collect::<Vec<_>>();
+
+    Ok(Some(ParsedGradebook {
+        metadata,
+        evaluations,
+        aggregates,
+        records,
+        warnings: Vec::<ParseWarning>::new(),
+    }))
+}
+#[derive(Debug, Clone, Default)]
+struct StoredPartialResult {
+    acu: Option<f64>,
+    cec: Option<f64>,
+    exa: Option<f64>,
+    np: Option<f64>,
+    final_grade: Option<f64>,
+}
+
+fn grade_from_row(row: &sqlx::sqlite::SqliteRow) -> AppResult<GradeValue> {
+    let status: String = row.try_get("status")?;
+    Ok(match status.as_str() {
+        "numeric" => GradeValue::Numeric(
+            row.try_get::<Option<f64>, _>("numeric_value")?
+                .unwrap_or(0.0),
+        ),
+        "fraction" => GradeValue::Fraction {
+            obtained: row.try_get::<Option<f64>, _>("obtained")?.unwrap_or(0.0),
+            total: row.try_get::<Option<f64>, _>("total")?.unwrap_or(0.0),
+        },
+        "withdrawn" => GradeValue::Withdrawn,
+        "label" => GradeValue::Label(
+            row.try_get::<Option<String>, _>("label")?
+                .unwrap_or_default(),
+        ),
+        _ => GradeValue::Absent,
+    })
+}

@@ -24,23 +24,24 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 ```text
 backend/                     # Aplicación Tauri (Rust)
   src/
-    commands/                # Comandos expuestos al frontend
-    db/                      # Modelos MagicORM, repositorios e importación
-    lib.rs                   # Arranque de Tauri y base de datos
-  crates/core/               # pna_core: parseo, reglas y análisis
-    tests/fixtures/          # Archivos de prueba
+    app/                     # Arranque, estado y plataforma
+    db/                      # Modelos MagicORM, esquema y mapeo
+    domain/                  # Parseo, notas, asistencia y análisis
+    features/                # Clases, importaciones, asistencia y ajustes
+  tests/
+    fixtures/                # Archivos de prueba del dominio
   tauri.conf.json
 frontend/                    # React + Vite + Tailwind
   src/
-    components/              # Biblioteca, importación, clase y asistencias
-    services/api.ts          # Cliente tipado de comandos Tauri
-    types/domain.ts
+    app/                     # Bootstrap, rutas y shell
+    shared/                  # UI, API y utilidades reutilizables
+    features/                # classes, imports, settings y help
 data/                        # Archivos de entrada para pruebas manuales
 ```
 
 ## Requisitos
 
-- Rust 1.85+ (el core usa edición 2024)
+- Rust 1.85+ (edición 2024)
 - Node.js 22+
 - pnpm 10+
 - Dependencias del sistema para Tauri (WebKitGTK en Linux)
@@ -52,7 +53,7 @@ pnpm install              # instala frontend y CLI de Tauri
 pnpm dev                  # inicia la app en modo desarrollo
 pnpm build                # genera el instalador
 pnpm frontend:build       # compila solo el frontend
-pnpm backend:test         # pruebas de Rust (core + base de datos)
+pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 ```
 
 ## Reglas de cálculo
@@ -78,4 +79,4 @@ Los archivos importados se copian a `imports/` dentro de esa carpeta. Los respal
 pnpm backend:test
 ```
 
-Las pruebas de `pna_core` usan los archivos reales en `backend/crates/core/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias.
+Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias.

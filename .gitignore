@@ -9,8 +9,8 @@ target/
 # Input data
 *.xls
 *.xlsx
-!backend/crates/core/tests/fixtures/*.xls
-!backend/crates/core/tests/fixtures/*.xlsx
+!backend/tests/fixtures/*.xls
+!backend/tests/fixtures/*.xlsx
 
 # Office lock files
 .~lock.*

@@ -2,13 +2,15 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use magic_orm::sqlite::Sqlite;
-use pna_lib::db::dto::{CommitImportInput, ImportAssignment};
-use pna_lib::db::{import, read, schema};
+use pna_lib::db::schema;
+use pna_lib::features::classes::lifecycle as classes;
+use pna_lib::features::classes::queries::class_detail::load_course;
+use pna_lib::features::classes::queries::class_list::load_class_list;
+use pna_lib::features::imports::dto::{CommitImportInput, ImportAssignment};
+use pna_lib::features::imports::service as import;
 
 fn fixture(name: &str) -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("crates")
-        .join("core")
         .join("tests")
         .join("fixtures")
         .join(name)
@@ -87,13 +89,13 @@ async fn imports_and_reloads_a_full_class() {
     assert_eq!(first.official_final, Some(54.0));
     assert!(first.attendance_pct.is_some());
 
-    let classes = read::load_class_list(&pool, "active").await.unwrap();
+    let classes = load_class_list(&pool, "active").await.unwrap();
     assert_eq!(classes.len(), 1);
     assert_eq!(classes[0].student_count, 31);
     assert_eq!(classes[0].partial_count, 2);
     assert!(classes[0].average_final.is_some());
 
-    let detail = read::load_course(&pool, imported.class_group_id.unwrap())
+    let detail = load_course(&pool, imported.class_group_id.unwrap())
         .await
         .unwrap();
     assert_eq!(detail.metadata.course_code.as_deref(), Some("0406"));
@@ -134,7 +136,7 @@ async fn quick_check_does_not_persist() {
     assert!(result.courses[0].class_group_id.is_none());
     assert_eq!(result.courses[0].course.class.student_count, 31);
 
-    let classes = read::load_class_list(&pool, "active").await.unwrap();
+    let classes = load_class_list(&pool, "active").await.unwrap();
     assert!(classes.is_empty());
 
     std::fs::remove_dir_all(dir).ok();
@@ -157,7 +159,7 @@ async fn reimport_is_idempotent() {
         .unwrap();
     }
 
-    let classes = read::load_class_list(&pool, "active").await.unwrap();
+    let classes = load_class_list(&pool, "active").await.unwrap();
     assert_eq!(classes.len(), 1);
     assert_eq!(classes[0].student_count, 31);
 
@@ -242,11 +244,9 @@ async fn delete_class_removes_data() {
     .unwrap();
     let class_group_id = result.courses[0].class_group_id.unwrap();
 
-    pna_lib::db::classes::delete_class(&pool, class_group_id)
-        .await
-        .unwrap();
+    classes::delete_class(&pool, class_group_id).await.unwrap();
 
-    let classes = read::load_class_list(&pool, "active").await.unwrap();
+    let classes = load_class_list(&pool, "active").await.unwrap();
     assert!(classes.is_empty());
 
     let partial_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM partials")
@@ -266,8 +266,8 @@ async fn delete_class_removes_data() {
 
 #[tokio::test]
 async fn edits_attendance_sessions_and_states() {
-    use pna_core::AttendanceState;
-    use pna_lib::db::attendance;
+    use pna_lib::domain::AttendanceState;
+    use pna_lib::features::attendance;
 
     let (pool, dir) = database().await;
     let result = import::commit_import(
@@ -281,7 +281,7 @@ async fn edits_attendance_sessions_and_states() {
     .await
     .unwrap();
     let class_group_id = result.courses[0].class_group_id.unwrap();
-    let detail = read::load_course(&pool, class_group_id).await.unwrap();
+    let detail = load_course(&pool, class_group_id).await.unwrap();
     let partial = detail
         .partials
         .iter()
@@ -314,10 +314,12 @@ async fn edits_attendance_sessions_and_states() {
     let updated = attendance::bulk_set_state(&pool, partial.id, session.id, "present")
         .await
         .unwrap();
-    assert!(updated
-        .students
-        .iter()
-        .all(|candidate| candidate.states[0] == AttendanceState::Present));
+    assert!(
+        updated
+            .students
+            .iter()
+            .all(|candidate| candidate.states[0] == AttendanceState::Present)
+    );
 
     let updated = attendance::create_session(&pool, partial.id, "2026-12-10", Some("Dic 10"))
         .await
@@ -384,7 +386,7 @@ async fn generated_backup_is_readable() {
 
 #[tokio::test]
 async fn class_lifecycle_pin_archive_and_touch() {
-    use pna_lib::db::classes;
+    use pna_lib::features::classes::lifecycle as classes;
 
     let (pool, dir) = database().await;
     let result = import::commit_import(
@@ -401,24 +403,21 @@ async fn class_lifecycle_pin_archive_and_touch() {
 
     classes::set_pinned(&pool, class_id, true).await.unwrap();
     classes::touch(&pool, class_id).await.unwrap();
-    let active = read::load_class_list(&pool, "active").await.unwrap();
+    let active = load_class_list(&pool, "active").await.unwrap();
     assert_eq!(active.len(), 1);
     assert!(active[0].pinned);
     assert!(active[0].last_opened_at.is_some());
     assert_eq!(active[0].open_count, 1);
 
     classes::set_archived(&pool, class_id, true).await.unwrap();
-    assert!(read::load_class_list(&pool, "active")
-        .await
-        .unwrap()
-        .is_empty());
-    let archived = read::load_class_list(&pool, "archived").await.unwrap();
+    assert!(load_class_list(&pool, "active").await.unwrap().is_empty());
+    let archived = load_class_list(&pool, "archived").await.unwrap();
     assert_eq!(archived.len(), 1);
     assert!(archived[0].archived);
     assert!(!archived[0].pinned);
 
     classes::set_archived(&pool, class_id, false).await.unwrap();
-    let active = read::load_class_list(&pool, "active").await.unwrap();
+    let active = load_class_list(&pool, "active").await.unwrap();
     assert_eq!(active.len(), 1);
     assert!(!active[0].archived);
 
@@ -427,7 +426,7 @@ async fn class_lifecycle_pin_archive_and_touch() {
 
 #[tokio::test]
 async fn backup_can_be_inspected_and_staged() {
-    use pna_lib::db::restore;
+    use pna_lib::features::settings::backup as restore;
 
     let (pool, dir) = database().await;
     import::commit_import(

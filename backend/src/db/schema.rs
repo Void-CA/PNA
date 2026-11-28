@@ -1,7 +1,7 @@
 use magic_orm::schema::create_all;
 use sqlx::{Row, SqlitePool};
 
-use crate::error::AppResult;
+use crate::app::error::AppResult;
 
 use super::models::*;
 
