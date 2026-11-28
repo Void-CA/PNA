@@ -1,3 +1,24 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+target/
+
+# Temporary WASM package kept during the Tauri migration
+frontend/pkg/
+
+# Input data
 *.xls
 *.xlsx
+!backend/crates/core/tests/fixtures/*.xls
+
+# Office lock files
 .~lock.*
+
+# CodeGraph index
+.codegraph/
+
+# Logs / editor
+*.log
+.DS_Store
