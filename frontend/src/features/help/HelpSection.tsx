@@ -63,10 +63,10 @@ export function HelpSection() {
                 La nota mínima es <strong>70</strong>. Si solo tienes el P1, PNA indica
                 cuántos puntos necesitas en el P2.
               </Info>
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex gap-2">
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900 flex gap-2">
                 <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                Un estudiante puede aparecer como “Sin posibilidad” desde el P1 si
-                matemáticamente ya no alcanza 70.
+                El riesgo académico se muestra por separado del resultado final. En el P1
+                usa el porcentaje evaluado; desde el P2 usa la nota final.
               </div>
             </CardContent>
           </Card>
@@ -88,12 +88,12 @@ export function HelpSection() {
                 Presentes ÷ (presentes + ausentes + justificados). La justificación no
                 suma como presente.
               </Info>
-              <Info label="Riesgo">
-                Se marca en riesgo a quien tenga menos de <strong>75%</strong>.
+              <Info label="Derecho a examen">
+                Se conserva con <strong>80% o más</strong> de asistencia en cada parcial.
               </Info>
               <p className="text-xs text-slate-500">
-                En la pestaña Asistencia puedes cambiar el estado de una celda, marcar
-                toda una sesión y agregar o eliminar fechas.
+                En la pestaña Asistencia puedes pasar lista por sesión, revisar la lista
+                de ausentes y usar la matriz completa solo si la necesitas.
               </p>
             </CardContent>
           </Card>
@@ -101,15 +101,18 @@ export function HelpSection() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Estados académicos</CardTitle>
+            <CardTitle>Riesgo académico y resultado</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <StatusRow status="Aprobado" variant="success" text="La nota final llegó a 70." />
-            <StatusRow status="Bueno" variant="info" text="Buen avance en el parcial." />
-            <StatusRow status="Advertencia" variant="warning" text="Puede aprobar, pero necesita mejorar." />
-            <StatusRow status="Crítico" variant="destructive" text="Necesita un rendimiento alto para aprobar." />
-            <StatusRow status="Sin posibilidad" variant="destructive" text="Matemáticamente ya no alcanza 70." />
-            <StatusRow status="En curso" variant="secondary" text="Todavía no hay notas suficientes." />
+            <StatusRow status="Al día" variant="success" text="70% o más del máximo evaluado en el parcial, o nota final de 70 o más." />
+            <StatusRow status="Atención" variant="warning" text="Entre 60% y 69% en el parcial o la nota final." />
+            <StatusRow status="En riesgo" variant="destructive" text="Entre 50% y 59% en el parcial o la nota final." />
+            <StatusRow status="Riesgo alto" variant="destructive" text="Menos de 50% en el parcial o la nota final." />
+            <StatusRow status="En curso" variant="secondary" text="Todavía no hay notas suficientes para clasificar." />
+            <div className="border-t border-slate-100 pt-2">
+              <StatusRow status="Aprobado" variant="success" text="La nota final del curso llegó a 70." />
+              <StatusRow status="Reprobado" variant="destructive" text="La nota final del curso no llegó a 70." />
+            </div>
           </CardContent>
         </Card>
 

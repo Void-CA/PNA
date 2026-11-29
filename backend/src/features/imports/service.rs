@@ -530,6 +530,13 @@ async fn insert_import(
     let course_code = required(&source.metadata.course_code, "código de asignatura")?;
     let group_label = required(&source.metadata.group_label, "grupo")?;
 
+    // Reimportar el mismo archivo actualiza el registro en lugar de duplicar el historial.
+    sqlx::query("DELETE FROM imports WHERE file_hash = ? AND partial_id = ?")
+        .bind(&source.file_hash)
+        .bind(partial_id)
+        .execute(&mut *conn)
+        .await?;
+
     sqlx::query(
         "INSERT INTO imports \
          (file_name, file_hash, size_bytes, kind, period_code, course_code, group_label, \

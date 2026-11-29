@@ -4,15 +4,16 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import {
-  CalendarCheck,
-  CheckCircle2,
+  AlertTriangle,
   ClipboardList,
+  ShieldAlert,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -20,23 +21,59 @@ import {
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
-import { needsLabel, statusLabel, statusVariant } from '@/features/classes/lib/format';
+import {
+  ATTENDANCE_MIN_PCT,
+  academicRiskClass,
+  academicRiskForPhase,
+  academicRiskFromFinal,
+  academicRiskLabel,
+  attendanceRightClass,
+  attendanceRightFromPct,
+  attendanceRightShortLabel,
+  isAcademicRisk,
+  isAttendanceRisk,
+  worstAttendanceRight,
+  type AcademicRisk,
+  type AttendanceRight,
+} from '@/features/classes/lib/risk';
 import type { AttendanceAnalysis } from '@/features/classes/domain/attendance';
 import type { CourseAnalysis } from '@/features/classes/domain/course';
-import type { AcademicStatus, PartialAnalysis } from '@/features/classes/domain/gradebook';
+import type { PartialAnalysis, StudentPartialSummary } from '@/features/classes/domain/gradebook';
 
 interface ClassOverviewProps {
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  Approved: '#10b981',
-  OnTrack: '#3b82f6',
-  Warning: '#f59e0b',
-  Critical: '#f43f5e',
-  Failed: '#334155',
-  InProgress: '#94a3b8',
+const RISK_COLORS: Record<AcademicRisk, string> = {
+  on_track: '#10b981',
+  attention: '#f59e0b',
+  at_risk: '#f97316',
+  high_risk: '#f43f5e',
+  no_data: '#94a3b8',
+};
+
+const OUTCOME_COLORS: Record<'approved' | 'failed' | 'in_progress', string> = {
+  approved: '#10b981',
+  failed: '#f43f5e',
+  in_progress: '#94a3b8',
+};
+
+interface AttentionItem {
+  carnet: string;
+  name: string;
+  academicRisk: AcademicRisk;
+  academicDetail: string;
+  attendanceRight: AttendanceRight;
+  attendanceDetail: string;
+}
+
+const RISK_ORDER: Record<AcademicRisk, number> = {
+  high_risk: 0,
+  at_risk: 1,
+  attention: 2,
+  no_data: 3,
+  on_track: 4,
 };
 
 export function ClassOverview({ course, partial }: ClassOverviewProps) {
@@ -56,17 +93,19 @@ export function ClassOverview({ course, partial }: ClassOverviewProps) {
     );
   }
 
-  return <PartialOverview course={course} analysis={analysis} attendance={attendance} />;
+  return <PartialOverview course={course} analysis={analysis} attendance={attendance} ordinal={partial} />;
 }
 
 function PartialOverview({
   course,
   analysis,
   attendance,
+  ordinal,
 }: {
   course: CourseAnalysis;
   analysis: PartialAnalysis;
   attendance: AttendanceAnalysis | null;
+  ordinal: 1 | 2;
 }) {
   const applied = analysis.evaluations.filter((evaluation) => evaluation.applied).length;
   const distribution = useMemo(
@@ -77,17 +116,38 @@ function PartialOverview({
       ),
     [analysis],
   );
-  const statusData = useMemo(
-    () => [
-      { name: 'Aprobados', value: analysis.class.approved_count, status: 'Approved' },
-      { name: 'Buenos', value: analysis.class.on_track_count, status: 'OnTrack' },
-      { name: 'Advertencia', value: analysis.class.warning_count, status: 'Warning' },
-      { name: 'Críticos', value: analysis.class.critical_count, status: 'Critical' },
-      { name: 'Imposible', value: analysis.class.failed_count, status: 'Failed' },
-      { name: 'En curso', value: analysis.class.in_progress_count, status: 'InProgress' },
-    ],
-    [analysis],
+
+  const finalByCarnet = useMemo(
+    () =>
+      new Map(
+        course.students.map((student) => [student.carnet, student.final_grade]),
+      ),
+    [course.students],
   );
+
+  const risks = useMemo(
+    () => countAcademicRisks(analysis.students, finalByCarnet, ordinal),
+    [analysis.students, finalByCarnet, ordinal],
+  );
+  const attendanceByCarnet = useMemo(
+    () =>
+      new Map(
+        (attendance?.students ?? []).map((student) => [student.carnet, student]),
+      ),
+    [attendance],
+  );
+
+  const riskData = useMemo(
+    () => [
+      { name: 'Al día', value: risks.on_track, color: RISK_COLORS.on_track },
+      { name: 'Atención', value: risks.attention, color: RISK_COLORS.attention },
+      { name: 'En riesgo', value: risks.at_risk, color: RISK_COLORS.at_risk },
+      { name: 'Riesgo alto', value: risks.high_risk, color: RISK_COLORS.high_risk },
+      { name: 'En curso', value: risks.no_data, color: RISK_COLORS.no_data },
+    ],
+    [risks],
+  );
+
   const evaluationData = useMemo(
     () =>
       analysis.evaluations
@@ -95,10 +155,62 @@ function PartialOverview({
         .map((evaluation) => ({
           name: shortName(evaluation.name),
           promedio: evaluation.average ?? 0,
-          max: evaluation.max_score ?? 0,
+          maximo: evaluation.max_score ?? 0,
         })),
     [analysis],
   );
+
+  const academicRiskCount =
+    risks.attention + risks.at_risk + risks.high_risk;
+  const attendanceRiskCount = (attendance?.students ?? []).filter(
+    (student) => student.pct !== null && student.pct < ATTENDANCE_MIN_PCT,
+  ).length;
+
+  const attention = useMemo<AttentionItem[]>(() => {
+    return analysis.students
+      .map((student) => {
+        const record = attendanceByCarnet.get(student.carnet) ?? null;
+        const finalGrade = finalByCarnet.get(student.carnet) ?? null;
+        const partialPercent =
+          student.status === 'InProgress' ? null : student.progress_pct;
+        const risk = academicRiskForPhase(ordinal, partialPercent, finalGrade);
+        const right = attendanceRightFromPct(record?.pct);
+        return {
+          carnet: student.carnet,
+          name: student.name,
+          academicRisk: risk,
+          academicDetail:
+            ordinal === 1
+              ? `NP ${fmtScore(student.np)} / ${fmtScore(
+                  analysis.class.declared_total,
+                )} · ${fmtPercent(student.progress_pct, 0)}`
+              : finalGrade !== null
+                ? `Final ${fmtScore(finalGrade)} / 70 · P2 ${fmtPercent(
+                    student.progress_pct,
+                    0,
+                  )}`
+                : `P2 ${fmtPercent(student.progress_pct, 0)} · sin nota final`,
+          attendanceRight: right,
+          attendanceDetail:
+            record?.pct !== null && record?.pct !== undefined
+              ? fmtPercent(record.pct, 1)
+              : 'Sin datos',
+          sortValue: record?.pct ?? 101,
+        };
+      })
+      .filter(
+        (student) =>
+          isAcademicRisk(student.academicRisk) ||
+          isAttendanceRisk(student.attendanceRight),
+      )
+      .sort(
+        (a, b) =>
+          RISK_ORDER[a.academicRisk] - RISK_ORDER[b.academicRisk] ||
+          a.sortValue - b.sortValue,
+      )
+      .slice(0, 10)
+      .map(({ sortValue: _sortValue, ...item }) => item);
+  }, [analysis, attendanceByCarnet, finalByCarnet, ordinal]);
 
   return (
     <div className="space-y-6">
@@ -118,22 +230,22 @@ function PartialOverview({
           tone="blue"
         />
         <KpiCard
-          icon={CheckCircle2}
-          label="Aprobando"
-          value={String(analysis.class.approved_count + analysis.class.on_track_count)}
-          hint={`${analysis.class.warning_count + analysis.class.critical_count} en riesgo`}
-          tone="emerald"
+          icon={AlertTriangle}
+          label="Riesgo académico"
+          value={String(academicRiskCount)}
+          hint={`${risks.attention} atención · ${risks.at_risk + risks.high_risk} en riesgo`}
+          tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
         />
         <KpiCard
-          icon={CalendarCheck}
-          label="Asistencia"
-          value={fmtPercent(attendance?.class.overall_pct, 1)}
+          icon={ShieldAlert}
+          label="Sin derecho a examen"
+          value={attendance ? String(attendanceRiskCount) : '—'}
           hint={
             attendance
-              ? `${attendance.class.held_sessions} sesiones`
+              ? `${attendance.class.student_count} con asistencia · mínimo ${ATTENDANCE_MIN_PCT}%`
               : 'sin datos de asistencia'
           }
-          tone="teal"
+          tone={attendanceRiskCount > 0 ? 'rose' : 'teal'}
         />
       </div>
 
@@ -152,22 +264,28 @@ function PartialOverview({
 
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Estados del parcial</CardTitle>
+            <CardTitle>
+              {ordinal === 1
+                ? 'Riesgo académico del parcial'
+                : 'Riesgo académico desde el P2'}
+            </CardTitle>
             <p className="text-xs text-slate-500">
-              Clasificación provisional según el avance actual.
+              {ordinal === 1
+                ? 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado. No es el resultado final del curso.'
+                : 'Bandas 70 / 60 / 50 sobre la nota final (NP1 + NP2) / 2.'}
             </p>
           </CardHeader>
           <CardContent>
-            <StatusChart data={statusData} />
+            <StatusChart data={riskData} />
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Promedio por evaluación</CardTitle>
+          <CardTitle>Promedio vs. máximo posible</CardTitle>
           <p className="text-xs text-slate-500">
-            Puntos promedio obtenidos frente al máximo posible de cada evaluación.
+            Puntos promedio obtenidos frente al máximo de cada evaluación.
           </p>
         </CardHeader>
         <CardContent>
@@ -178,20 +296,29 @@ function PartialOverview({
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-20} dy={8} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="promedio" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Legend />
+                <Bar
+                  dataKey="maximo"
+                  name="Máximo posible"
+                  fill="#cbd5e1"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="promedio"
+                  name="Promedio"
+                  fill="#6366f1"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </CardContent>
       </Card>
 
-      <RiskList
-        title="Estudiantes que necesitan atención"
-        students={analysis.students
-          .filter((student) => student.status === 'Critical' || student.status === 'Failed')
-          .slice(0, 8)}
-        mode="partial"
-        maxScore={analysis.class.declared_total}
+      <AttentionList
+        title="Atención académica y de asistencia"
+        items={attention}
+        emptyText="Sin estudiantes en riesgo académico o de asistencia."
       />
 
       <div className="text-xs text-slate-400">
@@ -215,20 +342,24 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
     [course],
   );
 
-  const statusData = useMemo(() => {
-    const counts = new Map<string, number>();
-    course.students.forEach((student) => {
-      counts.set(student.status, (counts.get(student.status) ?? 0) + 1);
-    });
-    return Array.from(counts.entries()).map(([status, value]) => ({
-      name: statusLabel(status as AcademicStatus),
-      value,
-      status,
-    }));
-  }, [course]);
-
-  const attendancePct = useMemo(
-    () => combinedAttendance(course),
+  const outcomeData = useMemo(
+    () => [
+      {
+        name: 'Aprobados',
+        value: course.class.approved_count,
+        color: OUTCOME_COLORS.approved,
+      },
+      {
+        name: 'Reprobados',
+        value: course.class.failed_count,
+        color: OUTCOME_COLORS.failed,
+      },
+      {
+        name: 'En curso',
+        value: course.class.in_progress_count,
+        color: OUTCOME_COLORS.in_progress,
+      },
+    ],
     [course],
   );
 
@@ -247,10 +378,75 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
     },
   ];
 
-  const atRisk = course.students
-    .filter((student) => student.passed === false || student.status === 'Critical')
-    .sort((a, b) => (a.final_grade ?? 0) - (b.final_grade ?? 0))
-    .slice(0, 8);
+  const attendanceByCarnet = useMemo(
+    () => ({
+      p1: new Map(
+        (course.attendance1?.students ?? []).map((student) => [
+          student.carnet,
+          student.pct,
+        ]),
+      ),
+      p2: new Map(
+        (course.attendance2?.students ?? []).map((student) => [
+          student.carnet,
+          student.pct,
+        ]),
+      ),
+    }),
+    [course.attendance1, course.attendance2],
+  );
+
+  const academicRiskCount = course.students.filter(
+    (student) =>
+      isAcademicRisk(academicRiskFromFinal(student.final_grade)),
+  ).length;
+
+  const attendanceRiskCount = course.students.filter((student) => {
+    const right = attendanceRightForFinal(student.carnet, attendanceByCarnet);
+    return right === 'lost';
+  }).length;
+  const hasAttendance = !!(course.attendance1 || course.attendance2);
+
+  const attention = useMemo<AttentionItem[]>(() => {
+    return course.students
+      .map((student) => {
+        const risk = academicRiskFromFinal(student.final_grade);
+        const right = attendanceRightForFinal(student.carnet, attendanceByCarnet);
+        const first = attendanceByCarnet.p1.get(student.carnet) ?? null;
+        const second = attendanceByCarnet.p2.get(student.carnet) ?? null;
+        const attendanceDetail =
+          [
+            first !== null ? `P1 ${fmtPercent(first, 0)}` : null,
+            second !== null ? `P2 ${fmtPercent(second, 0)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || 'Sin datos';
+        return {
+          carnet: student.carnet,
+          name: student.name,
+          academicRisk: risk,
+          academicDetail:
+            student.final_grade !== null
+              ? `Final ${fmtScore(student.final_grade)} / 70`
+              : 'Sin nota final',
+          attendanceRight: right,
+          attendanceDetail,
+          sortValue: student.final_grade ?? 101,
+        };
+      })
+      .filter(
+        (student) =>
+          isAcademicRisk(student.academicRisk) ||
+          isAttendanceRisk(student.attendanceRight),
+      )
+      .sort(
+        (a, b) =>
+          RISK_ORDER[a.academicRisk] - RISK_ORDER[b.academicRisk] ||
+          a.sortValue - b.sortValue,
+      )
+      .slice(0, 10)
+      .map(({ sortValue: _sortValue, ...item }) => item);
+  }, [course.students, attendanceByCarnet]);
 
   return (
     <div className="space-y-6">
@@ -270,18 +466,22 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
           tone="blue"
         />
         <KpiCard
-          icon={CheckCircle2}
-          label="Aprobados"
-          value={String(course.class.approved_count)}
-          hint={`${course.class.failed_count} reprobados · ${course.class.in_progress_count} en curso`}
-          tone="emerald"
+          icon={AlertTriangle}
+          label="Riesgo académico"
+          value={String(academicRiskCount)}
+          hint={`${course.class.approved_count} aprobados · ${course.class.in_progress_count} en curso`}
+          tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
         />
         <KpiCard
-          icon={CalendarCheck}
-          label="Asistencia"
-          value={fmtPercent(attendancePct, 1)}
-          hint="ambos parciales"
-          tone="teal"
+          icon={ShieldAlert}
+          label="Sin derecho a examen"
+          value={hasAttendance ? String(attendanceRiskCount) : '—'}
+          hint={
+            hasAttendance
+              ? `mínimo ${ATTENDANCE_MIN_PCT}% por parcial`
+              : 'sin datos de asistencia'
+          }
+          tone={attendanceRiskCount > 0 ? 'rose' : 'teal'}
         />
       </div>
 
@@ -297,11 +497,13 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Estados del curso</CardTitle>
-            <p className="text-xs text-slate-500">Aprobado si la nota final llega a 70.</p>
+            <CardTitle>Resultado del curso</CardTitle>
+            <p className="text-xs text-slate-500">
+              Aprobado si la nota final llega a 70. La asistencia se evalúa aparte.
+            </p>
           </CardHeader>
           <CardContent>
-            <StatusChart data={statusData} />
+            <StatusChart data={outcomeData} />
           </CardContent>
         </Card>
       </div>
@@ -335,83 +537,79 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         </CardContent>
       </Card>
 
-      <RiskList title="Prioridad de atención" students={atRisk} mode="final" maxScore={100} />
+      <AttentionList
+        title="Prioridad de atención"
+        items={attention}
+        emptyText="Sin estudiantes en riesgo académico o de asistencia."
+      />
     </div>
   );
 }
 
-function RiskList({
+function AttentionList({
   title,
-  students,
-  mode,
-  maxScore,
+  items,
+  emptyText,
 }: {
   title: string;
-  maxScore: number;
-  students:
-    | {
-        carnet: string;
-        name: string;
-        np: number;
-        status: AcademicStatus;
-        points_needed_in_p2: number;
-      }[]
-    | {
-        carnet: string;
-        name: string;
-        final_grade: number | null;
-        status: AcademicStatus;
-        points_needed_in_p2: number | null;
-      }[];
-  mode: 'partial' | 'final';
+  items: AttentionItem[];
+  emptyText: string;
 }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        <p className="text-xs text-slate-500">
+          Riesgo académico y derecho a examen son indicadores distintos.
+        </p>
       </CardHeader>
       <CardContent>
-        {students.length === 0 ? (
-          <div className="text-sm text-slate-500">Sin estudiantes en riesgo.</div>
+        {items.length === 0 ? (
+          <div className="text-sm text-slate-500">{emptyText}</div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {students.map((student) => {
-              const isFinal = mode === 'final';
-              const score = isFinal
-                ? (student as { final_grade: number | null }).final_grade
-                : (student as { np: number }).np;
-              const needed = student.points_needed_in_p2;
-              return (
-                <div
-                  key={student.carnet}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-800 truncate">
-                      {student.name}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-mono">
-                      {student.carnet}
-                    </div>
+            {items.map((student) => (
+              <div
+                key={student.carnet}
+                className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-800 truncate">
+                    {student.name}
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    {!isFinal && needed !== undefined && needed !== null && (
-                      <span className="text-xs text-slate-500">
-                        P2: {needsLabel(needed)}
-                      </span>
-                    )}
-                    <span className="text-sm font-black text-slate-800">
-                      {fmtScore(score)}/{fmtScore(maxScore)}
-                    </span>
-                    <Badge variant={statusVariant(student.status)}>
-                      {mode === 'partial' && student.status === 'Failed'
-                        ? 'Sin posibilidad'
-                        : statusLabel(student.status)}
-                    </Badge>
+                  <div className="text-[11px] text-slate-400 font-mono">
+                    {student.carnet}
                   </div>
                 </div>
-              );
-            })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                    Académico
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={academicRiskClass(student.academicRisk)}
+                  >
+                    {academicRiskLabel(student.academicRisk)}
+                  </Badge>
+                  <span className="text-xs text-slate-500">
+                    {student.academicDetail}
+                  </span>
+                  <span className="hidden h-4 w-px bg-slate-200 sm:block" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                    Asistencia
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={attendanceRightClass(student.attendanceRight)}
+                  >
+                    {attendanceRightShortLabel(student.attendanceRight)}
+                  </Badge>
+                  <span className="text-xs text-slate-500">
+                    {student.attendanceDetail}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </CardContent>
@@ -435,7 +633,11 @@ function Histogram({ data, color }: { data: { label: string; count: number }[]; 
   );
 }
 
-function StatusChart({ data }: { data: { name: string; value: number; status: string }[] }) {
+function StatusChart({
+  data,
+}: {
+  data: { name: string; value: number; color: string }[];
+}) {
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -452,7 +654,7 @@ function StatusChart({ data }: { data: { name: string; value: number; status: st
           <Tooltip />
           <Bar dataKey="value" radius={[0, 4, 4, 0]}>
             {data.map((entry) => (
-              <Cell key={entry.status} fill={STATUS_COLORS[entry.status] ?? '#94a3b8'} />
+              <Cell key={entry.name} fill={entry.color} />
             ))}
           </Bar>
         </BarChart>
@@ -518,17 +720,39 @@ function bucketize(values: number[], max: number): { label: string; count: numbe
   }));
 }
 
-function combinedAttendance(course: CourseAnalysis): number | null {
-  let present = 0;
-  let recorded = 0;
-  for (const analysis of [course.attendance1, course.attendance2]) {
-    if (!analysis) continue;
-    for (const student of analysis.students) {
-      present += student.present;
-      recorded += student.present + student.absent + student.justified + student.other;
-    }
-  }
-  return recorded > 0 ? (present / recorded) * 100 : null;
+function countAcademicRisks(
+  students: StudentPartialSummary[],
+  finalByCarnet: Map<string, number | null>,
+  ordinal: 1 | 2,
+): Record<AcademicRisk, number> {
+  const counts: Record<AcademicRisk, number> = {
+    on_track: 0,
+    attention: 0,
+    at_risk: 0,
+    high_risk: 0,
+    no_data: 0,
+  };
+  students.forEach((student) => {
+    const partialPercent =
+      student.status === 'InProgress' ? null : student.progress_pct;
+    const risk = academicRiskForPhase(
+      ordinal,
+      partialPercent,
+      finalByCarnet.get(student.carnet) ?? null,
+    );
+    counts[risk] += 1;
+  });
+  return counts;
+}
+
+function attendanceRightForFinal(
+  carnet: string,
+  attendance: { p1: Map<string, number | null>; p2: Map<string, number | null> },
+): AttendanceRight {
+  return worstAttendanceRight([
+    attendance.p1.get(carnet) ?? null,
+    attendance.p2.get(carnet) ?? null,
+  ]);
 }
 
 function shortName(name: string): string {

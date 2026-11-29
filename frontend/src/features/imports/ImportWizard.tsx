@@ -7,7 +7,9 @@ import {
   FileSpreadsheet,
   FolderOpen,
   Loader2,
+  RotateCcw,
   Save,
+  Trash2,
   UploadCloud,
   Users,
   X,
@@ -32,32 +34,53 @@ export function ImportWizard() {
   const toast = useToast();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [assignments, setAssignments] = useState<Record<string, number>>({});
+  const [included, setIncluded] = useState<Record<string, boolean>>({});
+  const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedWarnings, setExpandedWarnings] = useState<Record<string, boolean>>({});
+
+  const activeFiles = useMemo(
+    () => (preview ? preview.files.filter((file) => !removed[file.path]) : []),
+    [preview, removed],
+  );
+  const includedFiles = useMemo(
+    () => activeFiles.filter((file) => !!included[file.path]),
+    [activeFiles, included],
+  );
+  const removedCount = Object.values(removed).filter(Boolean).length;
+  const omittedDuplicates = activeFiles.filter(
+    (file) => !!file.duplicate && !included[file.path],
+  ).length;
 
   const validation = useMemo(() => {
     if (!preview) {
       return { missing: 0, duplicate: null as string | null, ready: false };
     }
 
-    const missing = preview.files.filter((file) => !assignments[file.path]).length;
+    const missing = includedFiles.filter((file) => !assignments[file.path]).length;
     const seen = new Map<string, number>();
     let duplicate: string | null = null;
 
-    for (const file of preview.files) {
+    for (const file of includedFiles) {
       const ordinal = assignments[file.path];
       if (!ordinal) continue;
       const key = `${file.metadata.period}|${file.metadata.course_code}|${file.metadata.group_label}|${ordinal}|${file.kind}`;
       const count = (seen.get(key) ?? 0) + 1;
       seen.set(key, count);
       if (count > 1) {
-        duplicate = `Hay dos archivos de ${file.kind === 'grades' ? 'notas' : 'asistencia'} para el mismo parcial.`;
+        duplicate = `Hay dos archivos incluidos de ${
+          file.kind === 'grades' ? 'notas' : 'asistencia'
+        } para el mismo parcial. Quita uno o cámbialo de parcial.`;
       }
     }
 
-    return { missing, duplicate, ready: missing === 0 && duplicate === null };
-  }, [preview, assignments]);
+    return {
+      missing,
+      duplicate,
+      ready: includedFiles.length > 0 && missing === 0 && duplicate === null,
+    };
+  }, [preview, assignments, includedFiles]);
 
   const pickFiles = async () => {
     setError(null);
@@ -69,13 +92,18 @@ export function ImportWizard() {
       const result = await previewImport(paths);
       setPreview(result);
 
-      const next: Record<string, number> = {};
+      const nextAssignments: Record<string, number> = {};
+      const nextIncluded: Record<string, boolean> = {};
       result.files.forEach((file) => {
         if (file.suggested_partial) {
-          next[file.path] = file.suggested_partial;
+          nextAssignments[file.path] = file.suggested_partial;
         }
+        // Un archivo ya importado se omite por defecto para no duplicar datos.
+        nextIncluded[file.path] = !file.duplicate;
       });
-      setAssignments(next);
+      setAssignments(nextAssignments);
+      setIncluded(nextIncluded);
+      setRemoved({});
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudieron leer los archivos');
     } finally {
@@ -89,7 +117,7 @@ export function ImportWizard() {
     setError(null);
     setBusy(true);
     try {
-      const files: ImportAssignment[] = preview.files.map((file) => ({
+      const files: ImportAssignment[] = includedFiles.map((file) => ({
         path: file.path,
         partial_ordinal: assignments[file.path],
       }));
@@ -126,7 +154,13 @@ export function ImportWizard() {
   const reset = () => {
     setPreview(null);
     setAssignments({});
+    setIncluded({});
+    setRemoved({});
     setError(null);
+  };
+
+  const toggleIncluded = (path: string, value: boolean) => {
+    setIncluded((current) => ({ ...current, [path]: value }));
   };
 
   if (!preview) {
@@ -189,7 +223,7 @@ export function ImportWizard() {
           <Hint
             icon={Users}
             title="Sin duplicados"
-            text="Si un archivo ya fue importado, lo detectamos por su huella digital."
+            text="Si un archivo ya fue importado, se omite por defecto y puedes decidir si actualizarlo."
           />
         </div>
       </div>
@@ -240,20 +274,62 @@ export function ImportWizard() {
 
       {error && <ErrorAlert message={error} />}
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="secondary">
+          {includedFiles.length} archivo{includedFiles.length === 1 ? '' : 's'} incluido
+          {includedFiles.length === 1 ? '' : 's'}
+        </Badge>
+        {omittedDuplicates > 0 && (
+          <Badge variant="warning">
+            {omittedDuplicates} duplicado{omittedDuplicates === 1 ? '' : 's'} omitido
+            {omittedDuplicates === 1 ? '' : 's'}
+          </Badge>
+        )}
+        {removedCount > 0 && (
+          <button
+            onClick={() => setRemoved({})}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-indigo-700"
+          >
+            <RotateCcw size={12} /> Restaurar {removedCount} quitado
+            {removedCount === 1 ? '' : 's'}
+          </button>
+        )}
+      </div>
+
+      {activeFiles.some((file) => file.duplicate) && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 flex items-start gap-2">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>
+            Los archivos duplicados se omiten por defecto. Usa <strong>Actualizar</strong>{' '}
+            para reemplazar los datos ya guardados, <strong>Abrir clase</strong> para
+            revisarlos o <strong>Quitar</strong> para sacarlos del lote.
+          </span>
+        </div>
+      )}
+
       {validation.missing > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
           <AlertTriangle size={16} />
           Asigna un parcial a {validation.missing} archivo
+          {validation.missing === 1 ? '' : 's'} incluido
           {validation.missing === 1 ? '' : 's'} para continuar.
         </div>
       )}
       {validation.duplicate && <ErrorAlert message={validation.duplicate} />}
+      {includedFiles.length === 0 && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          No hay archivos incluidos en el lote. Incluye al menos uno para continuar.
+        </div>
+      )}
 
       <div className="space-y-5">
         {preview.groups.map((group) => {
           const groupFiles = group.files
             .map((index) => preview.files[index])
-            .filter(Boolean) as FileImportPreview[];
+            .filter((file): file is FileImportPreview => !!file && !removed[file.path]);
+
+          if (groupFiles.length === 0) return null;
+          const groupIncluded = groupFiles.filter((file) => included[file.path]).length;
 
           return (
             <Card key={group.key} className="border-slate-200 shadow-sm">
@@ -273,7 +349,8 @@ export function ImportWizard() {
                     </div>
                   </div>
                   <Badge variant="secondary">
-                    {groupFiles.length} archivo{groupFiles.length === 1 ? '' : 's'}
+                    {groupIncluded} de {groupFiles.length} archivo
+                    {groupFiles.length === 1 ? '' : 's'}
                   </Badge>
                 </div>
 
@@ -283,12 +360,18 @@ export function ImportWizard() {
                       key={file.path}
                       file={file}
                       ordinal={assignments[file.path] ?? 0}
+                      included={!!included[file.path]}
                       onChange={(ordinal) =>
                         setAssignments((current) => ({
                           ...current,
                           [file.path]: ordinal,
                         }))
                       }
+                      onToggleInclude={(value) => toggleIncluded(file.path, value)}
+                      onRemove={() => {
+                        setRemoved((current) => ({ ...current, [file.path]: true }));
+                        setIncluded((current) => ({ ...current, [file.path]: false }));
+                      }}
                       warningsOpen={!!expandedWarnings[file.path]}
                       onToggleWarnings={() =>
                         setExpandedWarnings((current) => ({
@@ -316,14 +399,20 @@ export function ImportWizard() {
 function FileRow({
   file,
   ordinal,
+  included,
   onChange,
+  onToggleInclude,
+  onRemove,
   warningsOpen,
   onToggleWarnings,
   onOpenDuplicate,
 }: {
   file: FileImportPreview;
   ordinal: number;
+  included: boolean;
   onChange: (ordinal: number) => void;
+  onToggleInclude: (value: boolean) => void;
+  onRemove: () => void;
   warningsOpen: boolean;
   onToggleWarnings: () => void;
   onOpenDuplicate: () => void;
@@ -331,20 +420,38 @@ function FileRow({
   const isGrades = file.kind === 'grades';
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+    <div
+      className={`rounded-xl border p-4 transition-colors ${
+        included
+          ? 'border-slate-200 bg-slate-50/50'
+          : 'border-dashed border-slate-200 bg-white'
+      }`}
+    >
       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
+          <input
+            type="checkbox"
+            checked={included}
+            onChange={(event) => onToggleInclude(event.target.checked)}
+            aria-label={`Incluir ${file.file_name} en el lote`}
+            className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
           <div
             className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
               isGrades
                 ? 'bg-indigo-100 text-indigo-700'
                 : 'bg-emerald-100 text-emerald-700'
-            }`}
+            } ${included ? '' : 'opacity-60'}`}
           >
             {isGrades ? <FileSpreadsheet size={19} /> : <CheckCircle2 size={19} />}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-slate-900 truncate" title={file.file_name}>
+            <div
+              className={`font-semibold truncate ${
+                included ? 'text-slate-900' : 'text-slate-500'
+              }`}
+              title={file.file_name}
+            >
               {file.file_name}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
@@ -352,19 +459,48 @@ function FileRow({
                 ? `${file.student_count} estudiantes · ${file.evaluation_count} evaluaciones`
                 : `${file.student_count} estudiantes · ${file.session_count} sesiones`}
             </div>
+
+            {!included && (
+              <Badge variant="secondary" className="mt-2">
+                Omitido del lote
+              </Badge>
+            )}
+
             {file.duplicate && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              <div
+                className={`mt-2 flex flex-wrap items-center gap-2 text-xs rounded-lg px-2.5 py-1.5 border ${
+                  included
+                    ? 'text-indigo-800 bg-indigo-50 border-indigo-200'
+                    : 'text-amber-800 bg-amber-50 border-amber-200'
+                }`}
+              >
                 <AlertTriangle size={13} />
-                Ya importado el {fmtDate(file.duplicate.imported_at)} en{' '}
-                {file.duplicate.period} · {file.duplicate.group_label}
+                <span>
+                  {included ? 'Se actualizará la clase del' : 'Ya importado el'}{' '}
+                  {fmtDate(file.duplicate.imported_at)} en {file.duplicate.period} ·{' '}
+                  {file.duplicate.group_label}
+                </span>
+                <button
+                  onClick={() => onToggleInclude(!included)}
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                >
+                  {included ? 'Omitir' : 'Actualizar'}
+                </button>
                 <button
                   onClick={onOpenDuplicate}
-                  className="font-bold underline underline-offset-2 hover:text-amber-950"
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
                 >
                   Abrir clase
                 </button>
+                <button
+                  onClick={onRemove}
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                >
+                  Quitar
+                </button>
               </div>
             )}
+
             {file.warnings.length > 0 && (
               <button
                 onClick={onToggleWarnings}
@@ -388,13 +524,25 @@ function FileRow({
             <select
               value={ordinal || ''}
               onChange={(event) => onChange(Number(event.target.value))}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              disabled={!included}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
             >
               <option value="">—</option>
               <option value={1}>Parcial 1</option>
               <option value={2}>Parcial 2</option>
             </select>
           </div>
+          {!file.duplicate && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onRemove}
+              className="gap-1 text-slate-500 hover:text-rose-700"
+              title="Quitar del lote"
+            >
+              <Trash2 size={14} /> Quitar
+            </Button>
+          )}
         </div>
       </div>
 

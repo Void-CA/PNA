@@ -8,7 +8,7 @@ use crate::domain::grades::rules::{
 };
 use crate::domain::parsing::metadata::ClassMetadata;
 
-pub const ATTENDANCE_RISK_THRESHOLD: f64 = 75.0;
+pub const ATTENDANCE_RISK_THRESHOLD: f64 = 80.0;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvaluationSummary {
@@ -501,6 +501,10 @@ impl CourseAnalysis {
                         .as_ref()
                         .map(|analysis| analysis.class.declared_total)
                         .unwrap_or(0.0),
+                    analysis2
+                        .as_ref()
+                        .map(|analysis| analysis.class.declared_total)
+                        .unwrap_or(0.0),
                 ),
                 (Some(np1), None) => course_status(
                     Some(np1),
@@ -509,9 +513,12 @@ impl CourseAnalysis {
                         .as_ref()
                         .map(|analysis| analysis.class.declared_total)
                         .unwrap_or(0.0),
+                    0.0,
                 ),
-                (None, Some(np2)) => partial_status(
-                    np2,
+                (None, Some(np2)) => course_status(
+                    None,
+                    Some(np2),
+                    0.0,
                     analysis2
                         .as_ref()
                         .map(|analysis| analysis.class.declared_total)
@@ -602,7 +609,7 @@ fn upsert_course_student(
         passed: None,
         points_needed_in_p2: None,
         mathematically_possible: None,
-        status: AcademicStatus::Critical,
+        status: AcademicStatus::InProgress,
         official_final: None,
         attendance_pct: None,
     });

@@ -31,6 +31,7 @@ import {
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { fmtNumber, fmtPercent } from '@/shared/lib/format';
 import { gradeValueScore } from '@/features/classes/lib/format';
+import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import { mean, pearson } from '@/shared/lib/metrics';
 import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
 
@@ -118,7 +119,8 @@ export function AnalysisPage() {
               <ScatterIcon size={17} className="text-indigo-600" /> Asistencia y nota final
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Cada punto es un estudiante. La línea roja marca la nota mínima de 70.
+              Cada punto es un estudiante. La línea roja marca la nota mínima de 70 y la
+              vertical el {ATTENDANCE_MIN_PCT}% de asistencia.
             </p>
           </CardHeader>
           <CardContent>
@@ -145,7 +147,11 @@ export function AnalysisPage() {
                       />
                       <ZAxis range={[55, 55]} />
                       <ReferenceLine y={70} stroke="#f43f5e" strokeDasharray="4 4" />
-                      <ReferenceLine x={75} stroke="#94a3b8" strokeDasharray="4 4" />
+                      <ReferenceLine
+                        x={ATTENDANCE_MIN_PCT}
+                        stroke="#94a3b8"
+                        strokeDasharray="4 4"
+                      />
                       <Tooltip
                         cursor={{ strokeDasharray: '3 3' }}
                         formatter={(value, name) => [`${Number(value).toFixed(1)}%`, String(name)]}

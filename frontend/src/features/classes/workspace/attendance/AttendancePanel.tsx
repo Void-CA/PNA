@@ -4,9 +4,12 @@ import {
   CalendarCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Clock3,
   Loader2,
   Plus,
   Trash2,
+  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -14,16 +17,9 @@ import {
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/table';
 import { fmtPercent } from '@/shared/lib/format';
 import { attendanceSymbol } from '@/features/classes/lib/format';
+import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import type { AttendanceAnalysis, AttendanceState } from '@/features/classes/domain/attendance';
 import type { PartialInfo } from '@/features/classes/domain/class';
 import type { CourseAnalysis } from '@/features/classes/domain/course';
@@ -60,6 +56,18 @@ interface UnifiedStudent {
   officialPct: number | null;
 }
 
+interface StudentStat extends UnifiedStudent {
+  present: number;
+  absent: number;
+  justified: number;
+  other: number;
+  recorded: number;
+  pct: number | null;
+}
+
+type SessionView = 'sessions' | 'matrix';
+type StudentFilter = 'all' | 'absent' | 'unrecorded' | 'justified';
+
 export function AttendancePanel({
   course,
   partial,
@@ -67,7 +75,19 @@ export function AttendancePanel({
   editable,
   onChanged,
 }: AttendancePanelProps) {
-  const [viewOrdinal, setViewOrdinal] = useState<1 | 2>(partial === 2 ? 2 : 1);
+  const firstAvailable: 1 | 2 =
+    partial === 2
+      ? 2
+      : partial === 1
+        ? 1
+        : course.attendance1
+          ? 1
+          : 2;
+  const [viewOrdinal, setViewOrdinal] = useState<1 | 2>(firstAvailable);
+  const [view, setView] = useState<SessionView>('sessions');
+  const [selectedSessionIndex, setSelectedSessionIndex] = useState(0);
+  const [studentFilter, setStudentFilter] = useState<StudentFilter>('all');
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,8 +101,7 @@ export function AttendancePanel({
   }, [partial]);
 
   const ordinal: 1 | 2 = partial === 'final' ? viewOrdinal : partial;
-  const analysis =
-    ordinal === 1 ? course.attendance1 : course.attendance2;
+  const analysis = ordinal === 1 ? course.attendance1 : course.attendance2;
   const partialId = partials.find((item) => item.ordinal === ordinal)?.id ?? null;
   const canEdit = editable && partialId !== null;
 
@@ -95,6 +114,7 @@ export function AttendancePanel({
     }
 
     setLoading(true);
+    setSheet(null);
     setError(null);
     getAttendanceSheet(partialId)
       .then((result) => {
@@ -118,10 +138,23 @@ export function AttendancePanel({
     };
   }, [partialId, canEdit]);
 
-  const unified = useMemo(
-    () => unify(analysis, sheet),
-    [analysis, sheet],
-  );
+  const unified = useMemo(() => unify(analysis, sheet), [analysis, sheet]);
+
+  useEffect(() => {
+    setSelectedSessionIndex(0);
+    setStudentFilter('all');
+    setHighlight(null);
+  }, [ordinal]);
+
+  useEffect(() => {
+    if (unified.sessions.length === 0) {
+      if (selectedSessionIndex !== 0) setSelectedSessionIndex(0);
+      return;
+    }
+    if (selectedSessionIndex >= unified.sessions.length) {
+      setSelectedSessionIndex(unified.sessions.length - 1);
+    }
+  }, [unified.sessions.length, selectedSessionIndex]);
 
   const sessionStats = useMemo(
     () =>
@@ -139,12 +172,21 @@ export function AttendancePanel({
           else if (state === 'not_recorded' || state === undefined) notRecorded += 1;
           else other += 1;
         }
-        return { present, absent, justified, other, notRecorded };
+        const recorded = present + absent + justified + other;
+        return {
+          present,
+          absent,
+          justified,
+          other,
+          notRecorded,
+          recorded,
+          pct: recorded > 0 ? (present / recorded) * 100 : null,
+        };
       }),
     [unified],
   );
 
-  const studentStats = useMemo(
+  const studentStats = useMemo<StudentStat[]>(
     () =>
       unified.students.map((student) => {
         let present = 0;
@@ -180,16 +222,34 @@ export function AttendancePanel({
       return state !== undefined && state !== 'not_recorded';
     }),
   ).length;
-  const atRisk = studentStats.filter(
-    (student) => student.pct !== null && student.pct < 75,
+  const withoutRight = studentStats.filter(
+    (student) => student.pct !== null && student.pct < ATTENDANCE_MIN_PCT,
   ).length;
+
+  const selectedSession = unified.sessions[selectedSessionIndex] ?? null;
+  const selectedStats = sessionStats[selectedSessionIndex] ?? null;
+  const selectedStudents = useMemo(
+    () =>
+      studentStats.map((student) => ({
+        ...student,
+        state: student.states[selectedSessionIndex] ?? ('not_recorded' as AttendanceState),
+      })),
+    [studentStats, selectedSessionIndex],
+  );
+  const absentees = selectedStudents.filter((student) => student.state === 'absent');
+  const visibleStudents = selectedStudents.filter((student) => {
+    if (studentFilter === 'all') return true;
+    if (studentFilter === 'absent') return student.state === 'absent';
+    if (studentFilter === 'justified') return student.state === 'justified';
+    return student.state === 'not_recorded' || student.state === undefined;
+  });
 
   const applySheet = (result: AttendanceSheet) => {
     setSheet(result);
     setError(null);
   };
 
-  const run = async (action: () => Promise<AttendanceSheet>, refresh = false) => {
+  const run = async (action: () => Promise<AttendanceSheet>, refresh = true) => {
     if (!partialId) return;
     setSaving(true);
     setError(null);
@@ -216,12 +276,24 @@ export function AttendancePanel({
     );
   };
 
+  const setStudentState = async (
+    student: UnifiedStudent & { state: AttendanceState },
+    state: 'present' | 'absent' | 'justified' | 'not_recorded',
+  ) => {
+    if (!canEdit || !partialId || !selectedSession?.id || !student.enrollmentId) return;
+    await run(() =>
+      setAttendance(
+        partialId,
+        selectedSession.id!,
+        student.enrollmentId!,
+        state,
+      ),
+    );
+  };
+
   const bulk = async (session: UnifiedSession, state: 'present' | 'absent') => {
     if (!canEdit || !partialId || !session.id) return;
-    await run(
-      () => bulkSetAttendance(partialId, session.id!, state),
-      true,
-    );
+    await run(() => bulkSetAttendance(partialId, session.id!, state));
   };
 
   const addSession = async () => {
@@ -233,17 +305,16 @@ export function AttendancePanel({
           newDate,
           sessionLabel(newDate),
         ),
-      true,
     );
   };
 
   const removeSession = async (session: UnifiedSession) => {
     if (!canEdit || !session.id) return;
     if (!window.confirm(`¿Eliminar la sesión ${session.label}?`)) return;
-    await run(() => deleteAttendanceSession(session.id!), true);
+    await run(() => deleteAttendanceSession(session.id!));
   };
 
-  if (!analysis && !sheet) {
+  if (!course.attendance1 && !course.attendance2 && !sheet) {
     return (
       <Card className="border-dashed">
         <CardContent className="py-16 text-center">
@@ -268,7 +339,8 @@ export function AttendancePanel({
           <h2 className="text-xl font-black text-slate-900">Asistencia</h2>
           <p className="text-sm text-slate-500">
             {unified.sessions.length} sesiones · {heldSessions} realizadas ·{' '}
-            {unified.students.length} estudiantes
+            {unified.students.length} estudiantes · mínimo{' '}
+            {ATTENDANCE_MIN_PCT}% por parcial
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -288,6 +360,22 @@ export function AttendancePanel({
               </button>
             </div>
           )}
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+            <button
+              onClick={() => setView('sessions')}
+              aria-pressed={view === 'sessions'}
+              className={view === 'sessions' ? activeTabClass : inactiveTabClass}
+            >
+              Sesiones
+            </button>
+            <button
+              onClick={() => setView('matrix')}
+              aria-pressed={view === 'matrix'}
+              className={view === 'matrix' ? activeTabClass : inactiveTabClass}
+            >
+              Matriz
+            </button>
+          </div>
           {canEdit && (
             <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5">
               <input
@@ -320,6 +408,7 @@ export function AttendancePanel({
           icon={CheckCircle2}
           label="Asistencia general"
           value={fmtPercent(overallPct, 1)}
+          hint={`mínimo ${ATTENDANCE_MIN_PCT}%`}
           tone="emerald"
         />
         <Kpi
@@ -336,10 +425,11 @@ export function AttendancePanel({
           tone="blue"
         />
         <Kpi
-          icon={AlertTriangle}
-          label="En riesgo (<75%)"
-          value={String(atRisk)}
-          tone="amber"
+          icon={UserX}
+          label={`Sin derecho (<${ATTENDANCE_MIN_PCT}%)`}
+          value={String(withoutRight)}
+          hint="por parcial"
+          tone={withoutRight > 0 ? 'amber' : 'emerald'}
         />
       </div>
 
@@ -349,239 +439,508 @@ export function AttendancePanel({
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Matriz de asistencia</CardTitle>
-          <p className="text-xs text-slate-500">
-            {canEdit
-              ? 'Haz clic en una celda para cambiar: presente → ausente → justificado → sin registrar.'
-              : 'Vista de solo lectura para el chequeo rápido.'}{' '}
-            ✓ presente · ✕ ausente · J justificado · — sin registrar
-          </p>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-auto max-h-[560px]">
-            <table className="w-full text-xs border-collapse">
-              <thead className="sticky top-0 z-20 bg-white shadow-sm">
-                <tr>
-                  <th className="sticky left-0 z-30 bg-white text-left px-4 py-2 font-bold text-slate-600 min-w-[220px] border-b border-slate-200">
-                    Estudiante
-                  </th>
-                  {unified.sessions.map((session, index) => {
-                    const stats = sessionStats[index];
-                    return (
-                      <th
-                        key={session.id ?? `${session.position}-${session.label}`}
-                        className="px-2 py-1.5 text-center font-semibold text-slate-500 border-b border-slate-200 min-w-[86px] align-top"
-                      >
-                        <div className="whitespace-nowrap text-slate-700">
+      {!analysis && !sheet ? (
+        <Card className="border-dashed">
+          <CardContent className="py-12 text-center">
+            <div className="mx-auto h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+              <CalendarCheck size={22} />
+            </div>
+            <h3 className="text-base font-bold text-slate-800 mt-3">
+              Parcial {ordinal} sin asistencia
+            </h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Importa la asistencia de este parcial para ver sus sesiones.
+            </p>
+          </CardContent>
+        </Card>
+      ) : view === 'matrix' ? (
+        <MatrixView
+          sessions={unified.sessions}
+          sessionStats={sessionStats}
+          students={studentStats}
+          canEdit={canEdit}
+          saving={saving}
+          onCycle={cycle}
+          onBulk={bulk}
+          onRemoveSession={removeSession}
+        />
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card className="lg:col-span-1">
+            <CardHeader>
+              <CardTitle>Sesiones</CardTitle>
+              <p className="text-xs text-slate-500">
+                Elige una sesión para pasar lista o revisar ausentes.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {unified.sessions.length === 0 && (
+                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+                  Todavía no hay sesiones. Crea la primera arriba.
+                </div>
+              )}
+              {unified.sessions.map((session, index) => {
+                const stats = sessionStats[index];
+                const selected = index === selectedSessionIndex;
+                return (
+                  <button
+                    key={session.id ?? `${session.position}-${session.label}`}
+                    onClick={() => {
+                      setSelectedSessionIndex(index);
+                      setStudentFilter('all');
+                      setHighlight(null);
+                    }}
+                    aria-pressed={selected}
+                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                      selected
+                        ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-inset ring-indigo-200'
+                        : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-slate-800">
                           {session.label}
                         </div>
-                        <div className="text-[9px] text-slate-400 font-normal">
-                          {session.date ?? '—'}
+                        <div className="text-[11px] text-slate-400">
+                          {session.date ?? 'Sin fecha'}
                         </div>
-                        <div className="text-[9px] font-normal mt-0.5">
-                          <span className="text-emerald-700">{stats.present}</span>
-                          <span className="text-slate-300"> / </span>
-                          <span className="text-rose-700">{stats.absent}</span>
-                          <span className="text-slate-300"> / </span>
-                          <span className="text-amber-700">{stats.justified}</span>
-                        </div>
-                        {canEdit && session.id && (
-                          <div className="flex items-center justify-center gap-0.5 mt-1">
-                            <IconButton
-                              title="Marcar todos presentes"
-                              onClick={() => bulk(session, 'present')}
-                            >
-                              <Check size={11} />
-                            </IconButton>
-                            <IconButton
-                              title="Marcar todos ausentes"
-                              onClick={() => bulk(session, 'absent')}
-                            >
-                              <X size={11} />
-                            </IconButton>
-                            <IconButton
-                              title="Eliminar sesión"
-                              onClick={() => removeSession(session)}
-                              danger
-                            >
-                              <Trash2 size={11} />
-                            </IconButton>
-                          </div>
-                        )}
-                      </th>
-                    );
-                  })}
-                  <th className="px-3 py-2 text-right font-bold text-slate-600 border-b border-slate-200">
-                    %
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {studentStats.map((student) => (
-                  <tr key={student.carnet} className="hover:bg-slate-50/70">
-                    <td className="sticky left-0 z-10 bg-white px-4 py-2 border-b border-slate-100">
-                      <div className="font-semibold text-slate-800 truncate max-w-[200px]">
-                        {student.name}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono">
-                        {student.carnet}
-                      </div>
-                    </td>
-                    {unified.sessions.map((session, index) => {
-                      const state = student.states[index] ?? 'not_recorded';
-                      const editableCell =
-                        canEdit && !!session.id && !!student.enrollmentId && !saving;
-                      return (
-                        <td
-                          key={session.id ?? `${session.position}-${session.label}`}
-                          className="px-1 py-1 text-center border-b border-slate-100"
-                        >
-                          <button
-                            disabled={!editableCell}
-                            onClick={() => cycle(session, student, index)}
-                            title={
-                              editableCell
-                                ? 'Cambiar estado de asistencia'
-                                : 'Solo lectura'
-                            }
-                            className={`h-7 w-7 rounded-md font-bold text-sm transition-colors ${
-                              stateClass(state)
-                            } ${editableCell ? 'hover:ring-2 hover:ring-indigo-300 cursor-pointer' : 'cursor-default'}`}
-                          >
-                            {attendanceSymbol(state) || '—'}
-                          </button>
-                        </td>
-                      );
-                    })}
-                    <td className="px-3 py-2 text-right font-mono font-bold border-b border-slate-100">
+                      <Badge variant={session.held ? 'success' : 'secondary'}>
+                        {session.held ? 'Realizada' : 'Pendiente'}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11px]">
+                      <span className="font-mono text-slate-500">
+                        <span className="text-emerald-700">{stats.present}</span> ·{' '}
+                        <span className="text-rose-700">{stats.absent}</span> ·{' '}
+                        <span className="text-amber-700">{stats.justified}</span>
+                      </span>
                       <span
-                        className={
-                          student.pct !== null && student.pct < 75
+                        className={`font-bold ${
+                          stats.pct !== null && stats.pct < ATTENDANCE_MIN_PCT
                             ? 'text-rose-700'
                             : 'text-emerald-700'
-                        }
+                        }`}
                       >
-                        {fmtPercent(student.pct, 0)}
+                        {fmtPercent(stats.pct, 0)}
                       </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Resumen por estudiante</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Estudiante</TableHead>
-                <TableHead className="text-right">Presente</TableHead>
-                <TableHead className="text-right">Ausente</TableHead>
-                <TableHead className="text-right">Justificado</TableHead>
-                <TableHead className="text-right">% calculado</TableHead>
-                <TableHead className="text-right">% oficial</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {studentStats.map((student) => (
-                <TableRow key={student.carnet}>
-                  <TableCell>
-                    <div className="font-semibold text-slate-800 text-sm">
+          <div className="lg:col-span-2">
+            {selectedSession ? (
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <CardTitle>{selectedSession.label}</CardTitle>
+                      <p className="text-xs text-slate-500">
+                        {selectedSession.date ?? 'Sin fecha'} ·{' '}
+                        {selectedSession.held ? 'Sesión realizada' : 'Sesión pendiente'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {canEdit && selectedSession.id && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => removeSession(selectedSession)}
+                          disabled={saving}
+                          className="gap-1 text-rose-700 hover:text-rose-800"
+                        >
+                          <Trash2 size={13} /> Eliminar
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {selectedStats && (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <MiniStat
+                        label="Presentes"
+                        value={selectedStats.present}
+                        tone="emerald"
+                      />
+                      <MiniStat
+                        label="Ausentes"
+                        value={selectedStats.absent}
+                        tone="rose"
+                      />
+                      <MiniStat
+                        label="Justificados"
+                        value={selectedStats.justified}
+                        tone="amber"
+                      />
+                      <MiniStat
+                        label="Sin registrar"
+                        value={selectedStats.notRecorded}
+                        tone="slate"
+                      />
+                    </div>
+                  )}
+
+                  {canEdit && selectedSession.id && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => bulk(selectedSession, 'present')}
+                        disabled={saving}
+                        className="gap-1 bg-emerald-600 hover:bg-emerald-500"
+                      >
+                        <Check size={13} /> Todos presentes
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => bulk(selectedSession, 'absent')}
+                        disabled={saving}
+                        className="gap-1 text-rose-700"
+                      >
+                        <X size={13} /> Todos ausentes
+                      </Button>
+                      {saving && (
+                        <span className="flex items-center gap-1 text-xs text-slate-400">
+                          <Loader2 size={12} className="animate-spin" /> Guardando
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1">
+                      <FilterButton
+                        active={studentFilter === 'all'}
+                        onClick={() => setStudentFilter('all')}
+                        label="Todos"
+                        count={selectedStudents.length}
+                      />
+                      <FilterButton
+                        active={studentFilter === 'absent'}
+                        onClick={() => setStudentFilter('absent')}
+                        label="Ausentes"
+                        count={absentees.length}
+                      />
+                      <FilterButton
+                        active={studentFilter === 'unrecorded'}
+                        onClick={() => setStudentFilter('unrecorded')}
+                        label="Sin registrar"
+                        count={
+                          selectedStudents.filter(
+                            (student) =>
+                              student.state === 'not_recorded' ||
+                              student.state === undefined,
+                          ).length
+                        }
+                      />
+                      <FilterButton
+                        active={studentFilter === 'justified'}
+                        onClick={() => setStudentFilter('justified')}
+                        label="Justificados"
+                        count={
+                          selectedStudents.filter(
+                            (student) => student.state === 'justified',
+                          ).length
+                        }
+                      />
+                    </div>
+
+                    <details className="relative">
+                      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+                        Ausentes ({absentees.length}) <ChevronDown size={13} />
+                      </summary>
+                      <div className="absolute right-0 z-30 mt-1 max-h-64 w-72 overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                        {absentees.length === 0 ? (
+                          <div className="px-3 py-2 text-xs text-slate-500">
+                            No hay ausentes en esta sesión.
+                          </div>
+                        ) : (
+                          absentees.map((student) => (
+                            <button
+                              key={student.carnet}
+                              onClick={() => {
+                                setStudentFilter('absent');
+                                setHighlight(student.carnet);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-slate-50"
+                            >
+                              <span>
+                                <span className="font-semibold text-slate-800">
+                                  {student.name}
+                                </span>
+                                <span className="block font-mono text-[10px] text-slate-400">
+                                  {student.carnet}
+                                </span>
+                              </span>
+                              <span className="font-bold text-rose-700">✕</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </details>
+                  </div>
+
+                  <div className="max-h-[520px] overflow-auto rounded-xl border border-slate-200">
+                    {visibleStudents.length === 0 ? (
+                      <div className="px-4 py-10 text-center text-sm text-slate-500">
+                        No hay estudiantes en este filtro.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {visibleStudents.map((student) => (
+                          <div
+                            key={student.carnet}
+                            className={`flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                              highlight === student.carnet ? 'bg-amber-50' : 'bg-white'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-semibold text-slate-800">
+                                {student.name}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-400">
+                                {student.carnet} · {fmtPercent(student.pct, 0)} del parcial
+                              </div>
+                            </div>
+                            {canEdit && selectedSession.id && student.enrollmentId ? (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <StateButton
+                                  active={student.state === 'present'}
+                                  onClick={() => setStudentState(student, 'present')}
+                                  disabled={saving}
+                                  label="Presente"
+                                  tone="emerald"
+                                >
+                                  ✓
+                                </StateButton>
+                                <StateButton
+                                  active={student.state === 'absent'}
+                                  onClick={() => setStudentState(student, 'absent')}
+                                  disabled={saving}
+                                  label="Ausente"
+                                  tone="rose"
+                                >
+                                  ✕
+                                </StateButton>
+                                <StateButton
+                                  active={student.state === 'justified'}
+                                  onClick={() => setStudentState(student, 'justified')}
+                                  disabled={saving}
+                                  label="Justificado"
+                                  tone="amber"
+                                >
+                                  J
+                                </StateButton>
+                                <StateButton
+                                  active={
+                                    student.state === 'not_recorded' ||
+                                    student.state === undefined
+                                  }
+                                  onClick={() => setStudentState(student, 'not_recorded')}
+                                  disabled={saving}
+                                  label="Sin registrar"
+                                  tone="slate"
+                                >
+                                  —
+                                </StateButton>
+                              </div>
+                            ) : (
+                              <Badge variant="secondary" className="shrink-0 font-mono">
+                                {attendanceSymbol(student.state) || '—'}
+                              </Badge>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="border-dashed">
+                <CardContent className="py-16 text-center">
+                  <Clock3 className="mx-auto text-slate-300" size={28} />
+                  <h3 className="mt-3 text-base font-bold text-slate-800">
+                    Selecciona una sesión
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Aquí podrás pasar lista y revisar los ausentes.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="text-xs text-slate-400">
+        Nota: el derecho a examen se conserva con {ATTENDANCE_MIN_PCT}% o más de
+        asistencia en cada parcial. El cálculo usa presentes sobre sesiones
+        registradas; la justificación no suma como presente.
+      </div>
+    </div>
+  );
+}
+
+function MatrixView({
+  sessions,
+  sessionStats,
+  students,
+  canEdit,
+  saving,
+  onCycle,
+  onBulk,
+  onRemoveSession,
+}: {
+  sessions: UnifiedSession[];
+  sessionStats: {
+    present: number;
+    absent: number;
+    justified: number;
+    notRecorded: number;
+    pct: number | null;
+  }[];
+  students: StudentStat[];
+  canEdit: boolean;
+  saving: boolean;
+  onCycle: (
+    session: UnifiedSession,
+    student: UnifiedStudent,
+    index: number,
+  ) => void;
+  onBulk: (session: UnifiedSession, state: 'present' | 'absent') => void;
+  onRemoveSession: (session: UnifiedSession) => void;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Matriz de asistencia</CardTitle>
+        <p className="text-xs text-slate-500">
+          {canEdit
+            ? 'Haz clic en una celda para cambiar: presente → ausente → justificado → sin registrar.'
+            : 'Vista de solo lectura para el chequeo rápido.'}{' '}
+          ✓ presente · ✕ ausente · J justificado · — sin registrar
+        </p>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-auto max-h-[640px]">
+          <table className="w-full text-xs border-collapse">
+            <thead className="sticky top-0 z-20 bg-white shadow-sm">
+              <tr>
+                <th className="sticky left-0 z-30 bg-white text-left px-4 py-2 font-bold text-slate-600 min-w-[220px] border-b border-slate-200">
+                  Estudiante
+                </th>
+                {sessions.map((session, index) => {
+                  const stats = sessionStats[index];
+                  return (
+                    <th
+                      key={session.id ?? `${session.position}-${session.label}`}
+                      className="px-2 py-1.5 text-center font-semibold text-slate-500 border-b border-slate-200 min-w-[86px] align-top"
+                    >
+                      <div className="whitespace-nowrap text-slate-700">
+                        {session.label}
+                      </div>
+                      <div className="text-[9px] text-slate-400 font-normal">
+                        {session.date ?? '—'}
+                      </div>
+                      <div className="text-[9px] font-normal mt-0.5">
+                        <span className="text-emerald-700">{stats.present}</span>
+                        <span className="text-slate-300"> / </span>
+                        <span className="text-rose-700">{stats.absent}</span>
+                        <span className="text-slate-300"> / </span>
+                        <span className="text-amber-700">{stats.justified}</span>
+                      </div>
+                      {canEdit && session.id && (
+                        <div className="flex items-center justify-center gap-0.5 mt-1">
+                          <IconButton
+                            title="Marcar todos presentes"
+                            onClick={() => onBulk(session, 'present')}
+                          >
+                            <Check size={11} />
+                          </IconButton>
+                          <IconButton
+                            title="Marcar todos ausentes"
+                            onClick={() => onBulk(session, 'absent')}
+                          >
+                            <X size={11} />
+                          </IconButton>
+                          <IconButton
+                            title="Eliminar sesión"
+                            onClick={() => onRemoveSession(session)}
+                            danger
+                          >
+                            <Trash2 size={11} />
+                          </IconButton>
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
+                <th className="px-3 py-2 text-right font-bold text-slate-600 border-b border-slate-200">
+                  %
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((student) => (
+                <tr key={student.carnet} className="hover:bg-slate-50/70">
+                  <td className="sticky left-0 z-10 bg-white px-4 py-2 border-b border-slate-100">
+                    <div className="font-semibold text-slate-800 truncate max-w-[200px]">
                       {student.name}
                     </div>
                     <div className="text-[10px] text-slate-400 font-mono">
                       {student.carnet}
                     </div>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-emerald-700">
-                    {student.present}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-rose-700">
-                    {student.absent}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-amber-700">
-                    {student.justified}
-                  </TableCell>
-                  <TableCell className="text-right font-mono font-bold">
-                    {fmtPercent(student.pct, 1)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-slate-500">
-                    {fmtPercent(student.officialPct, 1)}
-                  </TableCell>
-                </TableRow>
+                  </td>
+                  {sessions.map((session, index) => {
+                    const state = student.states[index] ?? 'not_recorded';
+                    const editableCell =
+                      canEdit && !!session.id && !!student.enrollmentId && !saving;
+                    return (
+                      <td
+                        key={session.id ?? `${session.position}-${session.label}`}
+                        className="px-1 py-1 text-center border-b border-slate-100"
+                      >
+                        <button
+                          disabled={!editableCell}
+                          onClick={() => onCycle(session, student, index)}
+                          title={
+                            editableCell
+                              ? 'Cambiar estado de asistencia'
+                              : 'Solo lectura'
+                          }
+                          className={`h-7 w-7 rounded-md font-bold text-sm transition-colors ${
+                            stateClass(state)
+                          } ${editableCell ? 'hover:ring-2 hover:ring-indigo-300 cursor-pointer' : 'cursor-default'}`}
+                        >
+                          {attendanceSymbol(state) || '—'}
+                        </button>
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-2 text-right font-mono font-bold border-b border-slate-100">
+                    <span
+                      className={
+                        student.pct !== null && student.pct < ATTENDANCE_MIN_PCT
+                          ? 'text-rose-700'
+                          : 'text-emerald-700'
+                      }
+                    >
+                      {fmtPercent(student.pct, 0)}
+                    </span>
+                  </td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Sesiones</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Sesión</TableHead>
-                <TableHead>Fecha</TableHead>
-                <TableHead className="text-right">Presentes</TableHead>
-                <TableHead className="text-right">Ausentes</TableHead>
-                <TableHead className="text-right">Justificados</TableHead>
-                <TableHead className="text-right">Sin registrar</TableHead>
-                <TableHead className="text-right">Estado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {unified.sessions.map((session, index) => {
-                const stats = sessionStats[index];
-                return (
-                  <TableRow key={session.id ?? `${session.position}-${session.label}`}>
-                    <TableCell className="font-semibold text-slate-700">
-                      {session.label}
-                    </TableCell>
-                    <TableCell className="text-xs text-slate-500">
-                      {session.date ?? '—'}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-emerald-700">
-                      {stats.present}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-rose-700">
-                      {stats.absent}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-amber-700">
-                      {stats.justified}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-slate-400">
-                      {stats.notRecorded}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant={session.held ? 'success' : 'secondary'}>
-                        {session.held ? 'Realizada' : 'Pendiente'}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <div className="text-xs text-slate-400">
-        Nota: el porcentaje oficial se muestra tal como lo exporta el sistema. El cálculo
-        propio usa presentes sobre sesiones registradas. La justificación no suma como
-        presente.
-      </div>
-    </div>
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -683,6 +1042,100 @@ function Kpi({
         {hint && <div className="text-[10px] text-slate-400 mt-0.5">{hint}</div>}
       </CardContent>
     </Card>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: 'emerald' | 'rose' | 'amber' | 'slate';
+}) {
+  const tones = {
+    emerald: 'bg-emerald-50 text-emerald-700',
+    rose: 'bg-rose-50 text-rose-700',
+    amber: 'bg-amber-50 text-amber-700',
+    slate: 'bg-slate-50 text-slate-600',
+  };
+  return (
+    <div className={`rounded-lg px-3 py-2 ${tones[tone]}`}>
+      <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+        {label}
+      </div>
+      <div className="text-lg font-black">{value}</div>
+    </div>
+  );
+}
+
+function FilterButton({
+  active,
+  onClick,
+  label,
+  count,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count: number;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+        active
+          ? 'bg-slate-900 text-white'
+          : 'bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+      }`}
+    >
+      {label} <span className="opacity-60">{count}</span>
+    </button>
+  );
+}
+
+function StateButton({
+  active,
+  onClick,
+  disabled,
+  label,
+  tone,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  disabled: boolean;
+  label: string;
+  tone: 'emerald' | 'rose' | 'amber' | 'slate';
+  children: ReactNode;
+}) {
+  const tones = {
+    emerald: active
+      ? 'bg-emerald-600 text-white border-emerald-600'
+      : 'border-slate-200 text-emerald-700 hover:bg-emerald-50',
+    rose: active
+      ? 'bg-rose-600 text-white border-rose-600'
+      : 'border-slate-200 text-rose-700 hover:bg-rose-50',
+    amber: active
+      ? 'bg-amber-500 text-white border-amber-500'
+      : 'border-slate-200 text-amber-700 hover:bg-amber-50',
+    slate: active
+      ? 'bg-slate-700 text-white border-slate-700'
+      : 'border-slate-200 text-slate-400 hover:bg-slate-50',
+  };
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={`h-7 w-7 rounded-md border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]}`}
+    >
+      {children}
+    </button>
   );
 }
 

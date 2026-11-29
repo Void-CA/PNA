@@ -34,7 +34,7 @@ interface ClassDataContextValue {
   setSelectedPartial: (value: PartialSelection) => void;
   loading: boolean;
   error: string | null;
-  reload: () => Promise<void>;
+  reload: (silent?: boolean) => Promise<void>;
   quickAssignments: ImportAssignment[];
   saveQuick: () => Promise<void>;
   savingQuick: boolean;
@@ -57,8 +57,8 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
   const [savingQuick, setSavingQuick] = useState(false);
   const touched = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
 
     if (isQuick) {
@@ -80,13 +80,13 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
         });
         setQuickAssignments(quick.assignments);
       }
-      setLoading(false);
+      if (!silent) setLoading(false);
       return;
     }
 
     if (!numericId || Number.isNaN(numericId)) {
       setError('La clase no existe.');
-      setLoading(false);
+      if (!silent) setLoading(false);
       return;
     }
 
@@ -97,7 +97,7 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudo cargar la clase');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [isQuick, numericId]);
 

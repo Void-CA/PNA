@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Download,
+  ShieldCheck,
   Target,
   TrendingUp,
   Users,
@@ -14,6 +15,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Progress } from '@/shared/ui/progress';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { StatCard } from '@/shared/components/StatCard';
 import { StudentProgressChart, type StudentProgressPoint } from '@/features/classes/workspace/students/StudentProgressChart';
@@ -29,20 +31,35 @@ import {
   needsLabel,
 } from '@/features/classes/lib/format';
 import {
-  allowedAbsences,
-  formatDelta,
-  percentileOf,
-} from '@/shared/lib/metrics';
+  ATTENDANCE_MIN_PCT,
+  academicRiskBorder,
+  academicRiskClass,
+  academicRiskFromFinal,
+  academicRiskFromPercent,
+  academicRiskLabel,
+  academicRiskText,
+  attendanceRightClass,
+  attendanceRightFromPct,
+  attendanceRightLabel,
+  attendanceRightShortLabel,
+  attendanceRightText,
+  type AcademicRisk,
+  type AttendanceRight,
+} from '@/features/classes/lib/risk';
+import { allowedAbsences, formatDelta, percentileOf } from '@/shared/lib/metrics';
 import type { AttendanceAnalysis, AttendanceStudentSummary } from '@/features/classes/domain/attendance';
 import type { CourseAnalysis } from '@/features/classes/domain/course';
 import type { PartialAnalysis, StudentPartialSummary } from '@/features/classes/domain/gradebook';
 
+type StudentTab = 'summary' | 'grades' | 'attendance';
+
 export function StudentPage() {
   const { carnet = '' } = useParams();
-  const { course, classId } = useClassData();
+  const { course, classId, selectedPartial } = useClassData();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  const [tab, setTab] = useState<StudentTab>('summary');
   const query = location.search;
   const decodedCarnet = decodeURIComponent(carnet);
 
@@ -59,10 +76,6 @@ export function StudentPage() {
   const evaluationStats = useMemo(
     () => (course ? collectEvaluationStats(course, decodedCarnet) : null),
     [course, decodedCarnet],
-  );
-  const attendanceTotals = useMemo(
-    () => combineAttendance(attendance1, attendance2),
-    [attendance1, attendance2],
   );
 
   if (!course || !student) {
@@ -93,25 +106,39 @@ export function StudentPage() {
           .findIndex((item) => item.carnet === student.carnet) + 1;
   const percentile =
     student.final_grade === null ? null : percentileOf(finals, student.final_grade);
-  const delta =
-    partial1 && partial2
-      ? partial2.np - partial1.np
-      : null;
+  const delta = partial1 && partial2 ? partial2.np - partial1.np : null;
 
   const siblings = [...course.students].sort((a, b) => a.name.localeCompare(b.name));
   const index = siblings.findIndex((item) => item.carnet === student.carnet);
   const previous = index > 0 ? siblings[index - 1] : null;
   const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
 
-  const allowed = attendanceTotals
-    ? allowedAbsences(
-        attendanceTotals.present,
-        attendanceTotals.absent,
-        attendanceTotals.justified,
-        attendanceTotals.other,
-      )
-    : null;
+  const p1Risk =
+    partial1 && partial1.status !== 'InProgress'
+      ? academicRiskFromPercent(partial1.progress_pct)
+      : 'no_data';
+  const finalRisk = academicRiskFromFinal(student.final_grade);
+  const selectedRisk = selectedPartial === 1 ? p1Risk : finalRisk;
+  const selectedRiskTitle =
+    selectedPartial === 1 ? 'Parcial 1' : 'Nota final acumulada';
+  const selectedRiskHint =
+    selectedPartial === 1
+      ? partial1 && partial1.status !== 'InProgress'
+        ? `NP ${fmtScore(partial1.np)} de ${fmtScore(course.partial1?.class.declared_total)} · ${fmtPercent(partial1.progress_pct, 1)} del máximo evaluado.`
+        : 'Todavía no hay notas aplicadas en el parcial 1.'
+      : student.final_grade !== null
+        ? `Nota final ${fmtScore(student.final_grade)} · mínimo 70. Se calcula como (NP1 + NP2) / 2.`
+        : 'La nota final necesita notas de ambos parciales.';
 
+  const right1 = attendanceRightFromPct(attendance1?.pct);
+  const right2 = attendanceRightFromPct(attendance2?.pct);
+  const knownRights = [right1, right2].filter((right) => right !== 'no_data');
+  const preservedRights = knownRights.filter((right) => right === 'preserved').length;
+  const rightsTone = knownRights.some((right) => right === 'lost')
+    ? 'rose'
+    : knownRights.length > 0
+      ? 'teal'
+      : 'indigo';
   const goal = buildGoal(student);
 
   const saveReport = async () => {
@@ -175,41 +202,198 @@ export function StudentPage() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={TrendingUp} label="Nota final" value={fmtScore(student.final_grade)} />
-        <StatCard icon={Users} label="Parcial 1" value={fmtScore(student.np1)} tone="blue" />
-        <StatCard icon={Users} label="Parcial 2" value={fmtScore(student.np2)} tone="indigo" />
-        <StatCard
-          icon={CalendarCheck}
-          label="Asistencia"
-          value={fmtPercent(student.attendance_pct, 1)}
-          tone="teal"
-        />
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as StudentTab)}
+        className="space-y-5"
+      >
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="summary">Resumen</TabsTrigger>
+          <TabsTrigger value="grades">Notas</TabsTrigger>
+          <TabsTrigger value="attendance">Asistencia</TabsTrigger>
+        </TabsList>
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <div className="space-y-5 xl:col-span-2">
-          <Card>
-            <CardContent className="p-[var(--card-pad)]">
-              <div className="mb-3 flex items-end justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-900">Evolución del rendimiento</h3>
-                  <p className="text-xs text-slate-500">
-                    Porcentaje obtenido en cada evaluación frente al promedio de la clase.
-                  </p>
-                </div>
-                <Badge variant="secondary">Línea 70%</Badge>
+        <TabsContent value="summary" className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard icon={TrendingUp} label="Nota final" value={fmtScore(student.final_grade)} />
+            <StatCard icon={Users} label="Parcial 1" value={fmtScore(student.np1)} tone="blue" />
+            <StatCard icon={Users} label="Parcial 2" value={fmtScore(student.np2)} tone="indigo" />
+            <StatCard
+              icon={CalendarCheck}
+              label="Derecho a examen"
+              value={knownRights.length > 0 ? `${preservedRights}/${knownRights.length}` : '—'}
+              hint={`parciales con ≥${ATTENDANCE_MIN_PCT}%`}
+              tone={rightsTone}
+            />
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-3">
+            <div className="space-y-5 xl:col-span-2">
+              <div className="grid gap-4 md:grid-cols-2">
+                <Card className={`border-l-4 ${academicRiskBorder(selectedRisk)}`}>
+                  <CardContent className="p-[var(--card-pad)]">
+                    <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+                      <Target size={14} /> Riesgo académico · {selectedRiskTitle}
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <span
+                        className={`text-2xl font-black ${academicRiskText(selectedRisk)}`}
+                      >
+                        {academicRiskLabel(selectedRisk)}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={academicRiskClass(selectedRisk)}
+                      >
+                        {academicRiskLabel(selectedRisk)}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      {selectedRiskHint}
+                    </p>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <RiskPill
+                        label="Parcial 1"
+                        risk={p1Risk}
+                        detail={
+                          partial1
+                            ? `${fmtPercent(partial1.progress_pct, 0)}`
+                            : 'Sin datos'
+                        }
+                      />
+                      <RiskPill
+                        label="Final"
+                        risk={finalRisk}
+                        detail={
+                          student.final_grade !== null
+                            ? fmtScore(student.final_grade)
+                            : 'Sin datos'
+                        }
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-[var(--card-pad)]">
+                    <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+                      <ShieldCheck size={14} /> Derecho a examen
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Se conserva con {ATTENDANCE_MIN_PCT}% o más en cada parcial.
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      <AttendanceRightRow
+                        label="Parcial 1"
+                        pct={attendance1?.pct}
+                        right={right1}
+                      />
+                      <AttendanceRightRow
+                        label="Parcial 2"
+                        pct={attendance2?.pct}
+                        right={right2}
+                      />
+                    </div>
+                    {knownRights.length === 0 && (
+                      <p className="mt-3 text-xs text-slate-400">
+                        Todavía no hay asistencia registrada.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-              {progress.length > 0 ? (
-                <StudentProgressChart data={progress} />
-              ) : (
-                <div className="py-10 text-center text-sm text-slate-500">
-                  Sin evaluaciones aplicadas para graficar.
-                </div>
-              )}
-            </CardContent>
-          </Card>
 
+              <Card>
+                <CardContent className="p-[var(--card-pad)]">
+                  <div className="mb-3 flex items-end justify-between">
+                    <div>
+                      <h3 className="font-bold text-slate-900">Evolución del rendimiento</h3>
+                      <p className="text-xs text-slate-500">
+                        Porcentaje obtenido en cada evaluación frente al promedio de la clase.
+                      </p>
+                    </div>
+                    <Badge variant="secondary">Línea 70%</Badge>
+                  </div>
+                  {progress.length > 0 ? (
+                    <StudentProgressChart data={progress} />
+                  ) : (
+                    <div className="py-10 text-center text-sm text-slate-500">
+                      Sin evaluaciones aplicadas para graficar.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-4">
+              <Card className={`border-l-4 ${goal.border}`}>
+                <CardContent className="p-[var(--card-pad)]">
+                  <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+                    <Target size={14} /> {student.final_grade !== null ? 'Resultado del curso' : 'Proyección al final'}
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-3xl font-black text-slate-900">{goal.value}</span>
+                    <Badge variant={goal.badge}>{goal.label}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">{goal.hint}</p>
+                  {goal.margin !== null && (
+                    <div className="mt-3">
+                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                        <span>Margen en el P2</span>
+                        <span>{fmtNumber(goal.margin, 0)} pts</span>
+                      </div>
+                      <Progress value={Math.max(0, Math.min(100, goal.margin))} />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-[var(--card-pad)]">
+                  <h3 className="font-bold text-slate-900 mb-3">Insights</h3>
+                  <div className="space-y-2.5 text-sm">
+                    <InsightRow
+                      label="Rank en la clase"
+                      value={rank ? `${rank} de ${finals.length}` : '—'}
+                    />
+                    <InsightRow
+                      label="Percentil final"
+                      value={percentile === null ? '—' : `${percentile.toFixed(0)}%`}
+                    />
+                    <InsightRow
+                      label="Cambio P1 → P2"
+                      value={formatDelta(delta)}
+                      tone={delta === null ? undefined : delta >= 0 ? 'emerald' : 'rose'}
+                    />
+                    <InsightRow
+                      label="Mejor evaluación"
+                      value={
+                        evaluationStats?.best
+                          ? `${evaluationStats.best.name} (${evaluationStats.best.pct.toFixed(0)}%)`
+                          : '—'
+                      }
+                    />
+                    <InsightRow
+                      label="Evaluación más baja"
+                      value={
+                        evaluationStats?.worst
+                          ? `${evaluationStats.worst.name} (${evaluationStats.worst.pct.toFixed(0)}%)`
+                          : '—'
+                      }
+                    />
+                    <InsightRow
+                      label="Entregas faltantes"
+                      value={String(evaluationStats?.missing ?? 0)}
+                      tone={evaluationStats?.missing ? 'amber' : undefined}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="grades" className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
             <StudentGradesCard
               title="Parcial 1"
@@ -222,7 +406,56 @@ export function StudentPage() {
               student={partial2}
             />
           </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className={`border-l-4 ${goal.border}`}>
+              <CardContent className="p-[var(--card-pad)]">
+                <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+                  <Target size={14} /> {student.final_grade !== null ? 'Resultado del curso' : 'Proyección al final'}
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-3xl font-black text-slate-900">{goal.value}</span>
+                  <Badge variant={goal.badge}>{goal.label}</Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 leading-relaxed">{goal.hint}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-[var(--card-pad)]">
+                <h3 className="font-bold text-slate-900 mb-3">Lectura de notas</h3>
+                <div className="space-y-2.5 text-sm">
+                  <InsightRow
+                    label="Riesgo P1"
+                    value={academicRiskLabel(p1Risk)}
+                    tone={riskTone(p1Risk)}
+                  />
+                  <InsightRow
+                    label="Riesgo final"
+                    value={academicRiskLabel(finalRisk)}
+                    tone={riskTone(finalRisk)}
+                  />
+                  <InsightRow
+                    label="Mejor evaluación"
+                    value={
+                      evaluationStats?.best
+                        ? `${evaluationStats.best.name} (${evaluationStats.best.pct.toFixed(0)}%)`
+                        : '—'
+                    }
+                  />
+                  <InsightRow
+                    label="Evaluación más baja"
+                    value={
+                      evaluationStats?.worst
+                        ? `${evaluationStats.worst.name} (${evaluationStats.worst.pct.toFixed(0)}%)`
+                        : '—'
+                    }
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
+        <TabsContent value="attendance" className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
             <StudentAttendanceCard
               title="Asistencia P1"
@@ -235,102 +468,58 @@ export function StudentPage() {
               student={attendance2}
             />
           </div>
-        </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+            El derecho a examen se evalúa por separado del riesgo académico. La asistencia
+            mínima es {ATTENDANCE_MIN_PCT}% en cada parcial; las ausencias justificadas no
+            cuentan como presentes.
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
 
-        <div className="space-y-4">
-          <Card className={`border-l-4 ${goal.border}`}>
-            <CardContent className="p-[var(--card-pad)]">
-              <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
-                <Target size={14} /> Meta de aprobación
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="text-3xl font-black text-slate-900">{goal.value}</span>
-                <Badge variant={goal.badge}>{goal.label}</Badge>
-              </div>
-              <p className="mt-1 text-xs text-slate-500 leading-relaxed">{goal.hint}</p>
-              {goal.margin !== null && (
-                <div className="mt-3">
-                  <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                    <span>Margen en el P2</span>
-                    <span>{fmtNumber(goal.margin, 0)} pts</span>
-                  </div>
-                  <Progress value={Math.max(0, Math.min(100, goal.margin))} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
+function RiskPill({
+  label,
+  risk,
+  detail,
+}: {
+  label: string;
+  risk: AcademicRisk;
+  detail: string;
+}) {
+  return (
+    <div className={`rounded-lg border px-2.5 py-2 ${academicRiskClass(risk)}`}>
+      <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+        {label}
+      </div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-1">
+        <span className="text-xs font-bold">{academicRiskLabel(risk)}</span>
+        <span className="text-[10px] opacity-70">{detail}</span>
+      </div>
+    </div>
+  );
+}
 
-          <Card>
-            <CardContent className="p-[var(--card-pad)]">
-              <h3 className="font-bold text-slate-900 mb-3">Insights</h3>
-              <div className="space-y-2.5 text-sm">
-                <InsightRow
-                  label="Rank en la clase"
-                  value={rank ? `${rank} de ${finals.length}` : '—'}
-                />
-                <InsightRow
-                  label="Percentil final"
-                  value={percentile === null ? '—' : `${percentile.toFixed(0)}%`}
-                />
-                <InsightRow
-                  label="Cambio P1 → P2"
-                  value={formatDelta(delta)}
-                  tone={delta === null ? undefined : delta >= 0 ? 'emerald' : 'rose'}
-                />
-                <InsightRow
-                  label="Mejor evaluación"
-                  value={
-                    evaluationStats?.best
-                      ? `${evaluationStats.best.name} (${evaluationStats.best.pct.toFixed(0)}%)`
-                      : '—'
-                  }
-                />
-                <InsightRow
-                  label="Evaluación más baja"
-                  value={
-                    evaluationStats?.worst
-                      ? `${evaluationStats.worst.name} (${evaluationStats.worst.pct.toFixed(0)}%)`
-                      : '—'
-                  }
-                />
-                <InsightRow
-                  label="Entregas faltantes"
-                  value={String(evaluationStats?.missing ?? 0)}
-                  tone={evaluationStats?.missing ? 'amber' : undefined}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-[var(--card-pad)]">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900">Asistencia</h3>
-                <Badge variant={student.attendance_pct !== null && student.attendance_pct < 75 ? 'destructive' : 'success'}>
-                  {fmtPercent(student.attendance_pct, 1)}
-                </Badge>
-              </div>
-              {attendanceTotals ? (
-                <>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                    <MiniCount label="Presente" value={attendanceTotals.present} tone="emerald" />
-                    <MiniCount label="Ausente" value={attendanceTotals.absent} tone="rose" />
-                    <MiniCount label="Justificado" value={attendanceTotals.justified} tone="amber" />
-                  </div>
-                  {allowed && (
-                    <div className={`mt-3 rounded-lg px-3 py-2 text-xs ${allowed.remaining >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-                      {allowed.remaining >= 0
-                        ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y mantener 75%.`
-                        : `Ya está por debajo del 75% por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}.`}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-sm text-slate-500 mt-3">Sin datos de asistencia.</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+function AttendanceRightRow({
+  label,
+  pct,
+  right,
+}: {
+  label: string;
+  pct: number | null | undefined;
+  right: AttendanceRight;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-2">
+      <span className="text-xs font-semibold text-slate-600">{label}</span>
+      <div className="flex items-center gap-2">
+        <span className={`font-mono text-xs font-bold ${attendanceRightText(right)}`}>
+          {fmtPercent(pct, 1)}
+        </span>
+        <Badge variant="outline" className={attendanceRightClass(right)}>
+          {attendanceRightShortLabel(right)}
+        </Badge>
       </div>
     </div>
   );
@@ -403,25 +592,6 @@ function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
   return { best, worst, missing };
 }
 
-function combineAttendance(
-  first: AttendanceStudentSummary | null,
-  second: AttendanceStudentSummary | null,
-) {
-  if (!first && !second) return null;
-  let present = 0;
-  let absent = 0;
-  let justified = 0;
-  let other = 0;
-  for (const item of [first, second]) {
-    if (!item) continue;
-    present += item.present;
-    absent += item.absent;
-    justified += item.justified;
-    other += item.other;
-  }
-  return { present, absent, justified, other };
-}
-
 function buildGoal(student: CourseAnalysis['students'][number]) {
   if (student.final_grade !== null) {
     const approved = student.final_grade >= 70;
@@ -430,8 +600,8 @@ function buildGoal(student: CourseAnalysis['students'][number]) {
       label: approved ? 'Aprobado' : 'Reprobado',
       badge: approved ? ('success' as const) : ('destructive' as const),
       hint: approved
-        ? 'La nota final alcanzó el mínimo de 70.'
-        : 'La nota final no alcanzó el mínimo de 70.',
+        ? 'La nota final alcanzó el mínimo de 70. La asistencia se revisa aparte.'
+        : 'La nota final no alcanzó el mínimo de 70. La asistencia se revisa aparte.',
       margin: null,
       border: approved ? 'border-l-emerald-500' : 'border-l-rose-500',
     };
@@ -441,9 +611,9 @@ function buildGoal(student: CourseAnalysis['students'][number]) {
     if (!student.mathematically_possible) {
       return {
         value: '—',
-        label: 'Sin posibilidad',
+        label: 'No alcanza',
         badge: 'destructive' as const,
-        hint: `Necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el P2 y el máximo es 100.`,
+        hint: `Con la fórmula oficial, necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el P2 y el máximo es 100. Esto no cambia el riesgo del parcial.`,
         margin: 0,
         border: 'border-l-rose-500',
       };
@@ -454,7 +624,7 @@ function buildGoal(student: CourseAnalysis['students'][number]) {
       value: needsLabel(needed),
       label: 'Para el P2',
       badge: 'warning' as const,
-      hint: `Con ${fmtScore(student.np1)} en el P1, necesita ${fmtNumber(needed, 0)} puntos en el P2 para llegar a 70.`,
+      hint: `Con ${fmtScore(student.np1)} en el P1, necesita ${fmtNumber(needed, 0)} puntos en el P2 para llegar a 70. La nota final es el promedio de ambos parciales.`,
       margin: 100 - needed,
       border: 'border-l-amber-500',
     };
@@ -489,6 +659,11 @@ function StudentGradesCard({
     );
   }
 
+  const progressLabel =
+    student.status === 'InProgress'
+      ? 'En curso'
+      : `${fmtNumber(student.progress_pct, 0)}%`;
+
   return (
     <Card>
       <CardContent className="p-0">
@@ -499,7 +674,7 @@ function StudentGradesCard({
               NP {fmtScore(student.np)} de {fmtScore(partial.class.declared_total)}
             </div>
           </div>
-          <Badge variant="secondary">{student.status === 'InProgress' ? 'En curso' : `${fmtNumber(student.progress_pct, 0)}%`}</Badge>
+          <Badge variant="secondary">{progressLabel}</Badge>
         </div>
         <div className="divide-y divide-slate-100">
           {partial.evaluations.map((evaluation, index) => {
@@ -553,16 +728,48 @@ function StudentAttendanceCard({
     );
   }
 
+  const right = attendanceRightFromPct(student.pct);
+  const allowed = allowedAbsences(
+    student.present,
+    student.absent,
+    student.justified,
+    student.other,
+  );
+
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-[var(--card-pad)] py-3">
-          <div className="text-sm font-bold text-slate-900">{title}</div>
-          <Badge variant={student.pct !== null && student.pct < 75 ? 'destructive' : 'success'}>
-            {fmtPercent(student.pct, 1)}
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-[var(--card-pad)] py-3">
+          <div>
+            <div className="text-sm font-bold text-slate-900">{title}</div>
+            <div className="text-[11px] text-slate-400">
+              {student.total_sessions} sesiones · mínimo {ATTENDANCE_MIN_PCT}%
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`font-mono text-sm font-black ${attendanceRightText(right)}`}>
+              {fmtPercent(student.pct, 1)}
+            </span>
+            <Badge variant="outline" className={attendanceRightClass(right)}>
+              {attendanceRightLabel(right)}
+            </Badge>
+          </div>
         </div>
-        <div className="grid max-h-64 grid-cols-1 gap-0 overflow-auto">
+        <div className="grid grid-cols-3 gap-2 px-[var(--card-pad)] pt-3">
+          <MiniCount label="Presente" value={student.present} tone="emerald" />
+          <MiniCount label="Ausente" value={student.absent} tone="rose" />
+          <MiniCount label="Justificado" value={student.justified} tone="amber" />
+        </div>
+        <div className={`mx-[var(--card-pad)] mt-3 rounded-lg px-3 py-2 text-xs ${
+          allowed.remaining >= 0
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'bg-rose-50 text-rose-800'
+        }`}>
+          {allowed.remaining >= 0
+            ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y conservar el ${ATTENDANCE_MIN_PCT}%.`
+            : `Superó el límite por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}: no conserva el derecho al ${ATTENDANCE_MIN_PCT}%.`}
+        </div>
+        <div className="mt-3 grid max-h-64 grid-cols-1 gap-0 overflow-auto border-t border-slate-100">
           {analysis.sessions.map((session, index) => {
             const state = student.states[index];
             return (
@@ -591,6 +798,15 @@ function StudentAttendanceCard({
       </CardContent>
     </Card>
   );
+}
+
+function riskTone(
+  risk: AcademicRisk,
+): 'emerald' | 'rose' | 'amber' | undefined {
+  if (risk === 'on_track') return 'emerald';
+  if (risk === 'attention') return 'amber';
+  if (risk === 'at_risk' || risk === 'high_risk') return 'rose';
+  return undefined;
 }
 
 function InsightRow({

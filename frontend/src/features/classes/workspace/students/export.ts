@@ -5,13 +5,23 @@ import { savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type { CourseAnalysis } from '@/features/classes/domain/course';
+import { classTitle, gradeValueText } from '@/features/classes/lib/format';
 import {
-  classTitle,
-  gradeValueText,
-  statusLabel,
-} from '@/features/classes/lib/format';
+  academicRiskFromFinal,
+  academicRiskLabel,
+  attendanceRightFromPct,
+  attendanceRightShortLabel,
+  courseOutcomeFromFinal,
+  courseOutcomeLabel,
+} from '@/features/classes/lib/risk';
 
-import { addFooter, baseName, metadataLine } from '../export/helpers';
+import {
+  addFooter,
+  attendanceDetailFor,
+  attendanceRightFor,
+  baseName,
+  metadataLine,
+} from '../export/helpers';
 
 export async function exportStudentPdf(
   course: CourseAnalysis,
@@ -36,8 +46,17 @@ export async function exportStudentPdf(
       ['Nota final', fmtScore(student.final_grade)],
       ['Parcial 1', fmtScore(student.np1)],
       ['Parcial 2', fmtScore(student.np2)],
-      ['Asistencia', fmtPercent(student.attendance_pct, 1)],
-      ['Estado', statusLabel(student.status)],
+      ['Resultado', courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))],
+      ['Riesgo académico', academicRiskLabel(academicRiskFromFinal(student.final_grade))],
+      ['Asistencia', attendanceDetailFor(course, student.carnet)],
+      [
+        'Derecho a examen P1',
+        attendanceRightShortLabel(attendanceRightFor(course, 1, student.carnet)),
+      ],
+      [
+        'Derecho a examen P2',
+        attendanceRightShortLabel(attendanceRightFor(course, 2, student.carnet)),
+      ],
       [
         'Puntos necesarios en P2',
         student.points_needed_in_p2 === null
@@ -92,13 +111,14 @@ export async function exportStudentPdf(
       String(record.absent),
       String(record.justified),
       fmtPercent(record.pct, 1),
+      attendanceRightShortLabel(attendanceRightFromPct(record.pct)),
     ]);
   }
 
   if (attendanceRows.length > 0) {
     autoTable(doc, {
       startY: y + 18,
-      head: [['Asistencia', 'Presente', 'Ausente', 'Justificado', '%']],
+      head: [['Asistencia', 'Presente', 'Ausente', 'Justificado', '%', 'Derecho']],
       body: attendanceRows,
       styles: { fontSize: 8, cellPadding: 4 },
       headStyles: { fillColor: [71, 85, 105], textColor: 255 },

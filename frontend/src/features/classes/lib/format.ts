@@ -1,7 +1,7 @@
 import { fmtScore } from '@/shared/lib/format';
 
 import type { AttendanceState } from '../domain/attendance';
-import type { AcademicStatus, GradeValue } from '../domain/gradebook';
+import type { GradeValue } from '../domain/gradebook';
 import type { ClassMetadata } from '../domain/metadata';
 
 export function gradeValueScore(value: GradeValue | null | undefined): number | null {
@@ -51,42 +51,6 @@ export function attendanceSymbol(state: AttendanceState): string {
   if (state === 'justified') return 'J';
   if (state === 'not_recorded') return '';
   return '?';
-}
-
-export function statusLabel(status: AcademicStatus): string {
-  switch (status) {
-    case 'Approved':
-      return 'Aprobado';
-    case 'Failed':
-      return 'Reprobado';
-    case 'OnTrack':
-      return 'Bueno';
-    case 'Warning':
-      return 'Advertencia';
-    case 'Critical':
-      return 'Crítico';
-    case 'InProgress':
-      return 'En curso';
-  }
-}
-
-export function statusVariant(
-  status: AcademicStatus,
-): 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' | 'info' {
-  switch (status) {
-    case 'Approved':
-      return 'success';
-    case 'Failed':
-      return 'destructive';
-    case 'OnTrack':
-      return 'info';
-    case 'Warning':
-      return 'warning';
-    case 'Critical':
-      return 'destructive';
-    case 'InProgress':
-      return 'secondary';
-  }
 }
 
 export function classTitle(

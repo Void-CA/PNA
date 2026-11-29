@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -70,7 +71,10 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Promedio por evaluación</CardTitle>
+          <CardTitle>Promedio vs. máximo posible</CardTitle>
+          <p className="text-xs text-slate-500">
+            Puntos promedio obtenidos frente al máximo de cada evaluación aplicada.
+          </p>
         </CardHeader>
         <CardContent>
           <div className="h-64 w-full">
@@ -79,7 +83,7 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
                 data={partial.evaluations.filter((evaluation) => evaluation.applied).map((evaluation) => ({
                   name: shortName(evaluation.name),
                   promedio: evaluation.average ?? 0,
-                  max: evaluation.max_score ?? 0,
+                  maximo: evaluation.max_score ?? 0,
                 }))}
                 margin={{ top: 8, right: 16, left: 0, bottom: 16 }}
               >
@@ -93,7 +97,19 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
                 />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="promedio" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                <Legend />
+                <Bar
+                  dataKey="maximo"
+                  name="Máximo posible"
+                  fill="#cbd5e1"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="promedio"
+                  name="Promedio"
+                  fill="#4f46e5"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

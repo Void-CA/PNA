@@ -69,7 +69,8 @@ export function allowedAbsences(
   other: number,
 ): { allowed: number; remaining: number; current: number } {
   const recorded = present + absent + justified + other;
-  const allowed = Math.floor(recorded * 0.25);
+  // El derecho a examen se conserva con 80% de asistencia por parcial.
+  const allowed = Math.floor(recorded * 0.2);
   const current = absent + justified + other;
   return { allowed, remaining: allowed - current, current };
 }

@@ -11,7 +11,9 @@ export function AttendancePage() {
       partial={selectedPartial}
       partials={detail?.partials ?? []}
       editable={!isQuick}
-      onChanged={reload}
+      onChanged={() => {
+        void reload(true);
+      }}
     />
   );
 }

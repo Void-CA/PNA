@@ -12,8 +12,9 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Detección automática de periodo, asignatura, grupo, estudiantes y tipo de archivo.
 - Dos parciales por clase y cálculo de la nota final `(NP1 + NP2) / 2`.
 - Chequeo rápido sin guardar o guardado en la biblioteca local.
-- Detección de archivos ya importados por huella SHA-256.
-- Asistencias editables: grilla por sesión, marcado masivo, creación y eliminación de sesiones.
+- Detección de archivos ya importados por huella SHA-256; los duplicados se omiten por defecto y pueden actualizarse o quitarse del lote.
+- Asistencias editables: vista por sesiones con lista de ausentes, marcado masivo y matriz completa opcional.
+- Riesgo académico y derecho a examen separados: bandas 70/60/50 y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
 - Análisis exploratorio separado (correlaciones y dificultad por evaluación).
 - Densidad cómoda/compacta y ventana adaptada al monitor.
@@ -62,7 +63,8 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Nota final**: `round((NP1 + NP2) / 2)`.
 - **Aprobación**: nota final ≥ 70.
 - **Puntos necesarios en P2**: `140 − NP1`. Si supera 100, el estudiante ya no puede aprobar.
-- **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. Riesgo: menos de 75 %.
+- **Riesgo académico**: en el parcial 1 se calcula con `NP1 / máximo evaluado × 100`; desde el parcial 2 se usa la nota final. Bandas: ≥70 al día, 60–69 atención, 50–59 en riesgo, <50 riesgo alto.
+- **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
 
 ## Datos
 

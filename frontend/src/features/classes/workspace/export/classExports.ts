@@ -5,32 +5,54 @@ import { saveCsv, savePdf } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type { CourseAnalysis } from '@/features/classes/domain/course';
+import { classTitle, gradeValueText } from '@/features/classes/lib/format';
 import {
-  classTitle,
-  gradeValueText,
-  statusLabel,
-} from '@/features/classes/lib/format';
+  academicRiskFromFinal,
+  academicRiskLabel,
+  attendanceRightFromPct,
+  attendanceRightShortLabel,
+  courseOutcomeFromFinal,
+  courseOutcomeLabel,
+} from '@/features/classes/lib/risk';
 
 import {
   addFooter,
+  attendanceDetailFor,
+  attendancePctFor,
   baseName,
-  combinedAttendance,
+  countAttendanceRisk,
   csvAttendanceSymbol,
+  finalAttendanceRight,
   metadataLine,
+  phaseAcademicRisk,
   scoreOrEmpty,
 } from './helpers';
 
 export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
   const rows: unknown[][] = [
-    ['Carnet', 'Nombre', 'P1', 'P2', 'Final', 'Asistencia %', 'Estado'],
+    [
+      'Carnet',
+      'Nombre',
+      'P1',
+      'P2',
+      'Final',
+      'Resultado',
+      'Riesgo académico',
+      'Asistencia P1',
+      'Asistencia P2',
+      'Derecho a examen',
+    ],
     ...course.students.map((student) => [
       student.carnet,
       student.name,
       scoreOrEmpty(student.np1),
       scoreOrEmpty(student.np2),
       scoreOrEmpty(student.final_grade),
-      student.attendance_pct === null ? '' : fmtNumber(student.attendance_pct, 1),
-      statusLabel(student.status),
+      courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade)),
+      academicRiskLabel(academicRiskFromFinal(student.final_grade)),
+      fmtPercent(attendancePctFor(course, 1, student.carnet), 1),
+      fmtPercent(attendancePctFor(course, 2, student.carnet), 1),
+      attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
     ]),
   ];
 
@@ -51,7 +73,7 @@ export async function exportPartialCsv(
       ...partial.evaluations.map((evaluation) => evaluation.name),
       'NP',
       'NP oficial',
-      'Estado',
+      'Riesgo académico',
     ],
     ...partial.students.map((student) => [
       student.carnet,
@@ -59,7 +81,7 @@ export async function exportPartialCsv(
       ...partial.evaluations.map((_, index) => gradeValueText(student.grades[index])),
       fmtScore(student.np),
       scoreOrEmpty(student.official_np),
-      statusLabel(student.status),
+      academicRiskLabel(phaseAcademicRisk(course, student.carnet, ordinal)),
     ]),
   ];
 
@@ -80,6 +102,7 @@ export async function exportAttendanceCsv(
       ...analysis.sessions.map((session) => session.label),
       '% calculado',
       '% oficial',
+      'Derecho a examen',
     ],
     ...analysis.students.map((student) => [
       student.carnet,
@@ -87,6 +110,7 @@ export async function exportAttendanceCsv(
       ...student.states.map(csvAttendanceSymbol),
       student.pct === null ? '' : fmtNumber(student.pct, 1),
       student.official_pct === null ? '' : fmtNumber(student.official_pct, 1),
+      attendanceRightShortLabel(attendanceRightFromPct(student.pct)),
     ]),
   ];
 
@@ -110,24 +134,38 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
     `Aprobados: ${course.class.approved_count}`,
     `Reprobados: ${course.class.failed_count}`,
     `En curso: ${course.class.in_progress_count}`,
-    `Asistencia: ${fmtPercent(combinedAttendance(course), 1)}`,
+    `Sin derecho a examen: ${countAttendanceRisk(course)}`,
   ];
   doc.setFontSize(9);
   doc.text(summary.join('   |   '), 40, 78);
 
   autoTable(doc, {
     startY: 94,
-    head: [['Carnet', 'Nombre', 'P1', 'P2', 'Final', 'Asistencia', 'Estado']],
+    head: [
+      [
+        'Carnet',
+        'Nombre',
+        'P1',
+        'P2',
+        'Final',
+        'Resultado',
+        'Riesgo académico',
+        'Asistencia P1 / P2',
+        'Derecho',
+      ],
+    ],
     body: course.students.map((student) => [
       student.carnet,
       student.name,
       scoreOrEmpty(student.np1),
       scoreOrEmpty(student.np2),
       scoreOrEmpty(student.final_grade),
-      fmtPercent(student.attendance_pct, 1),
-      statusLabel(student.status),
+      courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade)),
+      academicRiskLabel(academicRiskFromFinal(student.final_grade)),
+      attendanceDetailFor(course, student.carnet),
+      attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
     ]),
-    styles: { fontSize: 8, cellPadding: 4 },
+    styles: { fontSize: 7, cellPadding: 3 },
     headStyles: { fillColor: [79, 70, 229], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 40, right: 40 },
@@ -159,7 +197,7 @@ export async function exportAttendancePdf(
       `Sesiones: ${analysis.class.session_count}`,
       `Realizadas: ${analysis.class.held_sessions}`,
       `Asistencia general: ${fmtPercent(analysis.class.overall_pct, 1)}`,
-      `En riesgo (<75%): ${analysis.class.at_risk_count}`,
+      `Sin derecho (<80%): ${analysis.class.at_risk_count}`,
     ].join('   |   '),
     40,
     78,
@@ -167,7 +205,18 @@ export async function exportAttendancePdf(
 
   autoTable(doc, {
     startY: 94,
-    head: [['Estudiante', 'Presente', 'Ausente', 'Justificado', 'Sin registrar', '% calculado', '% oficial']],
+    head: [
+      [
+        'Estudiante',
+        'Presente',
+        'Ausente',
+        'Justificado',
+        'Sin registrar',
+        '% calculado',
+        '% oficial',
+        'Derecho a examen',
+      ],
+    ],
     body: analysis.students.map((student) => [
       `${student.name}\n${student.carnet}`,
       String(student.present),
@@ -176,8 +225,9 @@ export async function exportAttendancePdf(
       String(student.not_recorded),
       fmtPercent(student.pct, 1),
       fmtPercent(student.official_pct, 1),
+      attendanceRightShortLabel(attendanceRightFromPct(student.pct)),
     ]),
-    styles: { fontSize: 8, cellPadding: 4 },
+    styles: { fontSize: 7, cellPadding: 3 },
     headStyles: { fillColor: [13, 148, 136], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 40, right: 40 },

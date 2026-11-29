@@ -45,12 +45,12 @@ pub fn final_passed(final_grade: f64) -> bool {
     final_grade >= PASSING_SCORE
 }
 
-/// Clasificación provisional de un parcial a partir de su avance.
+/// Clasificación de riesgo académico de un parcial según su avance.
+///
+/// Las bandas son 70 / 60 / 50 sobre el porcentaje obtenido, no sobre la
+/// proyección de la nota final. Un parcial bajo no implica que el curso esté
+/// perdido: eso se decide con la nota final cuando se conocen ambos parciales.
 pub fn partial_status(np: f64, declared_total: f64) -> AcademicStatus {
-    if !mathematically_possible(np) {
-        return AcademicStatus::Failed;
-    }
-
     let progress = if declared_total > 0.0 {
         np / declared_total * 100.0
     } else {
@@ -59,13 +59,22 @@ pub fn partial_status(np: f64, declared_total: f64) -> AcademicStatus {
 
     match progress {
         p if p >= PASSING_SCORE => AcademicStatus::OnTrack,
-        p if p >= 50.0 => AcademicStatus::Warning,
-        _ => AcademicStatus::Critical,
+        p if p >= 60.0 => AcademicStatus::Warning,
+        p if p >= 50.0 => AcademicStatus::Critical,
+        _ => AcademicStatus::Failed,
     }
 }
 
 /// Estado del curso cuando se conocen uno o ambos parciales.
-pub fn course_status(np1: Option<f64>, np2: Option<f64>, declared_total_p1: f64) -> AcademicStatus {
+///
+/// Con ambos parciales el resultado es definitivo (aprobado/reprobado). Con un
+/// solo parcial se muestra la banda de riesgo académico de ese parcial.
+pub fn course_status(
+    np1: Option<f64>,
+    np2: Option<f64>,
+    declared_total_p1: f64,
+    declared_total_p2: f64,
+) -> AcademicStatus {
     match (np1, np2) {
         (Some(first), Some(second)) => {
             if final_passed(final_grade(first, second)) {
@@ -75,7 +84,7 @@ pub fn course_status(np1: Option<f64>, np2: Option<f64>, declared_total_p1: f64)
             }
         }
         (Some(first), None) => partial_status(first, declared_total_p1),
-        (None, Some(second)) => partial_status(second, declared_total_p1),
+        (None, Some(second)) => partial_status(second, declared_total_p2),
         (None, None) => AcademicStatus::InProgress,
     }
 }
@@ -103,6 +112,34 @@ mod tests {
     fn impossible_cases_are_failed() {
         assert!(!mathematically_possible(39.9));
         assert!(mathematically_possible(40.0));
-        assert_eq!(partial_status(36.0, 60.0), AcademicStatus::Failed);
+        assert_eq!(partial_status(29.9, 60.0), AcademicStatus::Failed);
+    }
+
+    #[test]
+    fn partial_risk_uses_percentage_bands() {
+        assert_eq!(partial_status(36.0, 60.0), AcademicStatus::Warning);
+        assert_eq!(partial_status(42.0, 60.0), AcademicStatus::OnTrack);
+        assert_eq!(partial_status(35.9, 60.0), AcademicStatus::Critical);
+        assert_eq!(partial_status(29.9, 60.0), AcademicStatus::Failed);
+    }
+
+    #[test]
+    fn course_outcome_uses_final_grade_not_partial_projection() {
+        assert_eq!(
+            course_status(Some(36.0), Some(72.0), 60.0, 100.0),
+            AcademicStatus::Failed
+        );
+        assert_eq!(
+            course_status(Some(80.0), Some(60.0), 100.0, 100.0),
+            AcademicStatus::Approved
+        );
+        assert_eq!(
+            course_status(Some(36.0), None, 60.0, 100.0),
+            AcademicStatus::Warning
+        );
+        assert_eq!(
+            course_status(None, None, 60.0, 100.0),
+            AcademicStatus::InProgress
+        );
     }
 }
