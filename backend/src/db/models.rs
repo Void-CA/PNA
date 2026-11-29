@@ -3,7 +3,10 @@
 use magic_orm::prelude::*;
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "periods")]
+#[magic(
+    table = "periods",
+    index(name = "ux_periods_code", columns = ["code"], unique)
+)]
 pub struct Period {
     pub id: i64,
     pub code: String,
@@ -11,7 +14,10 @@ pub struct Period {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "courses")]
+#[magic(
+    table = "courses",
+    index(name = "ux_courses_code", columns = ["code"], unique)
+)]
 pub struct Course {
     pub id: i64,
     pub code: String,
@@ -20,7 +26,14 @@ pub struct Course {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "class_groups")]
+#[magic(
+    table = "class_groups",
+    index(
+        name = "ux_class_groups_identity",
+        columns = ["period_id", "course_id", "group_label"],
+        unique
+    )
+)]
 pub struct ClassGroup {
     pub id: i64,
     #[FK(Period)]
@@ -39,7 +52,10 @@ pub struct ClassGroup {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "students")]
+#[magic(
+    table = "students",
+    index(name = "ux_students_carnet", columns = ["carnet"], unique)
+)]
 pub struct Student {
     pub id: i64,
     pub carnet: String,
@@ -50,7 +66,14 @@ pub struct Student {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "enrollments")]
+#[magic(
+    table = "enrollments",
+    index(
+        name = "ux_enrollments_identity",
+        columns = ["class_group_id", "student_id"],
+        unique
+    )
+)]
 pub struct Enrollment {
     pub id: i64,
     #[FK(ClassGroup)]
@@ -61,7 +84,14 @@ pub struct Enrollment {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "partials")]
+#[magic(
+    table = "partials",
+    index(
+        name = "ux_partials_identity",
+        columns = ["class_group_id", "ordinal"],
+        unique
+    )
+)]
 pub struct Partial {
     pub id: i64,
     #[FK(ClassGroup)]
@@ -72,7 +102,14 @@ pub struct Partial {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "evaluations")]
+#[magic(
+    table = "evaluations",
+    index(
+        name = "ux_evaluations_identity",
+        columns = ["partial_id", "name"],
+        unique
+    )
+)]
 pub struct Evaluation {
     pub id: i64,
     #[FK(Partial)]
@@ -85,7 +122,14 @@ pub struct Evaluation {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "aggregate_columns")]
+#[magic(
+    table = "aggregate_columns",
+    index(
+        name = "ux_aggregate_columns_identity",
+        columns = ["partial_id", "name"],
+        unique
+    )
+)]
 pub struct AggregateColumn {
     pub id: i64,
     #[FK(Partial)]
@@ -97,7 +141,14 @@ pub struct AggregateColumn {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "grades")]
+#[magic(
+    table = "grades",
+    index(
+        name = "ux_grades_identity",
+        columns = ["enrollment_id", "evaluation_id"],
+        unique
+    )
+)]
 pub struct Grade {
     pub id: i64,
     #[FK(Enrollment)]
@@ -112,7 +163,14 @@ pub struct Grade {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "attendance_sessions")]
+#[magic(
+    table = "attendance_sessions",
+    index(
+        name = "ux_attendance_sessions_identity",
+        columns = ["partial_id", "session_date"],
+        unique
+    )
+)]
 pub struct AttendanceSessionRow {
     pub id: i64,
     #[FK(Partial)]
@@ -124,7 +182,14 @@ pub struct AttendanceSessionRow {
 }
 
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "attendance_records")]
+#[magic(
+    table = "attendance_records",
+    index(
+        name = "ux_attendance_records_identity",
+        columns = ["enrollment_id", "session_id"],
+        unique
+    )
+)]
 pub struct AttendanceRecordRow {
     pub id: i64,
     #[FK(Enrollment)]
@@ -136,7 +201,14 @@ pub struct AttendanceRecordRow {
 
 #[allow(clippy::too_many_arguments)]
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "partial_results")]
+#[magic(
+    table = "partial_results",
+    index(
+        name = "ux_partial_results_identity",
+        columns = ["enrollment_id", "partial_id"],
+        unique
+    )
+)]
 pub struct PartialResult {
     pub id: i64,
     #[FK(Enrollment)]
@@ -153,7 +225,11 @@ pub struct PartialResult {
 
 #[allow(clippy::too_many_arguments)]
 #[derive(MagicModel, Debug, Clone)]
-#[magic(table = "imports")]
+#[magic(
+    table = "imports",
+    index(name = "ix_imports_hash", columns = ["file_hash"]),
+    index(name = "ix_imports_partial", columns = ["partial_id"])
+)]
 pub struct ImportRow {
     pub id: i64,
     pub file_name: String,

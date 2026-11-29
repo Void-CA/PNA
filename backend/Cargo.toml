@@ -23,16 +23,15 @@ tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# MagicORM 0.2.0 requiere magic_derive 0.1.3; 0.1.5 referencia magic_orm::__private.
-magic_orm = "=0.2.0"
-magic_derive = "=0.1.3"
+# MagicORM 0.3.0 ya expone __private y usa magic_derive 0.1.5 internamente.
+magic_orm = "=0.3.0"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite"] }
-# El derive de MagicORM genera código que usa anyhow y uuid directamente.
+# anyhow se usa directamente en el arranque y en el manejo de errores.
 anyhow = "1"
-uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 calamine = "0.32.0"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+uuid = { version = "1", features = ["v4", "serde"] }

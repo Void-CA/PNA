@@ -54,6 +54,49 @@ async fn database() -> (sqlx::SqlitePool, PathBuf) {
 }
 
 #[tokio::test]
+async fn schema_creates_expected_indexes() {
+    let (pool, dir) = database().await;
+
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT name, sql FROM sqlite_master \
+         WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    let names: BTreeSet<&str> = rows.iter().map(|(name, _)| name.as_str()).collect();
+    let expected: BTreeSet<&str> = [
+        "ix_imports_hash",
+        "ix_imports_partial",
+        "ux_aggregate_columns_identity",
+        "ux_attendance_records_identity",
+        "ux_attendance_sessions_identity",
+        "ux_class_groups_identity",
+        "ux_courses_code",
+        "ux_enrollments_identity",
+        "ux_evaluations_identity",
+        "ux_grades_identity",
+        "ux_partial_results_identity",
+        "ux_partials_identity",
+        "ux_periods_code",
+        "ux_students_carnet",
+    ]
+    .into_iter()
+    .collect();
+
+    assert_eq!(names, expected);
+
+    let unique_count = rows
+        .iter()
+        .filter(|(_, sql)| sql.to_ascii_lowercase().contains("unique index"))
+        .count();
+    assert_eq!(unique_count, 12);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
 async fn imports_and_reloads_a_full_class() {
     let (pool, dir) = database().await;
 

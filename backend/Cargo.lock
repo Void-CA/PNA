@@ -2170,9 +2170,9 @@ checksum = "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4"
 
 [[package]]
 name = "magic_derive"
-version = "0.1.3"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf06f48c404b4dbddb58b011b85403bc90e65a138706fcbb404f46c8db6c8d35"
+checksum = "a7f48c7290bb551aae058cf6dff4ac527c49c70b149c231a95ac78e60acafede"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2181,9 +2181,9 @@ dependencies = [
 
 [[package]]
 name = "magic_orm"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f2f8671d3c569c6cdd1e6dce55037e158bf44e0e68380600fdf01fc664792c5"
+checksum = "7f6ae5aeb2a41b948d8673cfb7a9110163760c5d067761bf17048a78eb87a73b"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2953,7 +2953,6 @@ dependencies = [
  "anyhow",
  "calamine",
  "chrono",
- "magic_derive",
  "magic_orm",
  "serde",
  "serde_json",
