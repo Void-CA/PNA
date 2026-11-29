@@ -206,17 +206,7 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <h2 className="text-xl font-black text-slate-900">Estudiantes</h2>
-          <p className="text-sm text-slate-500">
-            {course.class.student_count} inscritos · nota final = (NP1 + NP2) / 2 ·{' '}
-            {partial === 'final'
-              ? 'riesgo final'
-              : partial === 1
-                ? 'riesgo del parcial 1'
-                : 'riesgo acumulado (nota final)'}
-          </p>
-        </div>
+        <h2 className="text-xl font-black text-slate-900">Estudiantes</h2>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />

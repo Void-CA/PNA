@@ -52,6 +52,16 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
   const average = applied.length
     ? applied.reduce((sum, evaluation) => sum + (evaluation.average ?? 0), 0) / applied.length
     : null;
+  const chartData = applied.map((evaluation) => {
+    const maximo = evaluation.max_score ?? 0;
+    const promedio = evaluation.average ?? 0;
+    return {
+      name: shortName(evaluation.name),
+      promedio,
+      faltante: Math.max(0, maximo - promedio),
+      maximo,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -71,20 +81,17 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Promedio vs. máximo posible</CardTitle>
+          <CardTitle>Promedio y faltante por evaluación</CardTitle>
           <p className="text-xs text-slate-500">
-            Puntos promedio obtenidos frente al máximo de cada evaluación aplicada.
+            La barra completa equivale al máximo de la evaluación; la parte clara es
+            lo que falta para alcanzarlo.
           </p>
         </CardHeader>
         <CardContent>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={partial.evaluations.filter((evaluation) => evaluation.applied).map((evaluation) => ({
-                  name: shortName(evaluation.name),
-                  promedio: evaluation.average ?? 0,
-                  maximo: evaluation.max_score ?? 0,
-                }))}
+                data={chartData}
                 margin={{ top: 8, right: 16, left: 0, bottom: 16 }}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -96,18 +103,19 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
                   dy={8}
                 />
                 <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <Tooltip content={<EvaluationTooltip />} />
                 <Legend />
-                <Bar
-                  dataKey="maximo"
-                  name="Máximo posible"
-                  fill="#cbd5e1"
-                  radius={[4, 4, 0, 0]}
-                />
                 <Bar
                   dataKey="promedio"
                   name="Promedio"
+                  stackId="evaluacion"
                   fill="#4f46e5"
+                />
+                <Bar
+                  dataKey="faltante"
+                  name="Faltante"
+                  stackId="evaluacion"
+                  fill="#c4b5fd"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -174,6 +182,40 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
       <div className="text-[11px] text-slate-400 flex items-center gap-1">
         <ArrowUpDown size={11} /> Haz clic en una evaluación para ver su distribución y notas
         por estudiante.
+      </div>
+    </div>
+  );
+}
+
+interface EvaluationChartDatum {
+  name: string;
+  promedio: number;
+  faltante: number;
+  maximo: number;
+}
+
+function EvaluationTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: EvaluationChartDatum }>;
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
+  const datum = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
+      <div className="font-semibold text-slate-800">{label ?? datum.name}</div>
+      <div className="mt-1 text-slate-600">
+        Promedio: <span className="font-semibold">{fmtNumber(datum.promedio, 1)}</span>
+      </div>
+      <div className="text-slate-600">
+        Faltante: <span className="font-semibold">{fmtNumber(datum.faltante, 1)}</span>
+      </div>
+      <div className="text-slate-500">
+        Máximo: <span className="font-semibold">{fmtNumber(datum.maximo, 1)}</span>
       </div>
     </div>
   );

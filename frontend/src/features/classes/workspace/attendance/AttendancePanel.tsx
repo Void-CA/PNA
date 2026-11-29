@@ -5,6 +5,8 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Loader2,
   Plus,
@@ -56,6 +58,19 @@ interface UnifiedStudent {
   officialPct: number | null;
 }
 
+interface DatedSessionEntry {
+  session: UnifiedSession;
+  index: number;
+  date: Date;
+  dateKey: string;
+  monthKey: string;
+}
+
+interface CalendarCell {
+  day: number;
+  key: string;
+}
+
 interface StudentStat extends UnifiedStudent {
   present: number;
   absent: number;
@@ -66,6 +81,7 @@ interface StudentStat extends UnifiedStudent {
 }
 
 type SessionView = 'sessions' | 'matrix';
+type SessionSelectorView = 'list' | 'calendar';
 type StudentFilter = 'all' | 'absent' | 'unrecorded' | 'justified';
 
 export function AttendancePanel({
@@ -85,8 +101,10 @@ export function AttendancePanel({
           : 2;
   const [viewOrdinal, setViewOrdinal] = useState<1 | 2>(firstAvailable);
   const [view, setView] = useState<SessionView>('sessions');
+  const [selectorView, setSelectorView] = useState<SessionSelectorView>('calendar');
+  const [calendarMonthKey, setCalendarMonthKey] = useState('');
   const [selectedSessionIndex, setSelectedSessionIndex] = useState(0);
-  const [studentFilter, setStudentFilter] = useState<StudentFilter>('all');
+  const [studentFilter, setStudentFilter] = useState<StudentFilter>('absent');
   const [highlight, setHighlight] = useState<string | null>(null);
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
   const [loading, setLoading] = useState(false);
@@ -142,7 +160,7 @@ export function AttendancePanel({
 
   useEffect(() => {
     setSelectedSessionIndex(0);
-    setStudentFilter('all');
+    setStudentFilter('absent');
     setHighlight(null);
   }, [ordinal]);
 
@@ -243,6 +261,64 @@ export function AttendancePanel({
     if (studentFilter === 'justified') return student.state === 'justified';
     return student.state === 'not_recorded' || student.state === undefined;
   });
+
+  const datedSessions = useMemo<DatedSessionEntry[]>(
+    () =>
+      unified.sessions.flatMap((session, index) => {
+        const date = parseSessionDate(session.date);
+        if (!date) return [];
+        return [
+          {
+            session,
+            index,
+            date,
+            dateKey: dateKeyOf(date),
+            monthKey: monthKeyOf(date),
+          },
+        ];
+      }),
+    [unified.sessions],
+  );
+  const availableMonths = useMemo(
+    () => Array.from(new Set(datedSessions.map((entry) => entry.monthKey))).sort(),
+    [datedSessions],
+  );
+  const undatedSessions = useMemo(
+    () =>
+      unified.sessions
+        .map((session, index) => ({ session, index }))
+        .filter(({ session }) => !parseSessionDate(session.date)),
+    [unified.sessions],
+  );
+  const sessionsByDate = useMemo(() => {
+    const map = new Map<string, DatedSessionEntry>();
+    for (const entry of datedSessions) {
+      if (!map.has(entry.dateKey)) map.set(entry.dateKey, entry);
+    }
+    return map;
+  }, [datedSessions]);
+  const calendarCells = useMemo(
+    () => buildCalendarCells(calendarMonthKey),
+    [calendarMonthKey],
+  );
+
+  useEffect(() => {
+    if (availableMonths.length === 0) {
+      if (calendarMonthKey) setCalendarMonthKey('');
+      return;
+    }
+    if (!availableMonths.includes(calendarMonthKey)) {
+      setCalendarMonthKey(availableMonths[0]);
+    }
+  }, [availableMonths, calendarMonthKey]);
+
+  const selectSession = (index: number) => {
+    if (index < 0 || index >= unified.sessions.length) return;
+    setSelectedSessionIndex(index);
+    setHighlight(null);
+    const date = parseSessionDate(unified.sessions[index].date);
+    if (date) setCalendarMonthKey(monthKeyOf(date));
+  };
 
   const applySheet = (result: AttendanceSheet) => {
     setSheet(result);
@@ -468,10 +544,36 @@ export function AttendancePanel({
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-1">
             <CardHeader>
-              <CardTitle>Sesiones</CardTitle>
-              <p className="text-xs text-slate-500">
-                Elige una sesión para pasar lista o revisar ausentes.
-              </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle>Sesiones</CardTitle>
+                  <p className="text-xs text-slate-500">
+                    Elige una sesión para pasar lista o revisar ausentes.
+                  </p>
+                </div>
+                <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
+                  <button
+                    onClick={() => setSelectorView('calendar')}
+                    className={
+                      selectorView === 'calendar'
+                        ? selectorActiveClass
+                        : selectorInactiveClass
+                    }
+                  >
+                    Calendario
+                  </button>
+                  <button
+                    onClick={() => setSelectorView('list')}
+                    className={
+                      selectorView === 'list'
+                        ? selectorActiveClass
+                        : selectorInactiveClass
+                    }
+                  >
+                    Lista
+                  </button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-2">
               {unified.sessions.length === 0 && (
@@ -479,56 +581,75 @@ export function AttendancePanel({
                   Todavía no hay sesiones. Crea la primera arriba.
                 </div>
               )}
-              {unified.sessions.map((session, index) => {
-                const stats = sessionStats[index];
-                const selected = index === selectedSessionIndex;
-                return (
-                  <button
-                    key={session.id ?? `${session.position}-${session.label}`}
-                    onClick={() => {
-                      setSelectedSessionIndex(index);
-                      setStudentFilter('all');
-                      setHighlight(null);
-                    }}
-                    aria-pressed={selected}
-                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                      selected
-                        ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-inset ring-indigo-200'
-                        : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-bold text-slate-800">
-                          {session.label}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {session.date ?? 'Sin fecha'}
-                        </div>
-                      </div>
-                      <Badge variant={session.held ? 'success' : 'secondary'}>
-                        {session.held ? 'Realizada' : 'Pendiente'}
-                      </Badge>
+              {unified.sessions.length > 0 &&
+              selectorView === 'calendar' &&
+              availableMonths.length > 0 ? (
+                <SessionCalendar
+                  monthKey={calendarMonthKey}
+                  months={availableMonths}
+                  cells={calendarCells}
+                  sessionsByDate={sessionsByDate}
+                  sessionStats={sessionStats}
+                  selectedSessionIndex={selectedSessionIndex}
+                  undated={undatedSessions}
+                  onSelect={selectSession}
+                  onMonthChange={setCalendarMonthKey}
+                />
+              ) : (
+                <>
+                  {selectorView === 'calendar' && unified.sessions.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      No hay fechas válidas para el calendario. Usa la vista Lista.
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-[11px]">
-                      <span className="font-mono text-slate-500">
-                        <span className="text-emerald-700">{stats.present}</span> ·{' '}
-                        <span className="text-rose-700">{stats.absent}</span> ·{' '}
-                        <span className="text-amber-700">{stats.justified}</span>
-                      </span>
-                      <span
-                        className={`font-bold ${
-                          stats.pct !== null && stats.pct < ATTENDANCE_MIN_PCT
-                            ? 'text-rose-700'
-                            : 'text-emerald-700'
+                  )}
+                  {unified.sessions.map((session, index) => {
+                    const stats = sessionStats[index];
+                    const selected = index === selectedSessionIndex;
+                    return (
+                      <button
+                        key={session.id ?? `${session.position}-${session.label}`}
+                        onClick={() => selectSession(index)}
+                        aria-pressed={selected}
+                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                          selected
+                            ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-inset ring-indigo-200'
+                            : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
                         }`}
                       >
-                        {fmtPercent(stats.pct, 0)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-bold text-slate-800">
+                              {session.label}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {session.date ?? 'Sin fecha'}
+                            </div>
+                          </div>
+                          <Badge variant={session.held ? 'success' : 'secondary'}>
+                            {session.held ? 'Realizada' : 'Pendiente'}
+                          </Badge>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-[11px]">
+                          <span className="font-mono text-slate-500">
+                            <span className="text-emerald-700">{stats.present}</span> ·{' '}
+                            <span className="text-rose-700">{stats.absent}</span> ·{' '}
+                            <span className="text-amber-700">{stats.justified}</span>
+                          </span>
+                          <span
+                            className={`font-bold ${
+                              stats.pct !== null && stats.pct < ATTENDANCE_MIN_PCT
+                                ? 'text-rose-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {fmtPercent(stats.pct, 0)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -545,6 +666,31 @@ export function AttendancePanel({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          disabled={selectedSessionIndex <= 0}
+                          onClick={() => selectSession(selectedSessionIndex - 1)}
+                          title="Sesión anterior"
+                        >
+                          <ChevronLeft size={15} />
+                        </Button>
+                        <span className="text-[11px] font-semibold text-slate-400">
+                          {selectedSessionIndex + 1} / {unified.sessions.length}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          disabled={selectedSessionIndex >= unified.sessions.length - 1}
+                          onClick={() => selectSession(selectedSessionIndex + 1)}
+                          title="Sesión siguiente"
+                        >
+                          <ChevronRight size={15} />
+                        </Button>
+                      </div>
                       {canEdit && selectedSession.id && (
                         <Button
                           variant="outline"
@@ -615,12 +761,6 @@ export function AttendancePanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1">
                       <FilterButton
-                        active={studentFilter === 'all'}
-                        onClick={() => setStudentFilter('all')}
-                        label="Todos"
-                        count={selectedStudents.length}
-                      />
-                      <FilterButton
                         active={studentFilter === 'absent'}
                         onClick={() => setStudentFilter('absent')}
                         label="Ausentes"
@@ -647,6 +787,12 @@ export function AttendancePanel({
                             (student) => student.state === 'justified',
                           ).length
                         }
+                      />
+                      <FilterButton
+                        active={studentFilter === 'all'}
+                        onClick={() => setStudentFilter('all')}
+                        label="Todos"
+                        count={selectedStudents.length}
                       />
                     </div>
 
@@ -688,7 +834,31 @@ export function AttendancePanel({
                   <div className="max-h-[520px] overflow-auto rounded-xl border border-slate-200">
                     {visibleStudents.length === 0 ? (
                       <div className="px-4 py-10 text-center text-sm text-slate-500">
-                        No hay estudiantes en este filtro.
+                        {studentFilter === 'absent' && absentees.length === 0 ? (
+                          <div className="space-y-2">
+                            <div className="font-semibold text-emerald-700">
+                              Sin ausentes en esta sesión.
+                            </div>
+                            <button
+                              onClick={() => setStudentFilter('all')}
+                              className="text-xs font-semibold text-indigo-700 hover:underline"
+                            >
+                              Ver todos los estudiantes
+                            </button>
+                          </div>
+                        ) : studentFilter === 'all' && selectedStudents.length === 0 ? (
+                          'No hay estudiantes registrados.'
+                        ) : (
+                          <div className="space-y-2">
+                            <div>No hay estudiantes en este filtro.</div>
+                            <button
+                              onClick={() => setStudentFilter('all')}
+                              className="text-xs font-semibold text-indigo-700 hover:underline"
+                            >
+                              Ver todos los estudiantes
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="divide-y divide-slate-100">
@@ -783,6 +953,136 @@ export function AttendancePanel({
         asistencia en cada parcial. El cálculo usa presentes sobre sesiones
         registradas; la justificación no suma como presente.
       </div>
+    </div>
+  );
+}
+
+function SessionCalendar({
+  monthKey,
+  months,
+  cells,
+  sessionsByDate,
+  sessionStats,
+  selectedSessionIndex,
+  undated,
+  onSelect,
+  onMonthChange,
+}: {
+  monthKey: string;
+  months: string[];
+  cells: (CalendarCell | null)[];
+  sessionsByDate: Map<string, DatedSessionEntry>;
+  sessionStats: { present: number; absent: number; justified: number; notRecorded: number }[];
+  selectedSessionIndex: number;
+  undated: { session: UnifiedSession; index: number }[];
+  onSelect: (index: number) => void;
+  onMonthChange: (month: string) => void;
+}) {
+  const monthIndex = months.indexOf(monthKey);
+  if (!monthKey) return null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <button
+          onClick={() => onMonthChange(months[monthIndex - 1])}
+          disabled={monthIndex <= 0}
+          title="Mes anterior"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+        >
+          <ChevronLeft size={14} />
+        </button>
+        <div className="text-xs font-bold capitalize text-slate-700">
+          {formatMonthLabel(monthKey)}
+        </div>
+        <button
+          onClick={() => onMonthChange(months[monthIndex + 1])}
+          disabled={monthIndex < 0 || monthIndex >= months.length - 1}
+          title="Mes siguiente"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-bold uppercase tracking-wider text-slate-400">
+        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((day) => (
+          <div key={day}>{day}</div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((cell, index) => {
+          if (!cell) return <div key={`empty-${index}`} />;
+          const entry = sessionsByDate.get(cell.key);
+          const stats = entry ? sessionStats[entry.index] : null;
+          const selected = entry?.index === selectedSessionIndex;
+          return (
+            <button
+              key={cell.key}
+              disabled={!entry}
+              onClick={() => entry && onSelect(entry.index)}
+              title={
+                entry
+                  ? `${entry.session.label} · ${stats?.absent ?? 0} ausentes`
+                  : undefined
+              }
+              className={`relative flex aspect-square flex-col items-center justify-center rounded-lg border text-[11px] transition-colors ${
+                selected
+                  ? 'border-indigo-400 bg-indigo-50 font-bold text-indigo-900 ring-1 ring-inset ring-indigo-200'
+                  : entry
+                    ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/60'
+                    : 'border-transparent text-slate-300'
+              }`}
+            >
+              <span>{cell.day}</span>
+              {entry && (
+                <span className="mt-0.5 flex items-center gap-0.5">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      entry.session.held ? 'bg-indigo-500' : 'bg-slate-300'
+                    }`}
+                  />
+                  {stats && stats.absent > 0 && (
+                    <span className="text-[8px] font-bold text-rose-600">
+                      {stats.absent}
+                    </span>
+                  )}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between text-[9px] text-slate-400">
+        <span>● sesión</span>
+        <span>n = ausentes</span>
+      </div>
+
+      {undated.length > 0 && (
+        <div className="space-y-1.5 border-t border-slate-100 pt-2">
+          <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            Sin fecha
+          </div>
+          {undated.map(({ session, index }) => (
+            <button
+              key={session.id ?? `${session.position}-${session.label}`}
+              onClick={() => onSelect(index)}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                index === selectedSessionIndex
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-900'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span className="font-semibold">{session.label}</span>
+              <Badge variant={session.held ? 'success' : 'secondary'}>
+                {session.held ? 'Realizada' : 'Pendiente'}
+              </Badge>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1006,6 +1306,10 @@ const activeTabClass =
   'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white';
 const inactiveTabClass =
   'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-600';
+const selectorActiveClass =
+  'px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-900 text-white';
+const selectorInactiveClass =
+  'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800';
 
 function Kpi({
   icon: Icon,
@@ -1163,6 +1467,60 @@ function IconButton({
       {children}
     </button>
   );
+}
+
+function parseSessionDate(value: string | null | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+function dateKeyOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function monthKeyOf(date: Date): string {
+  return dateKeyOf(date).slice(0, 7);
+}
+
+function buildCalendarCells(month: string): (CalendarCell | null)[] {
+  if (!/^\d{4}-\d{2}$/.test(month)) return [];
+  const [year, monthNumber] = month.split('-').map(Number);
+  if (!year || !monthNumber) return [];
+
+  const first = new Date(year, monthNumber - 1, 1);
+  const offset = (first.getDay() + 6) % 7; // lunes primero
+  const days = new Date(year, monthNumber, 0).getDate();
+  const cells: (CalendarCell | null)[] = Array.from({ length: offset }, () => null);
+
+  for (let day = 1; day <= days; day += 1) {
+    cells.push({
+      day,
+      key: `${month}-${String(day).padStart(2, '0')}`,
+    });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+function formatMonthLabel(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  if (!year || !monthNumber) return month;
+  return new Date(year, monthNumber - 1, 1).toLocaleDateString('es-NI', {
+    month: 'long',
+    year: 'numeric',
+  });
 }
 
 function todayIso(): string {

@@ -20,6 +20,14 @@ import {
 
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
@@ -152,11 +160,16 @@ function PartialOverview({
     () =>
       analysis.evaluations
         .filter((evaluation) => evaluation.applied)
-        .map((evaluation) => ({
-          name: shortName(evaluation.name),
-          promedio: evaluation.average ?? 0,
-          maximo: evaluation.max_score ?? 0,
-        })),
+        .map((evaluation) => {
+          const maximo = evaluation.max_score ?? 0;
+          const promedio = evaluation.average ?? 0;
+          return {
+            name: shortName(evaluation.name),
+            promedio,
+            faltante: Math.max(0, maximo - promedio),
+            maximo,
+          };
+        }),
     [analysis],
   );
 
@@ -181,11 +194,11 @@ function PartialOverview({
           academicRisk: risk,
           academicDetail:
             ordinal === 1
-              ? `NP ${fmtScore(student.np)} / ${fmtScore(
+              ? `${fmtScore(student.np)}/${fmtScore(
                   analysis.class.declared_total,
                 )} · ${fmtPercent(student.progress_pct, 0)}`
               : finalGrade !== null
-                ? `Final ${fmtScore(finalGrade)} / 70 · P2 ${fmtPercent(
+                ? `${fmtScore(finalGrade)}/70 · P2 ${fmtPercent(
                     student.progress_pct,
                     0,
                   )}`
@@ -283,9 +296,10 @@ function PartialOverview({
 
       <Card>
         <CardHeader>
-          <CardTitle>Promedio vs. máximo posible</CardTitle>
+          <CardTitle>Promedio y faltante por evaluación</CardTitle>
           <p className="text-xs text-slate-500">
-            Puntos promedio obtenidos frente al máximo de cada evaluación.
+            La barra completa equivale al máximo de la evaluación; la parte clara es
+            lo que falta para alcanzarlo.
           </p>
         </CardHeader>
         <CardContent>
@@ -295,18 +309,19 @@ function PartialOverview({
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-20} dy={8} />
                 <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <Tooltip content={<EvaluationTooltip />} />
                 <Legend />
-                <Bar
-                  dataKey="maximo"
-                  name="Máximo posible"
-                  fill="#cbd5e1"
-                  radius={[4, 4, 0, 0]}
-                />
                 <Bar
                   dataKey="promedio"
                   name="Promedio"
+                  stackId="evaluacion"
                   fill="#6366f1"
+                />
+                <Bar
+                  dataKey="faltante"
+                  name="Faltante"
+                  stackId="evaluacion"
+                  fill="#c4b5fd"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -559,61 +574,99 @@ function AttentionList({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <p className="text-xs text-slate-500">
-          Riesgo académico y derecho a examen son indicadores distintos.
-        </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
         {items.length === 0 ? (
-          <div className="text-sm text-slate-500">{emptyText}</div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {items.map((student) => (
-              <div
-                key={student.carnet}
-                className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-800 truncate">
-                    {student.name}
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-mono">
-                    {student.carnet}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                    Académico
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className={academicRiskClass(student.academicRisk)}
-                  >
-                    {academicRiskLabel(student.academicRisk)}
-                  </Badge>
-                  <span className="text-xs text-slate-500">
-                    {student.academicDetail}
-                  </span>
-                  <span className="hidden h-4 w-px bg-slate-200 sm:block" />
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                    Asistencia
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className={attendanceRightClass(student.attendanceRight)}
-                  >
-                    {attendanceRightShortLabel(student.attendanceRight)}
-                  </Badge>
-                  <span className="text-xs text-slate-500">
-                    {student.attendanceDetail}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="px-[var(--card-pad)] py-4 text-sm text-slate-500">
+            {emptyText}
           </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Estudiante</TableHead>
+                <TableHead>Riesgo académico</TableHead>
+                <TableHead>Asistencia</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((student) => (
+                <TableRow key={student.carnet}>
+                  <TableCell>
+                    <div className="text-sm font-semibold text-slate-800">
+                      {student.name}
+                    </div>
+                    <div className="font-mono text-[10px] text-slate-400">
+                      {student.carnet}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={academicRiskClass(student.academicRisk)}
+                      >
+                        {academicRiskLabel(student.academicRisk)}
+                      </Badge>
+                      <span className="text-xs text-slate-500">
+                        {student.academicDetail}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={attendanceRightClass(student.attendanceRight)}
+                      >
+                        {attendanceRightShortLabel(student.attendanceRight)}
+                      </Badge>
+                      <span className="text-xs text-slate-500">
+                        {student.attendanceDetail}
+                      </span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+interface EvaluationChartDatum {
+  name: string;
+  promedio: number;
+  faltante: number;
+  maximo: number;
+}
+
+function EvaluationTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: EvaluationChartDatum }>;
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
+  const datum = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
+      <div className="font-semibold text-slate-800">{label ?? datum.name}</div>
+      <div className="mt-1 text-slate-600">
+        Promedio: <span className="font-semibold">{fmtNumber(datum.promedio, 1)}</span>
+      </div>
+      <div className="text-slate-600">
+        Faltante: <span className="font-semibold">{fmtNumber(datum.faltante, 1)}</span>
+      </div>
+      <div className="text-slate-500">
+        Máximo: <span className="font-semibold">{fmtNumber(datum.maximo, 1)}</span>
+      </div>
+    </div>
   );
 }
 
