@@ -2,7 +2,9 @@ use sqlx::{Row, SqlitePool};
 
 use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
-use crate::domain::{ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics};
+use crate::domain::{
+    ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus,
+};
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::ClassDetail;
 
@@ -49,9 +51,27 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         attendance1.as_ref(),
         attendance2.as_ref(),
     );
+    let plan1 = partials.iter().find(|partial| partial.ordinal == 1);
+    let plan2 = partials.iter().find(|partial| partial.ordinal == 2);
     let analytics = ClassAnalytics {
-        partial1: partial1.as_ref().map(PartialEvaluationAnalytics::from),
-        partial2: partial2.as_ref().map(PartialEvaluationAnalytics::from),
+        partial1: partial1.as_ref().map(|gradebook| {
+            PartialEvaluationAnalytics::build(
+                gradebook,
+                plan1
+                    .map(|plan| parse_partial_status(&plan.status))
+                    .unwrap_or(PartialStatus::Open),
+                plan1.and_then(|plan| plan.planned_total),
+            )
+        }),
+        partial2: partial2.as_ref().map(|gradebook| {
+            PartialEvaluationAnalytics::build(
+                gradebook,
+                plan2
+                    .map(|plan| parse_partial_status(&plan.status))
+                    .unwrap_or(PartialStatus::Open),
+                plan2.and_then(|plan| plan.planned_total),
+            )
+        }),
     };
 
     Ok(ClassDetail {
@@ -67,4 +87,12 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
             .is_some(),
         last_opened_at: lifecycle.try_get("last_opened_at")?,
     })
+}
+
+fn parse_partial_status(value: &str) -> PartialStatus {
+    if value == "closed" {
+        PartialStatus::Closed
+    } else {
+        PartialStatus::Open
+    }
 }

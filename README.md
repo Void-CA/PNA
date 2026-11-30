@@ -16,7 +16,8 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Asistencias de solo lectura: vista por sesiones con lista de ausentes, matriz completa opcional y datos que se actualizan al reimportar.
 - Riesgo académico y derecho a examen separados: bandas 70/60/50 y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
-- Análisis por evaluación: concentración de la pérdida, dificultad y alineación con el rendimiento restante (DG01/DG02).
+- Análisis por evaluación: concentración de la pérdida, dificultad y alineación con el rendimiento restante (DG01/DG02), con intervalos y sensibilidad a los supuestos.
+- Plan del parcial: estado en curso/cerrado y total planificado para distinguir puntos pendientes de resultados definitivos.
 - Densidad cómoda/compacta y ventana adaptada al monitor.
 - Base SQLite local con respaldo consistente (`VACUUM INTO`).
 
@@ -66,6 +67,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Puntos necesarios en P2**: `139 − NP1`. Si supera 100, el estudiante ya no puede aprobar. El umbral es 139 porque `round((NP1 + NP2) / 2) ≥ 70` admite un promedio de 69.5.
 - **Riesgo académico**: en el parcial 1 se calcula con `NP1 / máximo evaluado × 100`; desde el parcial 2 se usa la nota final. Bandas: ≥70 al día, 60–69 atención, 50–59 en riesgo, <50 riesgo alto.
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
+- **Estado del parcial**: mientras esté en curso, las métricas por evaluación son provisionales; al cerrarlo se tratan como definitivas. El total planificado permite calcular los puntos pendientes sin confundirlos con ausencias.
 
 ## Datos
 

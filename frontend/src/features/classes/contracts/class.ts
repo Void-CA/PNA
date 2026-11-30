@@ -1,4 +1,4 @@
-import type { ClassAnalytics } from './analytics';
+import type { ClassAnalytics, PartialStatus } from './analytics';
 import type { CourseAnalysis } from './course';
 import type { ClassMetadata } from './metadata';
 
@@ -6,6 +6,8 @@ export interface PartialInfo {
   id: number;
   ordinal: number;
   label: string;
+  status: PartialStatus;
+  planned_total: number | null;
   has_grades: boolean;
   has_attendance: boolean;
   import_count: number;

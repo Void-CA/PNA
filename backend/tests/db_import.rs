@@ -3,9 +3,11 @@ use std::path::PathBuf;
 
 use magic_orm::sqlite::Sqlite;
 use pna_lib::db::schema;
+use pna_lib::domain::{DataStatus, PartialStatus};
 use pna_lib::features::classes::lifecycle as classes;
 use pna_lib::features::classes::queries::class_detail::load_course;
 use pna_lib::features::classes::queries::class_list::load_class_list;
+use pna_lib::features::classes::queries::partials::update_partial_settings;
 use pna_lib::features::imports::dto::{CommitImportInput, ImportAssignment};
 use pna_lib::features::imports::service as import;
 
@@ -134,7 +136,7 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -228,6 +230,59 @@ async fn imports_and_reloads_a_full_class() {
         .unwrap();
     assert_eq!(student.final_grade, Some(54.0));
     assert!(student.attendance_pct.is_some());
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    let partial_two = detail
+        .partials
+        .iter()
+        .find(|partial| partial.ordinal == 2)
+        .unwrap();
+    assert_eq!(partial_two.status, "open");
+    assert_eq!(partial_two.planned_total, None);
+    let analytics = detail.analytics.partial2.as_ref().unwrap();
+    assert_eq!(analytics.data_status, DataStatus::Unknown);
+    assert_eq!(analytics.pending_weight, None);
+
+    update_partial_settings(&pool, partial_two.id, "closed", Some(100.0))
+        .await
+        .unwrap();
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    let partial_two = detail
+        .partials
+        .iter()
+        .find(|partial| partial.ordinal == 2)
+        .unwrap();
+    assert_eq!(partial_two.status, "closed");
+    assert_eq!(partial_two.planned_total, Some(100.0));
+
+    let analytics = detail.analytics.partial2.as_ref().unwrap();
+    assert_eq!(analytics.status, PartialStatus::Closed);
+    assert_eq!(analytics.planned_total, Some(100.0));
+    assert_eq!(analytics.observed_weight, 100.0);
+    assert_eq!(analytics.pending_weight, Some(0.0));
+    assert_eq!(analytics.data_status, DataStatus::Complete);
+
+    let invalid = update_partial_settings(&pool, partial_two.id, "draft", None).await;
+    assert!(invalid.is_err());
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -467,8 +522,8 @@ async fn merges_students_with_same_carnet_base() {
     .unwrap();
 
     let partial_id: i64 = sqlx::query_scalar(
-        "INSERT INTO partials (class_group_id, ordinal, label, created_at) \
-         VALUES (?, 1, 'Parcial 1', 0) RETURNING id",
+        "INSERT INTO partials (class_group_id, ordinal, label, status, created_at) \
+         VALUES (?, 1, 'Parcial 1', 'open', 0) RETURNING id",
     )
     .bind(class_group_id)
     .fetch_one(&pool)

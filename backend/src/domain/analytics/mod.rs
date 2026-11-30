@@ -4,6 +4,7 @@ mod model;
 mod stats;
 
 pub use model::{
-    Alignment, ClassAnalytics, Concentration, EvaluationAnalytics, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, Validity, WeightBasis,
+    Alignment, ClassAnalytics, Concentration, DataStatus, EvaluationAnalytics, EvaluationRole,
+    Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus, Validity,
+    WeightBasis,
 };

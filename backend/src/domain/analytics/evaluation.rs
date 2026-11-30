@@ -1,11 +1,14 @@
 use crate::domain::grades::model::{MaxScoreSource, ParsedGradebook};
 
-use super::context::{EvaluationContext, EvaluationSeries, clamp_pct};
+use super::context::{EvaluationContext, EvaluationSeries, clamp_pct, supported_weight_bases};
 use super::model::{
-    Alignment, Concentration, EvaluationAnalytics, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, Validity, WeightBasis,
+    Alignment, Concentration, DataStatus, EvaluationAnalytics, EvaluationRole, Interval,
+    IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus, Validity, WeightBasis,
 };
-use super::stats::{bootstrap_spearman_ci, kendall_tau_b, mean, sample_std_dev, spearman};
+use super::stats::{
+    SplitMix64, bootstrap_spearman_ci, kendall_tau_b, mean, percentile_interval, sample_std_dev,
+    spearman,
+};
 
 const MIN_CONCENTRATION_N: usize = 10;
 const MIN_ALIGNMENT_N: usize = 15;
@@ -13,11 +16,27 @@ const VALID_ALIGNMENT_N: usize = 25;
 const MIN_COVERAGE: f64 = 0.6;
 const MIN_OTHER_EVALUATIONS: usize = 3;
 const BOOTSTRAP_ITERATIONS: usize = 2_000;
+const SHARE_SENSITIVITY_THRESHOLD: f64 = 0.05;
 const EPSILON: f64 = 1e-9;
 
 impl From<&ParsedGradebook> for PartialEvaluationAnalytics {
     fn from(gradebook: &ParsedGradebook) -> Self {
+        Self::build(gradebook, PartialStatus::Open, None)
+    }
+}
+
+impl PartialEvaluationAnalytics {
+    pub fn build(
+        gradebook: &ParsedGradebook,
+        status: PartialStatus,
+        planned_total: Option<f64>,
+    ) -> Self {
         let context = EvaluationContext::from_gradebook(gradebook);
+        let observed_weight = context.observed_weight();
+        let pending_weight =
+            pending_weight(status, planned_total, observed_weight, context.weight_basis);
+        let data_status = data_status(status, planned_total, pending_weight, context.weight_basis);
+
         let mut evaluations = context
             .series
             .iter()
@@ -26,12 +45,67 @@ impl From<&ParsedGradebook> for PartialEvaluationAnalytics {
             .collect::<Vec<_>>();
 
         apply_shares(&mut evaluations);
+        apply_share_ci(&mut evaluations, &context);
+        apply_weight_sensitivity(&mut evaluations, gradebook);
+        apply_composition_range(&mut evaluations);
+        apply_pending_bounds(&mut evaluations, pending_weight, context.roster);
+
+        if data_status == DataStatus::Unknown {
+            add_note_all(&mut evaluations, MetricNote::StructureUnknown);
+        }
+        let planned_mismatch = planned_total.is_some_and(|planned| {
+            observed_weight > planned + EPSILON
+                || (status == PartialStatus::Closed && observed_weight + EPSILON < planned)
+        });
+        if planned_mismatch {
+            add_note_all(&mut evaluations, MetricNote::PlannedMismatch);
+        }
+        apply_data_status(&mut evaluations, data_status);
 
         Self {
             roster_size: context.roster,
+            status,
+            planned_total,
+            observed_weight,
+            pending_weight,
+            data_status,
             weight_basis: context.weight_basis,
             evaluations,
         }
+    }
+}
+
+fn pending_weight(
+    status: PartialStatus,
+    planned_total: Option<f64>,
+    observed_weight: f64,
+    weight_basis: WeightBasis,
+) -> Option<f64> {
+    if status == PartialStatus::Closed {
+        return Some(0.0);
+    }
+    if weight_basis == WeightBasis::Equal {
+        return None;
+    }
+    planned_total.map(|planned| (planned - observed_weight).max(0.0))
+}
+
+fn data_status(
+    status: PartialStatus,
+    planned_total: Option<f64>,
+    pending_weight: Option<f64>,
+    weight_basis: WeightBasis,
+) -> DataStatus {
+    if status == PartialStatus::Closed {
+        return DataStatus::Complete;
+    }
+    if weight_basis == WeightBasis::Equal || planned_total.is_none() {
+        return DataStatus::Unknown;
+    }
+    match pending_weight {
+        Some(value) if value > EPSILON => DataStatus::Partial,
+        Some(_) => DataStatus::Complete,
+        None => DataStatus::Unknown,
     }
 }
 
@@ -128,6 +202,10 @@ fn build_concentration(
             loss_per_participant: None,
             roster_loss_contribution: None,
             share: None,
+            share_ci: None,
+            share_weight_range: None,
+            share_composition_range: None,
+            share_bounds: None,
             validity: Validity::NotApplicable,
             notes: vec![MetricNote::InsufficientSample],
         });
@@ -199,6 +277,10 @@ fn build_concentration(
         loss_per_participant: Some(loss_per_participant),
         roster_loss_contribution,
         share: None,
+        share_ci: None,
+        share_weight_range: None,
+        share_composition_range: None,
+        share_bounds: None,
         validity,
         notes: dedupe(notes),
     })
@@ -310,7 +392,16 @@ fn build_alignment(
         notes.push(MetricNote::NegativeAlignment);
     }
 
-    let validity = if n < 2 || sd_x <= EPSILON || sd_y <= EPSILON || rho.is_none() {
+    let (loo_range, loo_sign_changes) = leave_one_out_rho(context, index, series);
+    if loo_sign_changes {
+        notes.push(MetricNote::SensitiveToReference);
+    }
+    let (missingness_gap, missingness_flagged) = missingness_profile(context, index, series);
+    if missingness_flagged {
+        notes.push(MetricNote::MissingNotAtRandom);
+    }
+
+    let mut validity = if n < 2 || sd_x <= EPSILON || sd_y <= EPSILON || rho.is_none() {
         Validity::NotApplicable
     } else if n < MIN_ALIGNMENT_N {
         Validity::Insufficient
@@ -326,6 +417,9 @@ fn build_alignment(
     } else {
         Validity::Valid
     };
+    if (loo_sign_changes || missingness_flagged) && validity == Validity::Valid {
+        validity = Validity::Provisional;
+    }
 
     let reference = if context.weight_basis == WeightBasis::Equal {
         "equal_weight_other_evaluations"
@@ -338,6 +432,10 @@ fn build_alignment(
         ci_low: interval.map(|(low, _)| low),
         ci_high: interval.map(|(_, high)| high),
         tau_b,
+        loo_range,
+        loo_sign_changes,
+        missingness_gap,
+        missingness_flagged,
         n,
         coverage,
         sd_pct: sd_x,
@@ -355,6 +453,10 @@ fn empty_alignment(validity: Validity, notes: Vec<MetricNote>) -> Alignment {
         ci_low: None,
         ci_high: None,
         tau_b: None,
+        loo_range: None,
+        loo_sign_changes: false,
+        missingness_gap: None,
+        missingness_flagged: false,
         n: 0,
         coverage: 0.0,
         sd_pct: 0.0,
@@ -396,6 +498,427 @@ fn apply_shares(evaluations: &mut [EvaluationAnalytics]) {
     }
 }
 
+fn apply_share_ci(evaluations: &mut [EvaluationAnalytics], context: &EvaluationContext) {
+    let instrument_indices = context
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, series)| series.role == EvaluationRole::Instrument)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+
+    if instrument_indices.is_empty() {
+        return;
+    }
+
+    let pct = instrument_indices
+        .iter()
+        .map(|index| context.series[*index].pct.clone())
+        .collect::<Vec<_>>();
+    let weights = instrument_indices
+        .iter()
+        .map(|index| context.series[*index].weight)
+        .collect::<Vec<_>>();
+    let intervals = bootstrap_shares(&pct, &weights, BOOTSTRAP_ITERATIONS);
+
+    for (position, index) in instrument_indices.iter().enumerate() {
+        let Some((low, high)) = intervals.get(position).and_then(|interval| *interval) else {
+            continue;
+        };
+        if let Some(concentration) = evaluations[*index].concentration.as_mut()
+            && !matches!(
+                concentration.validity,
+                Validity::Insufficient | Validity::NotApplicable
+            )
+        {
+            concentration.share_ci = Some(Interval {
+                low,
+                high,
+                level: 0.95,
+                kind: IntervalKind::Confidence,
+            });
+        }
+    }
+}
+
+fn bootstrap_shares(
+    pct: &[Vec<Option<f64>>],
+    weights: &[f64],
+    iterations: usize,
+) -> Vec<Option<(f64, f64)>> {
+    if pct.is_empty() || pct.len() != weights.len() {
+        return vec![None; pct.len()];
+    }
+    let roster = pct.iter().map(Vec::len).min().unwrap_or(0);
+    if roster == 0 {
+        return vec![None; pct.len()];
+    }
+
+    let mut rng = SplitMix64(0x51ED_270B_9E37_79B9 ^ roster as u64 ^ pct.len() as u64);
+    let mut samples = vec![Vec::with_capacity(iterations); pct.len()];
+
+    for _ in 0..iterations {
+        let mut losses = vec![0.0; pct.len()];
+        for _ in 0..roster {
+            let student = rng.index(roster);
+            for (index, values) in pct.iter().enumerate() {
+                if let Some(value) = values.get(student).and_then(|value| *value) {
+                    losses[index] += weights[index] * (1.0 - clamp_pct(value) / 100.0);
+                }
+            }
+        }
+        let total = losses.iter().sum::<f64>();
+        if total > EPSILON {
+            for (index, loss) in losses.iter().enumerate() {
+                samples[index].push(loss / total);
+            }
+        }
+    }
+
+    samples
+        .iter_mut()
+        .map(|values| percentile_interval(values, 0.95))
+        .collect()
+}
+
+fn apply_weight_sensitivity(evaluations: &mut [EvaluationAnalytics], gradebook: &ParsedGradebook) {
+    let bases = supported_weight_bases(gradebook);
+    if bases.len() < 2 {
+        return;
+    }
+
+    let mut values = vec![Vec::new(); evaluations.len()];
+    for basis in bases {
+        let context = EvaluationContext::from_gradebook_with_basis(gradebook, basis);
+        let shares = shares_for_context(&context);
+        for (index, share) in shares.iter().enumerate() {
+            if let Some(share) = share
+                && index < values.len()
+            {
+                values[index].push(*share);
+            }
+        }
+    }
+
+    for (index, shares) in values.iter().enumerate() {
+        if shares.len() < 2 {
+            continue;
+        }
+        let (low, high) = min_max(shares);
+        if let Some(concentration) = evaluations[index].concentration.as_mut() {
+            concentration.share_weight_range = Some(Interval {
+                low,
+                high,
+                level: 1.0,
+                kind: IntervalKind::Bounds,
+            });
+            if high - low >= SHARE_SENSITIVITY_THRESHOLD {
+                concentration.notes.push(MetricNote::SensitiveToWeights);
+                concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
+                if concentration.validity == Validity::Valid {
+                    concentration.validity = Validity::Provisional;
+                }
+            }
+        }
+    }
+}
+
+fn shares_for_context(context: &EvaluationContext) -> Vec<Option<f64>> {
+    let losses = context
+        .series
+        .iter()
+        .map(|series| {
+            if series.role == EvaluationRole::Component {
+                return None;
+            }
+            let lost = series.weight
+                * series
+                    .pct
+                    .iter()
+                    .filter_map(|value| *value)
+                    .map(|value| 1.0 - clamp_pct(value) / 100.0)
+                    .sum::<f64>();
+            Some(lost)
+        })
+        .collect::<Vec<_>>();
+    let total = losses.iter().filter_map(|loss| *loss).sum::<f64>();
+
+    losses
+        .iter()
+        .map(|loss| {
+            loss.and_then(|loss| {
+                if total > EPSILON {
+                    Some(loss / total)
+                } else {
+                    None
+                }
+            })
+        })
+        .collect()
+}
+
+fn apply_composition_range(evaluations: &mut [EvaluationAnalytics]) {
+    let losses = evaluations
+        .iter()
+        .map(|evaluation| {
+            evaluation
+                .concentration
+                .as_ref()
+                .and_then(|concentration| concentration.lost_points)
+        })
+        .collect::<Vec<_>>();
+    let total = losses.iter().filter_map(|loss| *loss).sum::<f64>();
+    if total <= EPSILON {
+        return;
+    }
+
+    for (index, loss) in losses.iter().enumerate() {
+        let Some(loss) = loss else {
+            continue;
+        };
+        let mut shares = Vec::new();
+        for (other_index, other) in losses.iter().enumerate() {
+            if other_index == index {
+                continue;
+            }
+            let Some(other) = other else {
+                continue;
+            };
+            let denominator = total - other;
+            if denominator > EPSILON {
+                shares.push(loss / denominator);
+            }
+        }
+        if shares.len() < 2 {
+            continue;
+        }
+        let (low, high) = min_max(&shares);
+        if let Some(concentration) = evaluations[index].concentration.as_mut() {
+            concentration.share_composition_range = Some(Interval {
+                low,
+                high,
+                level: 1.0,
+                kind: IntervalKind::Bounds,
+            });
+            if high - low >= SHARE_SENSITIVITY_THRESHOLD {
+                concentration.notes.push(MetricNote::SensitiveToComposition);
+                concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
+                if concentration.validity == Validity::Valid {
+                    concentration.validity = Validity::Provisional;
+                }
+            }
+        }
+    }
+}
+
+fn apply_pending_bounds(
+    evaluations: &mut [EvaluationAnalytics],
+    pending_weight: Option<f64>,
+    roster: usize,
+) {
+    let Some(pending) = pending_weight else {
+        return;
+    };
+    if pending <= EPSILON {
+        return;
+    }
+
+    let max_pending_loss = pending * roster as f64;
+    let total = evaluations
+        .iter()
+        .filter_map(|evaluation| {
+            evaluation
+                .concentration
+                .as_ref()
+                .and_then(|concentration| concentration.lost_points)
+        })
+        .sum::<f64>();
+
+    for evaluation in evaluations {
+        let Some(concentration) = evaluation.concentration.as_mut() else {
+            continue;
+        };
+        let Some(loss) = concentration.lost_points else {
+            continue;
+        };
+        let low = if total + max_pending_loss > EPSILON {
+            loss / (total + max_pending_loss)
+        } else {
+            0.0
+        };
+        let high = if total > EPSILON { loss / total } else { 0.0 };
+        concentration.share_bounds = Some(Interval {
+            low,
+            high,
+            level: 1.0,
+            kind: IntervalKind::Bounds,
+        });
+        concentration.notes.push(MetricNote::PendingEvaluations);
+        concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
+    }
+}
+
+fn apply_data_status(evaluations: &mut [EvaluationAnalytics], data_status: DataStatus) {
+    if data_status == DataStatus::Complete {
+        return;
+    }
+    let note = match data_status {
+        DataStatus::Partial => MetricNote::PendingEvaluations,
+        DataStatus::Unknown => MetricNote::StructureUnknown,
+        DataStatus::Complete => return,
+    };
+
+    for evaluation in evaluations {
+        if let Some(concentration) = evaluation.concentration.as_mut() {
+            if concentration.validity == Validity::Valid {
+                concentration.validity = Validity::Provisional;
+            }
+            concentration.notes.push(note);
+            concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
+        }
+        if let Some(alignment) = evaluation.alignment.as_mut() {
+            if alignment.validity == Validity::Valid {
+                alignment.validity = Validity::Provisional;
+            }
+            alignment.notes.push(note);
+            alignment.notes = dedupe(std::mem::take(&mut alignment.notes));
+        }
+    }
+}
+
+fn add_note_all(evaluations: &mut [EvaluationAnalytics], note: MetricNote) {
+    for evaluation in evaluations {
+        if let Some(concentration) = evaluation.concentration.as_mut() {
+            concentration.notes.push(note);
+            concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
+        }
+    }
+}
+
+fn leave_one_out_rho(
+    context: &EvaluationContext,
+    index: usize,
+    series: &EvaluationSeries,
+) -> (Option<Interval>, bool) {
+    let others = context
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(other_index, other)| {
+            *other_index != index && other.role == EvaluationRole::Instrument
+        })
+        .map(|(other_index, _)| other_index)
+        .collect::<Vec<_>>();
+    if others.len() < 2 {
+        return (None, false);
+    }
+
+    let mut values = Vec::new();
+    for excluded in &others {
+        let mut pairs = Vec::new();
+        for (student, value) in series.pct.iter().enumerate() {
+            let Some(value) = value else {
+                continue;
+            };
+            let mut weighted_sum = 0.0;
+            let mut available_weight = 0.0;
+            let mut available = 0usize;
+
+            for other_index in &others {
+                if other_index == excluded {
+                    continue;
+                }
+                let other = &context.series[*other_index];
+                if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
+                    weighted_sum += other.weight * clamp_pct(other_value);
+                    available_weight += other.weight;
+                    available += 1;
+                }
+            }
+
+            if available >= MIN_OTHER_EVALUATIONS && available_weight > EPSILON {
+                pairs.push((clamp_pct(*value), weighted_sum / available_weight));
+            }
+        }
+        if pairs.len() < MIN_ALIGNMENT_N {
+            continue;
+        }
+        let x = pairs.iter().map(|pair| pair.0).collect::<Vec<_>>();
+        let y = pairs.iter().map(|pair| pair.1).collect::<Vec<_>>();
+        if let Some(rho) = spearman(&x, &y) {
+            values.push(rho);
+        }
+    }
+
+    if values.len() < 2 {
+        return (None, false);
+    }
+    let (low, high) = min_max(&values);
+    let sign_changes = low < 0.0 && high > 0.0;
+    (
+        Some(Interval {
+            low,
+            high,
+            level: 1.0,
+            kind: IntervalKind::Bounds,
+        }),
+        sign_changes,
+    )
+}
+
+fn missingness_profile(
+    context: &EvaluationContext,
+    index: usize,
+    series: &EvaluationSeries,
+) -> (Option<f64>, bool) {
+    let mut with = Vec::new();
+    let mut without = Vec::new();
+
+    for (student, value) in series.pct.iter().enumerate() {
+        let mut weighted_sum = 0.0;
+        let mut available_weight = 0.0;
+        let mut available = 0usize;
+        for (other_index, other) in context.series.iter().enumerate() {
+            if other_index == index || other.role != EvaluationRole::Instrument {
+                continue;
+            }
+            if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
+                weighted_sum += other.weight * clamp_pct(other_value);
+                available_weight += other.weight;
+                available += 1;
+            }
+        }
+        if available >= MIN_OTHER_EVALUATIONS && available_weight > EPSILON {
+            let reference = weighted_sum / available_weight;
+            if value.is_some() {
+                with.push(reference);
+            } else {
+                without.push(reference);
+            }
+        }
+    }
+
+    if with.is_empty() || without.is_empty() {
+        return (None, false);
+    }
+
+    let gap = mean(&without).unwrap_or(0.0) - mean(&with).unwrap_or(0.0);
+    let mut all = with;
+    all.extend(without);
+    let sd = sample_std_dev(&all).unwrap_or(0.0);
+    let threshold = (0.5 * sd).max(10.0);
+    (Some(gap), gap.abs() > threshold)
+}
+
+fn min_max(values: &[f64]) -> (f64, f64) {
+    values
+        .iter()
+        .copied()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), value| {
+            (low.min(value), high.max(value))
+        })
+}
+
 fn dedupe(notes: Vec<MetricNote>) -> Vec<MetricNote> {
     let mut result = Vec::with_capacity(notes.len());
     for note in notes {
@@ -404,4 +927,66 @@ fn dedupe(notes: Vec<MetricNote>) -> Vec<MetricNote> {
         }
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn series(position: usize, pct: Vec<Option<f64>>) -> EvaluationSeries {
+        EvaluationSeries {
+            position,
+            name: format!("Evaluación {position}"),
+            role: EvaluationRole::Instrument,
+            max_score: Some(10.0),
+            max_score_source: MaxScoreSource::Fraction,
+            weight: 10.0,
+            pct,
+            heterogeneous_max: false,
+            out_of_range: 0,
+        }
+    }
+
+    #[test]
+    fn missing_students_with_lower_reference_are_flagged() {
+        let roster = 30;
+        let target = series(
+            0,
+            (0..roster)
+                .map(|student| {
+                    if student < 20 {
+                        Some(50.0 + student as f64)
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
+        );
+        let others = (1..=4)
+            .map(|position| {
+                series(
+                    position,
+                    (0..roster)
+                        .map(|student| {
+                            if student < 20 {
+                                Some(50.0 + student as f64)
+                            } else {
+                                Some(20.0)
+                            }
+                        })
+                        .collect(),
+                )
+            })
+            .collect::<Vec<_>>();
+
+        let context = EvaluationContext {
+            roster,
+            weight_basis: WeightBasis::MaxScore,
+            series: std::iter::once(target).chain(others).collect::<Vec<_>>(),
+        };
+
+        let (gap, flagged) = missingness_profile(&context, 0, &context.series[0]);
+        assert!(gap.unwrap() < -30.0);
+        assert!(flagged);
+    }
 }

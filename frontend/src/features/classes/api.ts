@@ -1,6 +1,7 @@
 import { call } from '@/shared/api/invoke';
 
 import type { ClassDetail, ClassListItem } from './contracts/class';
+import type { PartialStatus } from './contracts/analytics';
 import type { ClassScope } from './contracts/selection';
 
 export function listClasses(scope: ClassScope = 'active'): Promise<ClassListItem[]> {
@@ -31,4 +32,16 @@ export function getClass(classGroupId: number): Promise<ClassDetail> {
 
 export function deleteClass(classGroupId: number): Promise<void> {
   return call<void>('delete_class', { class_group_id: classGroupId });
+}
+
+export function updatePartial(
+  partialId: number,
+  status: PartialStatus,
+  plannedTotal: number | null,
+): Promise<void> {
+  return call<void>('update_partial', {
+    partial_id: partialId,
+    status,
+    planned_total: plannedTotal,
+  });
 }

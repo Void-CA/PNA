@@ -13,6 +13,7 @@ import {
 import { fmtNumber, fmtPercent } from '@/shared/lib/format';
 import type {
   EvaluationAnalytics,
+  Interval,
   MetricNote,
   PartialEvaluationAnalytics,
   Validity,
@@ -35,6 +36,13 @@ const NOTE_LABELS: Record<MetricNote, string> = {
   no_loss: 'No se observaron puntos perdidos',
   too_few_evaluations: 'Se necesitan al menos cuatro evaluaciones independientes',
   negative_alignment: 'Alineación negativa: revisar el constructo antes de concluir',
+  pending_evaluations: 'Hay evaluaciones pendientes: la participación es provisional',
+  planned_mismatch: 'El total observado no coincide con el total planificado',
+  structure_unknown: 'No se declaró el total planificado del parcial',
+  sensitive_to_weights: 'La participación cambia según la escala de pesos',
+  sensitive_to_composition: 'La participación cambia al excluir otra evaluación',
+  sensitive_to_reference: 'La alineación cambia de signo según la referencia',
+  missing_not_at_random: 'Los estudiantes sin nota en esta evaluación rinden distinto',
 };
 
 const VALIDITY_LABEL: Record<Validity, string> = {
@@ -95,6 +103,7 @@ export function EvaluationAnalyticsTable({
         </p>
       </CardHeader>
       <CardContent className="p-0">
+        <DataStatusBanner data={data} />
         <Table>
           <TableHeader>
             <TableRow>
@@ -166,7 +175,19 @@ export function EvaluationAnalyticsTable({
                             )} pts · por matriculado: ${fmtNumber(
                               row.concentration.roster_loss_contribution,
                               1,
-                            )} pts`
+                            )} pts · ${intervalText(
+                              row.concentration.share_ci,
+                              100,
+                            )} · ${intervalText(
+                              row.concentration.share_weight_range,
+                              100,
+                            )} · ${intervalText(
+                              row.concentration.share_composition_range,
+                              100,
+                            )} · ${intervalText(
+                              row.concentration.share_bounds,
+                              100,
+                            )}`
                           : undefined
                       }
                     >
@@ -175,6 +196,31 @@ export function EvaluationAnalyticsTable({
                         ? '—'
                         : fmtPercent(row.concentration.share * 100, 1)}
                     </div>
+                    {row.concentration?.share_ci &&
+                      row.concentration.share_ci.low !==
+                        row.concentration.share_ci.high && (
+                        <div className="text-[10px] text-slate-400">
+                          IC95{' '}
+                          {fmtPercent(row.concentration.share_ci.low * 100, 0)}–
+                          {fmtPercent(row.concentration.share_ci.high * 100, 0)}
+                        </div>
+                      )}
+                    {row.concentration?.share_bounds &&
+                      row.concentration.share_bounds.low !==
+                        row.concentration.share_bounds.high && (
+                        <div className="text-[10px] text-amber-600">
+                          Rango{' '}
+                          {fmtPercent(
+                            row.concentration.share_bounds.low * 100,
+                            0,
+                          )}
+                          –
+                          {fmtPercent(
+                            row.concentration.share_bounds.high * 100,
+                            0,
+                          )}
+                        </div>
+                      )}
                     {row.concentration && row.concentration.validity !== 'valid' && (
                       <div className="mt-0.5">
                         <Badge
@@ -218,7 +264,9 @@ export function EvaluationAnalyticsTable({
           Peso = puntos en juego (ponderación oficial, máximo de la evaluación o
           peso igual, según la escala disponible). Déficit = 100% − promedio
           normalizado. Pérdida = participación en la pérdida observada por
-          estudiante matriculado. Válida describe la calidad
+          estudiante matriculado; el IC es un bootstrap de estudiantes, el rango
+          por pendientes se muestra debajo de la pérdida y los rangos de pesos y
+          composición aparecen en el tooltip. Válida describe la calidad
           del dato, no la significancia estadística: el intervalo de confianza
           sigue siendo la referencia. Provisional significa que el resultado es
           usable con salvedades; Insuficiente, que no hay muestra o cobertura para
@@ -228,6 +276,69 @@ export function EvaluationAnalyticsTable({
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+function DataStatusBanner({ data }: { data: PartialEvaluationAnalytics }) {
+  const observed = `${fmtNumber(data.observed_weight, 0)} pts observados`;
+  const planned =
+    data.planned_total === null
+      ? 'sin total planificado'
+      : `de ${fmtNumber(data.planned_total, 0)} pts planificados`;
+  const pending =
+    data.pending_weight === null
+      ? null
+      : `${fmtNumber(data.pending_weight, 0)} pts pendientes`;
+  const mismatch =
+    data.planned_total !== null &&
+    Math.abs(data.observed_weight - data.planned_total) > 0.5
+      ? ' El total observado no coincide con el planificado.'
+      : '';
+
+  if (data.status === 'closed') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-emerald-100 bg-emerald-50/60 px-4 py-2.5 text-xs text-emerald-800">
+        <Badge variant="success">Parcial cerrado</Badge>
+        <span>
+          {observed} {planned}. Las métricas se tratan como definitivas.{mismatch}
+        </span>
+      </div>
+    );
+  }
+
+  if (data.data_status === 'partial') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
+        <Badge variant="warning">Parcial en curso</Badge>
+        <span>
+          {observed} {planned}
+          {pending ? ` · ${pending}` : ''}. La participación y la alineación son
+          provisionales hasta cerrar el parcial.
+        </span>
+      </div>
+    );
+  }
+
+  if (data.data_status === 'unknown') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+        <Badge variant="outline">Estructura sin declarar</Badge>
+        <span>
+          {observed}. No se puede saber cuántos puntos faltan; las métricas describen
+          solo el conjunto observado.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
+      <Badge variant="info">Completo, sin cerrar</Badge>
+      <span>
+        {observed} {planned}. No se esperan más puntos, pero el parcial aún no está
+        cerrado; ciérralo para declararlo definitivo.{mismatch}
+      </span>
+    </div>
   );
 }
 
@@ -254,11 +365,18 @@ function AlignmentCell({ row }: { row: EvaluationAnalytics }) {
       ? `[${alignment.ci_low.toFixed(2)}, ${alignment.ci_high.toFixed(2)}]`
       : null;
 
+  const missingness =
+    alignment.missingness_gap === null
+      ? 'sin faltantes comparables'
+      : `faltantes ${alignment.missingness_gap >= 0 ? '+' : ''}${alignment.missingness_gap.toFixed(1)} pts`;
+
   return (
     <div
       title={`Kendall tau-b: ${
         alignment.tau_b === null ? 'n/a' : alignment.tau_b.toFixed(3)
-      } · referencia: ${alignment.reference}`}
+      } · LOO ${intervalText(alignment.loo_range, 1)} · ${missingness} · referencia: ${
+        alignment.reference
+      }`}
     >
       <div className="font-mono text-slate-700">
         {alignment.rho >= 0 ? '+' : ''}
@@ -278,6 +396,15 @@ function AlignmentCell({ row }: { row: EvaluationAnalytics }) {
       )}
     </div>
   );
+}
+
+function intervalText(interval: Interval | null | undefined, scale: number): string {
+  if (!interval) return 'sin intervalo';
+  const label = interval.kind === 'confidence' ? 'IC' : 'rango';
+  return `${label} [${fmtNumber(interval.low * scale, 1)}, ${fmtNumber(
+    interval.high * scale,
+    1,
+  )}]`;
 }
 
 function notesFor(row: EvaluationAnalytics): string[] {

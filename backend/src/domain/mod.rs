@@ -13,8 +13,9 @@ pub use analysis::{
     StudentPartialSummary,
 };
 pub use analytics::{
-    Alignment, ClassAnalytics, Concentration, EvaluationAnalytics, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, Validity, WeightBasis,
+    Alignment, ClassAnalytics, Concentration, DataStatus, EvaluationAnalytics, EvaluationRole,
+    Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus, Validity,
+    WeightBasis,
 };
 pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};

@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AttendanceAnalysis, CourseAnalysis, EngineError, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, SheetKind, WeightBasis, detect_and_parse, parse_attendance,
-    parse_gradebook,
+    AttendanceAnalysis, CourseAnalysis, DataStatus, EngineError, EvaluationRole, MetricNote,
+    PartialEvaluationAnalytics, PartialStatus, SheetKind, WeightBasis, detect_and_parse,
+    parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -251,10 +251,14 @@ fn course_final_matches_lenguaje_official_nota_final() {
 #[test]
 fn evaluation_analytics_summarizes_concentration_and_alignment() {
     let gradebook = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
-    let analytics = PartialEvaluationAnalytics::from(&gradebook);
+    let analytics =
+        PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, Some(100.0));
 
     assert_eq!(analytics.roster_size, 31);
     assert_eq!(analytics.weight_basis, WeightBasis::MaxScore);
+    assert_eq!(analytics.observed_weight, 100.0);
+    assert_eq!(analytics.pending_weight, Some(0.0));
+    assert_eq!(analytics.data_status, DataStatus::Complete);
 
     let exam = analytics
         .evaluations
@@ -265,10 +269,19 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
     let concentration = exam.concentration.as_ref().unwrap();
     assert!((concentration.lost_points.unwrap() - 540.0).abs() < 1.0);
     assert!((concentration.share.unwrap() - 0.642).abs() < 0.01);
+    assert!(concentration.share_ci.is_some());
+    assert!(
+        concentration.share_weight_range.is_none(),
+        "sin pesos oficiales, la escala de máximos es la única plausible"
+    );
+    assert!(concentration.share_composition_range.is_some());
+    assert!(concentration.share_bounds.is_none());
 
     let alignment = exam.alignment.as_ref().unwrap();
     assert_eq!(alignment.n, 31);
     assert!(alignment.rho.unwrap() < -0.5);
+    assert!(alignment.loo_range.is_some());
+    assert!(alignment.missingness_gap.is_none());
 
     let practice_two = analytics
         .evaluations
@@ -291,6 +304,59 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
     assert_eq!(cec.role, EvaluationRole::Component);
     assert!(cec.concentration.is_none());
     assert!(cec.alignment.is_none());
+}
+
+#[test]
+fn pending_evaluations_add_uncertainty_bounds() {
+    let gradebook = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let analytics =
+        PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, Some(100.0));
+
+    assert_eq!(analytics.observed_weight, 60.0);
+    assert_eq!(analytics.pending_weight, Some(40.0));
+    assert_eq!(analytics.data_status, DataStatus::Partial);
+
+    let practice = analytics
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Práctica 6")
+        .unwrap();
+    let concentration = practice.concentration.as_ref().unwrap();
+    let bounds = concentration.share_bounds.expect("debe haber cotas");
+    assert!(bounds.low < bounds.high);
+    assert!(
+        concentration
+            .notes
+            .contains(&MetricNote::PendingEvaluations)
+    );
+
+    let closed =
+        PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Closed, Some(60.0));
+    assert_eq!(closed.pending_weight, Some(0.0));
+    assert_eq!(closed.data_status, DataStatus::Complete);
+}
+
+#[test]
+fn unknown_structure_is_marked() {
+    let gradebook = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let analytics = PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, None);
+
+    assert_eq!(analytics.data_status, DataStatus::Unknown);
+    assert!(analytics.pending_weight.is_none());
+
+    let practice = analytics
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Práctica 1")
+        .unwrap();
+    assert!(
+        practice
+            .concentration
+            .as_ref()
+            .unwrap()
+            .notes
+            .contains(&MetricNote::StructureUnknown)
+    );
 }
 
 #[test]

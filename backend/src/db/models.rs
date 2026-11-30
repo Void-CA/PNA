@@ -99,6 +99,11 @@ pub struct Partial {
     pub class_group_id: i64,
     pub ordinal: i64,
     pub label: String,
+    /// `open` mientras el parcial puede recibir evaluaciones; `closed` cuando
+    /// el docente lo declara definitivo.
+    pub status: String,
+    /// Puntos totales que el docente espera para el parcial, si los declaró.
+    pub planned_total: Option<f64>,
     pub created_at: i64,
 }
 

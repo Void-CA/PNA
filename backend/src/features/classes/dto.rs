@@ -7,6 +7,8 @@ pub struct PartialInfo {
     pub id: i64,
     pub ordinal: i64,
     pub label: String,
+    pub status: String,
+    pub planned_total: Option<f64>,
     pub has_grades: bool,
     pub has_attendance: bool,
     pub import_count: i64,

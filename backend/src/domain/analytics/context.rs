@@ -27,29 +27,15 @@ pub(crate) struct EvaluationContext {
 
 impl EvaluationContext {
     pub fn from_gradebook(gradebook: &ParsedGradebook) -> Self {
+        let weight_basis = detected_weight_basis(gradebook);
+        Self::from_gradebook_with_basis(gradebook, weight_basis)
+    }
+
+    pub fn from_gradebook_with_basis(
+        gradebook: &ParsedGradebook,
+        weight_basis: WeightBasis,
+    ) -> Self {
         let roster = gradebook.records.len();
-        let instruments = gradebook
-            .evaluations
-            .iter()
-            .filter(|evaluation| !is_cec(&evaluation.name))
-            .collect::<Vec<_>>();
-
-        let weight_basis = if !instruments.is_empty()
-            && instruments
-                .iter()
-                .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
-        {
-            WeightBasis::Official
-        } else if !instruments.is_empty()
-            && instruments
-                .iter()
-                .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0))
-        {
-            WeightBasis::MaxScore
-        } else {
-            WeightBasis::Equal
-        };
-
         let series = gradebook
             .evaluations
             .iter()
@@ -64,6 +50,66 @@ impl EvaluationContext {
             weight_basis,
             series,
         }
+    }
+
+    /// Puntos declarados por el archivo, incluyendo componentes como CEC.
+    /// La concentración sigue excluyendo componentes, pero el denominador del
+    /// parcial sí debe incluirlos para compararlo con el total planificado.
+    pub fn observed_weight(&self) -> f64 {
+        self.series.iter().map(|series| series.weight).sum()
+    }
+}
+
+pub(crate) fn detected_weight_basis(gradebook: &ParsedGradebook) -> WeightBasis {
+    let instruments = gradebook
+        .evaluations
+        .iter()
+        .filter(|evaluation| !is_cec(&evaluation.name))
+        .collect::<Vec<_>>();
+
+    if !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
+    {
+        WeightBasis::Official
+    } else if !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0))
+    {
+        WeightBasis::MaxScore
+    } else {
+        WeightBasis::Equal
+    }
+}
+
+/// Escalas plausibles para el mismo conjunto de evaluaciones.
+///
+/// La escala igual no se compara con una escala de puntos: es el último
+/// recurso cuando no hay ni pesos oficiales ni máximos. Comparar `MaxScore`
+/// contra `Equal` no aporta información sobre la ponderación real.
+pub(crate) fn supported_weight_bases(gradebook: &ParsedGradebook) -> Vec<WeightBasis> {
+    let instruments = gradebook
+        .evaluations
+        .iter()
+        .filter(|evaluation| !is_cec(&evaluation.name))
+        .collect::<Vec<_>>();
+
+    let official = !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0));
+    let max_score = !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0));
+
+    match (official, max_score) {
+        (true, true) => vec![WeightBasis::Official, WeightBasis::MaxScore],
+        (true, false) => vec![WeightBasis::Official],
+        (false, true) => vec![WeightBasis::MaxScore],
+        (false, false) => vec![WeightBasis::Equal],
     }
 }
 
@@ -222,6 +268,27 @@ mod tests {
         assert_eq!(context.weight_basis, WeightBasis::Equal);
         assert_eq!(context.series[0].weight, 1.0);
         assert_eq!(context.series[1].weight, 1.0);
+    }
+
+    #[test]
+    fn official_and_max_are_compared_only_when_both_exist() {
+        let both = gradebook(vec![
+            evaluation("Práctica", Some(10.0), Some(20.0)),
+            evaluation("Examen", Some(30.0), Some(80.0)),
+        ]);
+        assert_eq!(
+            supported_weight_bases(&both),
+            vec![WeightBasis::Official, WeightBasis::MaxScore]
+        );
+
+        let max_only = gradebook(vec![
+            evaluation("Práctica", Some(10.0), None),
+            evaluation("Examen", Some(30.0), None),
+        ]);
+        assert_eq!(
+            supported_weight_bases(&max_only),
+            vec![WeightBasis::MaxScore]
+        );
     }
 
     #[test]

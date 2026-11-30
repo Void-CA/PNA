@@ -2,6 +2,19 @@ import type { MaxScoreSource } from './gradebook';
 
 export type WeightBasis = 'official' | 'max_score' | 'equal';
 
+export type PartialStatus = 'open' | 'closed';
+
+export type DataStatus = 'complete' | 'partial' | 'unknown';
+
+export type IntervalKind = 'confidence' | 'bounds';
+
+export interface Interval {
+  low: number;
+  high: number;
+  level: number;
+  kind: IntervalKind;
+}
+
 export type Validity =
   | 'valid'
   | 'provisional'
@@ -24,7 +37,14 @@ export type MetricNote =
   | 'out_of_range'
   | 'no_loss'
   | 'too_few_evaluations'
-  | 'negative_alignment';
+  | 'negative_alignment'
+  | 'pending_evaluations'
+  | 'planned_mismatch'
+  | 'structure_unknown'
+  | 'sensitive_to_weights'
+  | 'sensitive_to_composition'
+  | 'sensitive_to_reference'
+  | 'missing_not_at_random';
 
 export type EvaluationRole = 'instrument' | 'component';
 
@@ -33,6 +53,10 @@ export interface Concentration {
   loss_per_participant: number | null;
   roster_loss_contribution: number | null;
   share: number | null;
+  share_ci: Interval | null;
+  share_weight_range: Interval | null;
+  share_composition_range: Interval | null;
+  share_bounds: Interval | null;
   validity: Validity;
   notes: MetricNote[];
 }
@@ -42,6 +66,10 @@ export interface Alignment {
   ci_low: number | null;
   ci_high: number | null;
   tau_b: number | null;
+  loo_range: Interval | null;
+  loo_sign_changes: boolean;
+  missingness_gap: number | null;
+  missingness_flagged: boolean;
   n: number;
   coverage: number;
   sd_pct: number;
@@ -71,6 +99,11 @@ export interface EvaluationAnalytics {
 
 export interface PartialEvaluationAnalytics {
   roster_size: number;
+  status: PartialStatus;
+  planned_total: number | null;
+  observed_weight: number;
+  pending_weight: number | null;
+  data_status: DataStatus;
   weight_basis: WeightBasis;
   evaluations: EvaluationAnalytics[];
 }

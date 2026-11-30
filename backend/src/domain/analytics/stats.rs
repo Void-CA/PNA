@@ -127,10 +127,10 @@ pub(crate) fn kendall_tau_b(x: &[f64], y: &[f64]) -> Option<f64> {
     }
 }
 
-struct SplitMix64(u64);
+pub(crate) struct SplitMix64(pub(crate) u64);
 
 impl SplitMix64 {
-    fn next_u64(&mut self) -> u64 {
+    pub(crate) fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut value = self.0;
         value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -138,9 +138,20 @@ impl SplitMix64 {
         value ^ (value >> 31)
     }
 
-    fn index(&mut self, length: usize) -> usize {
+    pub(crate) fn index(&mut self, length: usize) -> usize {
         (self.next_u64() % length as u64) as usize
     }
+}
+
+pub(crate) fn percentile_interval(samples: &mut [f64], level: f64) -> Option<(f64, f64)> {
+    if samples.len() < 100 {
+        return None;
+    }
+    samples.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+    let tail = (1.0 - level) / 2.0;
+    let low_index = ((samples.len() as f64) * tail) as usize;
+    let high_index = (((samples.len() as f64) * (1.0 - tail)) as usize).min(samples.len() - 1);
+    Some((samples[low_index], samples[high_index]))
 }
 
 /// Intervalo percentil 95 % para Spearman, remuestreando pares completos.

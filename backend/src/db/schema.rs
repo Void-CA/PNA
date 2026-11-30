@@ -16,7 +16,7 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     sqlx::query("CREATE INDEX IF NOT EXISTS ix_imports_content_hash ON imports(content_hash)")
         .execute(pool)
         .await?;
-    sqlx::query("PRAGMA user_version = 5").execute(pool).await?;
+    sqlx::query("PRAGMA user_version = 6").execute(pool).await?;
     Ok(())
 }
 
@@ -36,6 +36,16 @@ async fn ensure_columns(pool: &SqlitePool) -> AppResult<()> {
     ensure_columns_for(pool, "imports", &[("content_hash", "TEXT")]).await?;
 
     ensure_columns_for(pool, "students", &[("carnet_base", "TEXT")]).await?;
+
+    ensure_columns_for(
+        pool,
+        "partials",
+        &[
+            ("status", "TEXT NOT NULL DEFAULT 'open'"),
+            ("planned_total", "REAL"),
+        ],
+    )
+    .await?;
 
     Ok(())
 }

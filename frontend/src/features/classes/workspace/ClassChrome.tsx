@@ -72,6 +72,7 @@ export function ClassChrome() {
 
       <PartialSwitcher
         course={course}
+        partials={detail?.partials ?? []}
         selected={selectedPartial}
         onChange={setSelectedPartial}
       />

@@ -43,6 +43,46 @@ pub enum MetricNote {
     NoLoss,
     TooFewEvaluations,
     NegativeAlignment,
+    PendingEvaluations,
+    PlannedMismatch,
+    StructureUnknown,
+    SensitiveToWeights,
+    SensitiveToComposition,
+    SensitiveToReference,
+    MissingNotAtRandom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartialStatus {
+    Open,
+    Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DataStatus {
+    /// El denominador está completo: el parcial está cerrado o no quedan puntos.
+    Complete,
+    /// Se conocen puntos pendientes; las métricas son provisionales.
+    Partial,
+    /// No se puede saber cuántos puntos faltan.
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntervalKind {
+    Confidence,
+    Bounds,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Interval {
+    pub low: f64,
+    pub high: f64,
+    pub level: f64,
+    pub kind: IntervalKind,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -58,6 +98,14 @@ pub struct Concentration {
     pub loss_per_participant: Option<f64>,
     pub roster_loss_contribution: Option<f64>,
     pub share: Option<f64>,
+    /// IC 95% por remuestreo de estudiantes.
+    pub share_ci: Option<Interval>,
+    /// Rango de la participación al cambiar la escala de pesos.
+    pub share_weight_range: Option<Interval>,
+    /// Rango de la participación al excluir una evaluación a la vez.
+    pub share_composition_range: Option<Interval>,
+    /// Cotas de identificación parcial por evaluaciones pendientes.
+    pub share_bounds: Option<Interval>,
     pub validity: Validity,
     pub notes: Vec<MetricNote>,
 }
@@ -68,6 +116,13 @@ pub struct Alignment {
     pub ci_low: Option<f64>,
     pub ci_high: Option<f64>,
     pub tau_b: Option<f64>,
+    /// Rango de `rho` al excluir una evaluación de la referencia a la vez.
+    pub loo_range: Option<Interval>,
+    pub loo_sign_changes: bool,
+    /// Diferencia de rendimiento restante entre estudiantes sin y con nota en
+    /// esta evaluación. Solo se calcula si hay faltantes.
+    pub missingness_gap: Option<f64>,
+    pub missingness_flagged: bool,
     pub n: usize,
     pub coverage: f64,
     pub sd_pct: f64,
@@ -99,6 +154,11 @@ pub struct EvaluationAnalytics {
 #[derive(Debug, Clone, Serialize)]
 pub struct PartialEvaluationAnalytics {
     pub roster_size: usize,
+    pub status: PartialStatus,
+    pub planned_total: Option<f64>,
+    pub observed_weight: f64,
+    pub pending_weight: Option<f64>,
+    pub data_status: DataStatus,
     pub weight_basis: WeightBasis,
     pub evaluations: Vec<EvaluationAnalytics>,
 }

@@ -1,14 +1,17 @@
 import { fmtNumber } from '@/shared/lib/format';
 import { partialLabel } from '@/features/classes/lib/format';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
+import type { PartialInfo } from '../contracts/class';
 import type { PartialSelection } from '../contracts/selection';
 
 export function PartialSwitcher({
   course,
+  partials,
   selected,
   onChange,
 }: {
   course: NonNullable<ReturnType<typeof useClassData>['course']>;
+  partials: PartialInfo[];
   selected: PartialSelection;
   onChange: (value: PartialSelection) => void;
 }) {
@@ -58,8 +61,15 @@ export function PartialSwitcher({
                 : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
             } disabled:cursor-not-allowed disabled:opacity-35`}
           >
-            <span className="block text-[10px] font-bold uppercase tracking-wider">
+            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
               {item.label}
+              {typeof item.value === 'number' && (
+                <PartialStatusBadge
+                  info={partials.find(
+                    (partial) => partial.ordinal === item.value,
+                  )}
+                />
+              )}
             </span>
             <span className="block text-sm font-black leading-tight">
               {item.valueLabel}
@@ -72,19 +82,45 @@ export function PartialSwitcher({
         {course.class.student_count} estudiantes ·{' '}
         {selected === 'final'
           ? 'nota final = promedio de los dos parciales'
-          : partialSummary(course, selected)}
+          : partialSummary(course, partials, selected)}
       </div>
     </div>
   );
 }
 
+function PartialStatusBadge({ info }: { info: PartialInfo | undefined }) {
+  if (!info) return null;
+  const closed = info.status === 'closed';
+  return (
+    <span
+      className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${
+        closed
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          : 'border-amber-200 bg-amber-50 text-amber-700'
+      }`}
+    >
+      {closed ? 'Cerrado' : 'En curso'}
+    </span>
+  );
+}
+
 function partialSummary(
   course: NonNullable<ReturnType<typeof useClassData>['course']>,
+  partials: PartialInfo[],
   selected: PartialSelection,
 ): string {
   const partial = selected === 1 ? course.partial1 : course.partial2;
   if (!partial) return partialLabel(selected === 2 ? 2 : 1);
-  return `máximo ${fmtNumber(partial.class.declared_total, 0)} pts`;
+
+  const info = partials.find((item) => item.ordinal === selected);
+  const observed = partial.class.declared_total;
+  if (info?.planned_total !== null && info?.planned_total !== undefined) {
+    return `${fmtNumber(observed, 0)} / ${fmtNumber(
+      info.planned_total,
+      0,
+    )} pts · ${info.status === 'closed' ? 'cerrado' : 'en curso'}`;
+  }
+  return `máximo ${fmtNumber(observed, 0)} pts`;
 }
 
 export function ClassSkeleton() {
