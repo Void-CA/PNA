@@ -37,6 +37,7 @@ pub struct ClassListItem {
     pub partial_count: i64,
     pub average_final: Option<f64>,
     pub approved_count: i64,
+    pub finals_are_definitive: bool,
     pub attendance_pct: Option<f64>,
     pub last_import_at: Option<i64>,
     pub last_opened_at: Option<i64>,

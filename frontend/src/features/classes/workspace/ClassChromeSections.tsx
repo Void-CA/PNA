@@ -36,7 +36,9 @@ export function PartialSwitcher({
     {
       value: 'final',
       label: 'Final',
-      valueLabel: fmtNumber(course.class.average_final, 1),
+      valueLabel: course.class.finals_are_definitive
+        ? fmtNumber(course.class.average_final, 1)
+        : `${fmtNumber(course.class.average_final, 1)}*`,
       disabled: false,
     },
   ];
@@ -81,7 +83,9 @@ export function PartialSwitcher({
       <div className="text-xs text-slate-500">
         {course.class.student_count} estudiantes ·{' '}
         {selected === 'final'
-          ? 'nota final = promedio de los dos parciales'
+          ? course.class.finals_are_definitive
+            ? 'nota final = promedio de los dos parciales'
+            : 'promedio provisional: faltan parciales por cerrar'
           : partialSummary(course, partials, selected)}
       </div>
     </div>

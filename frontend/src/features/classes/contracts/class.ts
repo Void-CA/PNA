@@ -46,6 +46,7 @@ export interface ClassListItem {
   partial_count: number;
   average_final: number | null;
   approved_count: number;
+  finals_are_definitive: boolean;
   attendance_pct: number | null;
   last_import_at: number | null;
   last_opened_at: number | null;

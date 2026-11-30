@@ -128,6 +128,9 @@ export interface StudentProjection {
   remaining_max: number | null;
   required_rate_low: number | null;
   required_rate_high: number | null;
+  required_percentile: number | null;
+  percentile_n: number;
+  percentile_provisional: boolean;
   status: ProjectionStatus;
   notes: MetricNote[];
 }

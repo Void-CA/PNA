@@ -125,7 +125,10 @@ export function ClassRow({
 
       <div className="flex items-center gap-5 text-right">
         <Metric label="Estud." value={String(item.student_count)} />
-        <Metric label="Final" value={fmtNumber(item.average_final, 1)} />
+        <Metric
+          label={item.finals_are_definitive ? 'Final' : 'Final prov.'}
+          value={fmtNumber(item.average_final, 1)}
+        />
         {!compact && (
           <Metric label="Asist." value={fmtPercent(item.attendance_pct, 0)} />
         )}
@@ -244,7 +247,10 @@ export function RecentClassCard({
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         <MiniMetric label="Estud." value={String(item.student_count)} />
-        <MiniMetric label="Final" value={fmtNumber(item.average_final, 1)} />
+        <MiniMetric
+          label={item.finals_are_definitive ? 'Final' : 'Final prov.'}
+          value={fmtNumber(item.average_final, 1)}
+        />
         <MiniMetric label="Asist." value={fmtPercent(item.attendance_pct, 0)} />
       </div>
 

@@ -43,15 +43,28 @@ export async function exportStudentPdf(
   doc.text(`${classTitle(course.metadata)} · ${metadataLine(course)}`, 40, 74);
   doc.setTextColor(30);
 
+  const finalLabel =
+    student.final_grade === null
+      ? '—'
+      : student.final_is_definitive
+        ? fmtScore(student.final_grade)
+        : `${fmtScore(student.final_grade)} (provisional)`;
+  const outcomeLabel = student.final_is_definitive
+    ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+    : 'Provisional';
+  const riskLabel = `${academicRiskLabel(
+    academicRiskFromFinal(student.final_grade),
+  )}${student.final_is_definitive ? '' : ' (provisional)'}`;
+
   autoTable(doc, {
     startY: 90,
     head: [['Indicador', 'Valor']],
     body: [
-      ['Nota final', fmtScore(student.final_grade)],
+      ['Nota final', finalLabel],
       [partialLabel(1), fmtScore(student.np1)],
       [partialLabel(2), fmtScore(student.np2)],
-      ['Resultado', courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))],
-      ['Riesgo académico', academicRiskLabel(academicRiskFromFinal(student.final_grade))],
+      ['Resultado', outcomeLabel],
+      ['Riesgo académico', riskLabel],
       ['Asistencia', attendanceDetailFor(course, student.carnet)],
       [
         `Derecho a examen · ${partialLabel(1).toLowerCase()}`,

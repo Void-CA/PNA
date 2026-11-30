@@ -1,10 +1,11 @@
 use crate::domain::analysis::CourseAnalysis;
 use crate::domain::grades::model::GradeValue;
 use crate::domain::grades::rules::points_needed_in_p2;
+use crate::domain::AcademicStatus;
 
 use super::model::{
-    ClassProjection, MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionStatus,
-    StudentProjection, WeightBasis,
+    ClassProjection, DataStatus, MetricNote, PartialEvaluationAnalytics, PartialStatus,
+    ProjectionStatus, StudentProjection, WeightBasis,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -24,6 +25,18 @@ pub fn build_projection(
         .unwrap_or(PartialStatus::Open);
     let definitive = partial1_status == PartialStatus::Closed
         && partial2.status == PartialStatus::Closed;
+    let mut reference = analysis2
+        .students
+        .iter()
+        .filter(|student| student.status != AcademicStatus::InProgress)
+        .map(|student| student.np)
+        .collect::<Vec<_>>();
+    reference.sort_by(|left, right| {
+        left.partial_cmp(right)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let percentile_available =
+        partial2.data_status == DataStatus::Complete && reference.len() >= 10;
 
     let mut students = course
         .students
@@ -87,6 +100,18 @@ pub fn build_projection(
             let required_rate_high = need_remaining
                 .zip(remaining_min)
                 .and_then(|(need, points)| (points > EPSILON).then_some(need / points));
+            let required_percentile = if percentile_available {
+                need_total.map(|need| percentile_of(&reference, need))
+            } else {
+                None
+            };
+            let percentile_n = if required_percentile.is_some() {
+                reference.len()
+            } else {
+                0
+            };
+            let percentile_provisional =
+                required_percentile.is_some() && partial2.status == PartialStatus::Open;
 
             let status = if definitive && student.final_grade.is_some() {
                 ProjectionStatus::Definitive
@@ -121,6 +146,9 @@ pub fn build_projection(
                 remaining_max,
                 required_rate_low,
                 required_rate_high,
+                required_percentile,
+                percentile_n,
+                percentile_provisional,
                 status,
                 notes: dedupe(notes),
             }
@@ -175,6 +203,18 @@ fn has_not_recorded(student: &crate::domain::analysis::StudentPartialSummary) ->
         .any(|grade| matches!(grade, GradeValue::NotRecorded))
 }
 
+fn percentile_of(sorted: &[f64], target: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let index = sorted.partition_point(|value| *value < target);
+    if index >= sorted.len() {
+        100.0
+    } else {
+        index as f64 / (sorted.len() - 1) as f64 * 100.0
+    }
+}
+
 fn status_rank(status: ProjectionStatus) -> u8 {
     match status {
         ProjectionStatus::Impossible => 0,
@@ -206,4 +246,11 @@ mod tests {
         assert!(status_rank(ProjectionStatus::Feasible) < status_rank(ProjectionStatus::Definitive));
     }
 
+    #[test]
+    fn percentile_of_handles_edges_and_interior() {
+        let values = [10.0, 20.0, 30.0];
+        assert!((percentile_of(&values, 5.0) - 0.0).abs() < 1e-9);
+        assert!((percentile_of(&values, 40.0) - 100.0).abs() < 1e-9);
+        assert!((percentile_of(&values, 20.0) - 50.0).abs() < 1e-9);
+    }
 }

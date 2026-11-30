@@ -80,7 +80,9 @@ export function ProjectionTable({
         <p className="text-xs text-slate-500">
           Necesita = puntos que faltan para llegar a 139 entre ambos parciales.
           Quedan = puntos que el estudiante todavía puede ganar. Exigencia =
-          necesidad sobre puntos restantes. La proyección no es una predicción.
+          necesidad sobre puntos restantes. Percentil = posición del NP2 requerido
+          en la distribución del segundo parcial; solo se calcula si el parcial
+          está completo. La proyección no es una predicción.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -115,6 +117,7 @@ export function ProjectionTable({
                 <TableHead className="text-right">Necesita</TableHead>
                 <TableHead className="text-right">Quedan</TableHead>
                 <TableHead className="text-right">Exigencia</TableHead>
+                <TableHead className="text-right">Percentil</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="w-8" />
               </TableRow>
@@ -175,6 +178,26 @@ export function ProjectionTable({
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       {rateLabel(student)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {student.required_percentile === null ? (
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <div
+                          title={`NP2 requerido en el percentil ${fmtNumber(
+                            student.required_percentile,
+                            0,
+                          )} de la distribución del segundo parcial (n=${student.percentile_n})`}
+                        >
+                          <div className="font-mono">
+                            P{fmtNumber(student.required_percentile, 0)}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            n={student.percentile_n}
+                            {student.percentile_provisional ? ' · prov.' : ''}
+                          </div>
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">

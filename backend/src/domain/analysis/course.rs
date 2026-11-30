@@ -23,6 +23,9 @@ pub struct CourseStudentSummary {
     pub np1: Option<f64>,
     pub np2: Option<f64>,
     pub final_grade: Option<f64>,
+    /// `true` solo cuando ambos parciales están cerrados. Una nota final
+    /// calculada con un parcial abierto es acumulada, no definitiva.
+    pub final_is_definitive: bool,
     pub passed: Option<bool>,
     pub points_needed_in_p2: Option<f64>,
     pub mathematically_possible: Option<bool>,
@@ -40,6 +43,7 @@ pub struct CourseClassSummary {
     pub failed_count: usize,
     pub in_progress_count: usize,
     pub average_final: Option<f64>,
+    pub finals_are_definitive: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -222,6 +226,7 @@ impl CourseAnalysis {
                 .filter(|student| student.final_grade.is_none())
                 .count(),
             average_final: mean(&finals),
+            finals_are_definitive: false,
         };
 
         Self {
@@ -382,6 +387,7 @@ fn upsert_course_student(
         np1: None,
         np2: None,
         final_grade: None,
+        final_is_definitive: false,
         passed: None,
         points_needed_in_p2: None,
         mathematically_possible: None,

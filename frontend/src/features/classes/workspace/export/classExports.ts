@@ -39,7 +39,7 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
       'Nombre',
       partialLabel(1),
       partialLabel(2),
-      'Final',
+      course.class.finals_are_definitive ? 'Final' : 'Final provisional',
       'Resultado',
       'Riesgo académico',
       `Asistencia · ${partialLabel(1).toLowerCase()}`,
@@ -51,9 +51,13 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
       student.name,
       scoreOrEmpty(student.np1),
       scoreOrEmpty(student.np2),
-      scoreOrEmpty(student.final_grade),
-      courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade)),
-      academicRiskLabel(academicRiskFromFinal(student.final_grade)),
+      finalScoreOrEmpty(student),
+      student.final_is_definitive
+        ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+        : 'Provisional',
+      `${academicRiskLabel(academicRiskFromFinal(student.final_grade))}${
+        student.final_is_definitive ? '' : ' (provisional)'
+      }`,
       fmtPercent(attendancePctFor(course, 1, student.carnet), 1),
       fmtPercent(attendancePctFor(course, 2, student.carnet), 1),
       attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
@@ -132,11 +136,14 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
   doc.text(metadataLine(course), 40, 60);
   doc.setTextColor(30);
 
+  const provisional = course.class.finals_are_definitive ? '' : ' (provisional)';
   const summary = [
     `Estudiantes: ${course.class.student_count}`,
-    `Promedio final: ${fmtNumber(course.class.average_final, 1)}`,
-    `Aprobados: ${course.class.approved_count}`,
-    `Reprobados: ${course.class.failed_count}`,
+    `Promedio ${
+      course.class.finals_are_definitive ? 'final' : 'acumulado'
+    }: ${fmtNumber(course.class.average_final, 1)}${provisional}`,
+    `Aprobados${provisional}: ${course.class.approved_count}`,
+    `Reprobados${provisional}: ${course.class.failed_count}`,
     `En curso: ${course.class.in_progress_count}`,
     `Sin derecho a examen: ${countAttendanceRisk(course)}`,
   ];
@@ -151,7 +158,7 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
         'Nombre',
         partialLabel(1),
         partialLabel(2),
-        'Final',
+        course.class.finals_are_definitive ? 'Final' : 'Final provisional',
         'Resultado',
         'Riesgo académico',
         'Asistencia · primer y segundo parcial',
@@ -163,9 +170,13 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
       student.name,
       scoreOrEmpty(student.np1),
       scoreOrEmpty(student.np2),
-      scoreOrEmpty(student.final_grade),
-      courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade)),
-      academicRiskLabel(academicRiskFromFinal(student.final_grade)),
+      finalScoreOrEmpty(student),
+      student.final_is_definitive
+        ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+        : 'Provisional',
+      `${academicRiskLabel(academicRiskFromFinal(student.final_grade))}${
+        student.final_is_definitive ? '' : ' (provisional)'
+      }`,
       attendanceDetailFor(course, student.carnet),
       attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
     ]),
@@ -256,4 +267,10 @@ export async function exportAttendancePdf(
 
   addFooter(doc);
   return savePdf(`${baseName(course)}_asistencia_parcial${ordinal}.pdf`, doc);
+}
+
+function finalScoreOrEmpty(student: CourseAnalysis['students'][number]): string {
+  if (student.final_grade === null) return '';
+  const value = scoreOrEmpty(student.final_grade);
+  return student.final_is_definitive ? value : `${value}*`;
 }

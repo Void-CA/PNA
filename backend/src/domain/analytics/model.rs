@@ -187,6 +187,9 @@ pub struct StudentProjection {
     pub remaining_max: Option<f64>,
     pub required_rate_low: Option<f64>,
     pub required_rate_high: Option<f64>,
+    pub required_percentile: Option<f64>,
+    pub percentile_n: usize,
+    pub percentile_provisional: bool,
     pub status: ProjectionStatus,
     pub notes: Vec<MetricNote>,
 }

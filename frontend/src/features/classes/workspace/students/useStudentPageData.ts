@@ -105,7 +105,11 @@ export function useStudentPageData(
   const finalRisk = academicRiskFromFinal(student.final_grade);
   const selectedRisk = selectedPartial === 1 ? p1Risk : finalRisk;
   const selectedRiskTitle =
-    selectedPartial === 1 ? partialLabel(1) : 'Nota final acumulada';
+    selectedPartial === 1
+      ? partialLabel(1)
+      : student.final_is_definitive
+        ? 'Nota final acumulada'
+        : 'Nota final provisional';
   const selectedRiskHint =
     selectedPartial === 1
       ? partial1 && partial1.status !== 'InProgress'
@@ -114,7 +118,9 @@ export function useStudentPageData(
           )} · ${fmtPercent(partial1.progress_pct, 1)} del máximo evaluado.`
         : `Todavía no hay notas aplicadas en el ${partialLabel(1).toLowerCase()}.`
       : student.final_grade !== null
-        ? `Nota final ${fmtScore(student.final_grade)} · mínimo ${PASSING_SCORE}. Se calcula como el promedio de los dos parciales.`
+        ? student.final_is_definitive
+          ? `Nota final ${fmtScore(student.final_grade)} · mínimo ${PASSING_SCORE}. Se calcula como el promedio de los dos parciales.`
+          : `Nota final provisional ${fmtScore(student.final_grade)} · falta cerrar al menos un parcial. Se calcula como el promedio de los dos parciales.`
         : 'La nota final necesita notas de ambos parciales.';
 
   const right1 = attendanceRightFromPct(attendance1?.pct);

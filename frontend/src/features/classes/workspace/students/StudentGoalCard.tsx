@@ -20,7 +20,9 @@ export function StudentGoalCard({
       <CardContent className="p-[var(--card-pad)]">
         <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
           <Target size={14} />{' '}
-          {student.final_grade !== null ? 'Resultado del curso' : 'Proyección al final'}
+          {student.final_grade !== null && student.final_is_definitive
+            ? 'Resultado del curso'
+            : 'Proyección al final'}
         </div>
         <div className="mt-2 flex items-center gap-2">
           <span className="text-3xl font-black text-slate-900">{goal.value}</span>

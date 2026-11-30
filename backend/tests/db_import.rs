@@ -206,6 +206,14 @@ async fn imports_and_reloads_a_full_class() {
     assert!(detail.partials.iter().all(|partial| partial.has_grades));
     assert!(detail.partials.iter().all(|partial| partial.has_attendance));
     assert_eq!(detail.imports.len(), 4);
+    assert!(!detail.course.class.finals_are_definitive);
+    assert!(
+        detail
+            .course
+            .students
+            .iter()
+            .all(|student| !student.final_is_definitive)
+    );
 
     let partial_two = detail.analytics.partial2.as_ref().unwrap();
     let exam = partial_two
@@ -289,6 +297,29 @@ async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
             .iter()
             .any(|student| student.status == ProjectionStatus::Impossible),
         "con el segundo parcial cerrado y sin puntos restantes, algunos quedan imposibles"
+    );
+    assert!(
+        !detail.course.class.finals_are_definitive,
+        "el primer parcial sigue abierto"
+    );
+
+    let partial_one = detail
+        .partials
+        .iter()
+        .find(|partial| partial.ordinal == 1)
+        .unwrap();
+    update_partial_settings(&pool, partial_one.id, "closed", Some(60.0))
+        .await
+        .unwrap();
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    assert!(detail.course.class.finals_are_definitive);
+    let projection = detail.analytics.projection.as_ref().unwrap();
+    assert!(
+        projection
+            .students
+            .iter()
+            .filter(|student| student.final_grade.is_some())
+            .all(|student| student.status == ProjectionStatus::Definitive)
     );
 
     let invalid = update_partial_settings(&pool, partial_two.id, "draft", None).await;

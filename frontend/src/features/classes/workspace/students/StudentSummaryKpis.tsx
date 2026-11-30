@@ -20,8 +20,13 @@ export function StudentSummaryKpis({
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard
         icon={TrendingUp}
-        label="Nota final"
+        label={student.final_is_definitive ? 'Nota final' : 'Nota final provisional'}
         value={fmtScore(student.final_grade)}
+        hint={
+          !student.final_is_definitive && student.final_grade !== null
+            ? 'faltan parciales por cerrar'
+            : undefined
+        }
         to={tabLink('grades')}
       />
       <StatCard

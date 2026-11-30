@@ -196,6 +196,13 @@ fn course_final_matches_official_nota_final() {
     assert_eq!(course.class.student_count, 31);
     assert_eq!(course.class.partial1_students, 31);
     assert_eq!(course.class.partial2_students, 31);
+    assert!(!course.class.finals_are_definitive);
+    assert!(
+        course
+            .students
+            .iter()
+            .all(|student| !student.final_is_definitive)
+    );
 
     let first = course
         .students
@@ -334,6 +341,10 @@ fn projection_separates_conditional_and_impossible() {
     assert_eq!(first.status, ProjectionStatus::Conditional);
     assert!((first.required_rate_low.unwrap() - 31.0 / 35.0).abs() < 1e-9);
     assert!(first.required_rate_high.is_none());
+    assert!(
+        first.required_percentile.is_none(),
+        "un parcial con puntos pendientes no sirve como referencia percentil"
+    );
 
     assert!(
         projection
@@ -341,6 +352,39 @@ fn projection_separates_conditional_and_impossible() {
             .iter()
             .any(|student| student.status == ProjectionStatus::Impossible)
     );
+}
+
+#[test]
+fn projection_percentile_uses_a_complete_second_partial() {
+    let p1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let p2 = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+    let course = CourseAnalysis::build(Some(&p1), Some(&p2), None, None);
+
+    let partial1 =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Closed, Some(60.0));
+    let partial2 =
+        PartialEvaluationAnalytics::build(&p2, PartialStatus::Open, Some(100.0));
+    let projection = build_projection(&course, Some(&partial1), &partial2).unwrap();
+
+    let first = projection
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    let percentile = first.required_percentile.expect("debe haber percentil");
+    assert!((0.0..=100.0).contains(&percentile));
+    assert_eq!(first.percentile_n, 31);
+    assert!(first.percentile_provisional);
+
+    let partial2_closed =
+        PartialEvaluationAnalytics::build(&p2, PartialStatus::Closed, Some(100.0));
+    let projection = build_projection(&course, Some(&partial1), &partial2_closed).unwrap();
+    let first = projection
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert!(!first.percentile_provisional);
 }
 
 #[test]

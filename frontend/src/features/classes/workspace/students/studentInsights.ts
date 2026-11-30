@@ -88,7 +88,7 @@ export function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
 }
 
 export function buildGoal(student: CourseAnalysis['students'][number]) {
-  if (student.final_grade !== null) {
+  if (student.final_grade !== null && student.final_is_definitive) {
     const approved = student.final_grade >= PASSING_SCORE;
     return {
       value: fmtScore(student.final_grade),
@@ -119,6 +119,16 @@ export function buildGoal(student: CourseAnalysis['students'][number]) {
       badge: 'warning' as const,
       hint: `Con ${fmtScore(student.np1)} en el ${partialLabel(1).toLowerCase()}, necesita ${fmtNumber(needed, 0)} puntos en el ${partialLabel(2).toLowerCase()} para llegar a ${PASSING_SCORE}. La nota final es el promedio de ambos parciales.`,
       margin: 100 - needed,
+    };
+  }
+
+  if (student.final_grade !== null) {
+    return {
+      value: fmtScore(student.final_grade),
+      label: 'Provisional',
+      badge: 'warning' as const,
+      hint: 'La nota final aún no es definitiva: falta cerrar al menos un parcial.',
+      margin: null,
     };
   }
 

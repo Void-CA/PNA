@@ -121,7 +121,9 @@ export function useFinalOverviewData(course: CourseAnalysis) {
           academicRisk: risk,
           academicDetail:
             student.final_grade !== null
-              ? `Final ${fmtScore(student.final_grade)} / 70`
+              ? `Final ${fmtScore(student.final_grade)}${
+                  student.final_is_definitive ? '' : ' prov.'
+                } / 70`
               : 'Sin nota final',
           attendanceRight: right,
           attendanceDetail,

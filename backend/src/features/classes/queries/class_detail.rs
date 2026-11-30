@@ -45,7 +45,7 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         }
     }
 
-    let course = CourseAnalysis::build(
+    let mut course = CourseAnalysis::build(
         partial1.as_ref(),
         partial2.as_ref(),
         attendance1.as_ref(),
@@ -53,6 +53,12 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
     );
     let plan1 = partials.iter().find(|partial| partial.ordinal == 1);
     let plan2 = partials.iter().find(|partial| partial.ordinal == 2);
+    let finals_are_definitive = plan1.is_some_and(|plan| plan.status == "closed")
+        && plan2.is_some_and(|plan| plan.status == "closed");
+    for student in &mut course.students {
+        student.final_is_definitive = finals_are_definitive;
+    }
+    course.class.finals_are_definitive = finals_are_definitive;
     let partial1_analytics = partial1.as_ref().map(|gradebook| {
         PartialEvaluationAnalytics::build(
             gradebook,

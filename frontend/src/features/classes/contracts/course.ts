@@ -9,6 +9,7 @@ export interface CourseStudentSummary {
   np1: number | null;
   np2: number | null;
   final_grade: number | null;
+  final_is_definitive: boolean;
   passed: boolean | null;
   points_needed_in_p2: number | null;
   mathematically_possible: boolean | null;
@@ -25,6 +26,7 @@ export interface CourseClassSummary {
   failed_count: number;
   in_progress_count: number;
   average_final: number | null;
+  finals_are_definitive: boolean;
 }
 
 export interface CourseAnalysis {

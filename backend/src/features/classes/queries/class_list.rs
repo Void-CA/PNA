@@ -24,6 +24,7 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
                 cg.last_opened_at, cg.open_count, \
                 (SELECT COUNT(*) FROM enrollments e WHERE e.class_group_id = cg.id) AS student_count, \
                 (SELECT COUNT(*) FROM partials pa WHERE pa.class_group_id = cg.id) AS partial_count, \
+                (SELECT COUNT(*) FROM partials pa WHERE pa.class_group_id = cg.id AND pa.status = 'closed') AS closed_partials, \
                 (SELECT MAX(i.imported_at) FROM imports i \
                  JOIN partials pa ON pa.id = i.partial_id \
                  WHERE pa.class_group_id = cg.id) AS last_import_at \
@@ -111,6 +112,7 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
             .unwrap_or(0);
 
         let archived_at: Option<i64> = row.try_get("archived_at")?;
+        let closed_partials: i64 = row.try_get("closed_partials")?;
 
         items.push(ClassListItem {
             class_group_id,
@@ -124,6 +126,7 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
             partial_count: row.try_get("partial_count")?,
             average_final,
             approved_count,
+            finals_are_definitive: closed_partials >= 2,
             attendance_pct: attendance_pct_by_class
                 .get(&class_group_id)
                 .copied()

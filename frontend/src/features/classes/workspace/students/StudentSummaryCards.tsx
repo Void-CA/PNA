@@ -43,11 +43,13 @@ export function StudentRiskCard({ data }: { data: StudentPageData }) {
             detail={partial1 ? `${fmtPercent(partial1.progress_pct, 0)}` : 'Sin datos'}
           />
           <RiskPill
-            label="Final"
+            label={student.final_is_definitive ? 'Final' : 'Final prov.'}
             risk={finalRisk}
             detail={
               student.final_grade !== null
-                ? fmtScore(student.final_grade)
+                ? `${fmtScore(student.final_grade)}${
+                    student.final_is_definitive ? '' : ' prov.'
+                  }`
                 : 'Sin datos'
             }
           />

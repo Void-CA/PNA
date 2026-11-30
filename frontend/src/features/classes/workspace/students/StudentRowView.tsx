@@ -53,9 +53,11 @@ export function StudentRowView({
           className={`font-black ${
             student.final_grade === null
               ? 'text-slate-300'
-              : student.final_grade >= PASSING_SCORE
-                ? 'text-emerald-700'
-                : 'text-rose-700'
+              : !student.final_is_definitive
+                ? 'text-slate-500'
+                : student.final_grade >= PASSING_SCORE
+                  ? 'text-emerald-700'
+                  : 'text-rose-700'
           }`}
         >
           {fmtScore(student.final_grade)}
@@ -63,12 +65,16 @@ export function StudentRowView({
         {student.final_grade !== null && (
           <div
             className={`text-[10px] font-bold uppercase tracking-wide ${
-              student.final_grade >= PASSING_SCORE
-                ? 'text-emerald-700'
-                : 'text-rose-700'
+              !student.final_is_definitive
+                ? 'text-amber-700'
+                : student.final_grade >= PASSING_SCORE
+                  ? 'text-emerald-700'
+                  : 'text-rose-700'
             }`}
           >
-            {courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))}
+            {student.final_is_definitive
+              ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+              : 'Provisional'}
           </div>
         )}
       </TableCell>

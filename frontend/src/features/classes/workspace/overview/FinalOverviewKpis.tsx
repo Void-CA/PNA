@@ -31,9 +31,17 @@ export function FinalOverviewKpis({
       />
       <StatCard
         icon={TrendingUp}
-        label="Promedio final"
+        label={
+          course.class.finals_are_definitive
+            ? 'Promedio final'
+            : 'Promedio acumulado'
+        }
         value={fmtNumber(course.class.average_final, 1)}
-        hint="promedio de los dos parciales"
+        hint={
+          course.class.finals_are_definitive
+            ? 'promedio de los dos parciales'
+            : 'provisional: faltan parciales por cerrar'
+        }
         tone="blue"
         to={studentsPath(classId, {
           partial: 'final',
@@ -45,7 +53,9 @@ export function FinalOverviewKpis({
         icon={AlertTriangle}
         label="Riesgo académico"
         value={String(academicRiskCount)}
-        hint={`${course.class.approved_count} aprobados · ${course.class.in_progress_count} en curso`}
+        hint={`${course.class.approved_count} aprobados · ${course.class.in_progress_count} en curso${
+          course.class.finals_are_definitive ? '' : ' · provisional'
+        }`}
         tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
         to={studentsPath(classId, { partial: 'final', risk: 'risk' })}
       />
