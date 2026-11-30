@@ -108,7 +108,42 @@ export interface PartialEvaluationAnalytics {
   evaluations: EvaluationAnalytics[];
 }
 
+export type ProjectionStatus =
+  | 'definitive'
+  | 'feasible'
+  | 'conditional'
+  | 'impossible'
+  | 'unknown';
+
+export interface StudentProjection {
+  carnet: string;
+  name: string;
+  np1: number | null;
+  np2_current: number | null;
+  final_grade: number | null;
+  passed: boolean | null;
+  need_total: number | null;
+  need_remaining: number | null;
+  remaining_min: number | null;
+  remaining_max: number | null;
+  required_rate_low: number | null;
+  required_rate_high: number | null;
+  status: ProjectionStatus;
+  notes: MetricNote[];
+}
+
+export interface ClassProjection {
+  partial1_status: PartialStatus;
+  partial2_status: PartialStatus;
+  planned_total: number | null;
+  observed_weight: number;
+  pending_weight: number | null;
+  data_status: DataStatus;
+  students: StudentProjection[];
+}
+
 export interface ClassAnalytics {
   partial1: PartialEvaluationAnalytics | null;
   partial2: PartialEvaluationAnalytics | null;
+  projection: ClassProjection | null;
 }

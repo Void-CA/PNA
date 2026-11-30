@@ -7,6 +7,7 @@ import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
 import { AttendanceScatterCard } from './AttendanceScatterCard';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
 import { EvaluationAnalyticsTable } from './EvaluationAnalyticsTable';
+import { ProjectionTable } from './ProjectionTable';
 import { NoPartialData, NotEnoughData } from './AnalysisEmpty';
 import { useAnalysisData } from './useAnalysisData';
 
@@ -40,6 +41,10 @@ export function AnalysisPage() {
 
   const openEvaluation = (id: string) => {
     navigate(evaluationPath(classId, id, { partial: ordinal }));
+  };
+
+  const openProjectionStudent = (carnet: string) => {
+    navigate(studentPath(classId, carnet, { partial: 2 }));
   };
 
   const stats = deltaStats!;
@@ -76,6 +81,13 @@ export function AnalysisPage() {
       </div>
 
       <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />
+
+      {selectedPartial !== 1 && (
+        <ProjectionTable
+          projection={detail?.analytics?.projection ?? null}
+          onOpenStudent={openProjectionStudent}
+        />
+      )}
     </div>
   );
 }

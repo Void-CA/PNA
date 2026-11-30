@@ -3,7 +3,7 @@ use sqlx::{Row, SqlitePool};
 use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
 use crate::domain::{
-    ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus,
+    ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus, build_projection,
 };
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::ClassDetail;
@@ -53,25 +53,31 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
     );
     let plan1 = partials.iter().find(|partial| partial.ordinal == 1);
     let plan2 = partials.iter().find(|partial| partial.ordinal == 2);
+    let partial1_analytics = partial1.as_ref().map(|gradebook| {
+        PartialEvaluationAnalytics::build(
+            gradebook,
+            plan1
+                .map(|plan| parse_partial_status(&plan.status))
+                .unwrap_or(PartialStatus::Open),
+            plan1.and_then(|plan| plan.planned_total),
+        )
+    });
+    let partial2_analytics = partial2.as_ref().map(|gradebook| {
+        PartialEvaluationAnalytics::build(
+            gradebook,
+            plan2
+                .map(|plan| parse_partial_status(&plan.status))
+                .unwrap_or(PartialStatus::Open),
+            plan2.and_then(|plan| plan.planned_total),
+        )
+    });
+    let projection = partial2_analytics
+        .as_ref()
+        .and_then(|analytics| build_projection(&course, partial1_analytics.as_ref(), analytics));
     let analytics = ClassAnalytics {
-        partial1: partial1.as_ref().map(|gradebook| {
-            PartialEvaluationAnalytics::build(
-                gradebook,
-                plan1
-                    .map(|plan| parse_partial_status(&plan.status))
-                    .unwrap_or(PartialStatus::Open),
-                plan1.and_then(|plan| plan.planned_total),
-            )
-        }),
-        partial2: partial2.as_ref().map(|gradebook| {
-            PartialEvaluationAnalytics::build(
-                gradebook,
-                plan2
-                    .map(|plan| parse_partial_status(&plan.status))
-                    .unwrap_or(PartialStatus::Open),
-                plan2.and_then(|plan| plan.planned_total),
-            )
-        }),
+        partial1: partial1_analytics,
+        partial2: partial2_analytics,
+        projection,
     };
 
     Ok(ClassDetail {

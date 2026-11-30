@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use pna_lib::domain::{
     AttendanceAnalysis, CourseAnalysis, DataStatus, EngineError, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, PartialStatus, SheetKind, WeightBasis, detect_and_parse,
-    parse_attendance, parse_gradebook,
+    PartialEvaluationAnalytics, PartialStatus, ProjectionStatus, SheetKind, WeightBasis,
+    build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -304,6 +304,43 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
     assert_eq!(cec.role, EvaluationRole::Component);
     assert!(cec.concentration.is_none());
     assert!(cec.alignment.is_none());
+}
+
+#[test]
+fn projection_separates_conditional_and_impossible() {
+    let p1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let p2 = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+    let course = CourseAnalysis::build(Some(&p1), Some(&p2), None, None);
+
+    let partial1 =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Closed, Some(60.0));
+    let partial2 =
+        PartialEvaluationAnalytics::build(&p2, PartialStatus::Open, Some(135.0));
+    let projection = build_projection(&course, Some(&partial1), &partial2).unwrap();
+
+    assert_eq!(projection.partial1_status, PartialStatus::Closed);
+    assert_eq!(projection.partial2_status, PartialStatus::Open);
+    assert_eq!(projection.pending_weight, Some(35.0));
+
+    let first = projection
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(first.need_total, Some(103.0));
+    assert_eq!(first.need_remaining, Some(31.0));
+    assert_eq!(first.remaining_min, Some(0.0));
+    assert_eq!(first.remaining_max, Some(35.0));
+    assert_eq!(first.status, ProjectionStatus::Conditional);
+    assert!((first.required_rate_low.unwrap() - 31.0 / 35.0).abs() < 1e-9);
+    assert!(first.required_rate_high.is_none());
+
+    assert!(
+        projection
+            .students
+            .iter()
+            .any(|student| student.status == ProjectionStatus::Impossible)
+    );
 }
 
 #[test]

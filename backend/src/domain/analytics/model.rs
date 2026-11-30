@@ -163,8 +163,48 @@ pub struct PartialEvaluationAnalytics {
     pub evaluations: Vec<EvaluationAnalytics>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectionStatus {
+    Definitive,
+    Feasible,
+    Conditional,
+    Impossible,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StudentProjection {
+    pub carnet: String,
+    pub name: String,
+    pub np1: Option<f64>,
+    pub np2_current: Option<f64>,
+    pub final_grade: Option<f64>,
+    pub passed: Option<bool>,
+    pub need_total: Option<f64>,
+    pub need_remaining: Option<f64>,
+    pub remaining_min: Option<f64>,
+    pub remaining_max: Option<f64>,
+    pub required_rate_low: Option<f64>,
+    pub required_rate_high: Option<f64>,
+    pub status: ProjectionStatus,
+    pub notes: Vec<MetricNote>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ClassProjection {
+    pub partial1_status: PartialStatus,
+    pub partial2_status: PartialStatus,
+    pub planned_total: Option<f64>,
+    pub observed_weight: f64,
+    pub pending_weight: Option<f64>,
+    pub data_status: DataStatus,
+    pub students: Vec<StudentProjection>,
+}
+
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct ClassAnalytics {
     pub partial1: Option<PartialEvaluationAnalytics>,
     pub partial2: Option<PartialEvaluationAnalytics>,
+    pub projection: Option<ClassProjection>,
 }

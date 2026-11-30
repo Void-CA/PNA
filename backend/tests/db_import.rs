@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use magic_orm::sqlite::Sqlite;
 use pna_lib::db::schema;
-use pna_lib::domain::{DataStatus, PartialStatus};
+use pna_lib::domain::{DataStatus, PartialStatus, ProjectionStatus};
 use pna_lib::features::classes::lifecycle as classes;
 use pna_lib::features::classes::queries::class_detail::load_course;
 use pna_lib::features::classes::queries::class_list::load_class_list;
@@ -280,6 +280,16 @@ async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
     assert_eq!(analytics.observed_weight, 100.0);
     assert_eq!(analytics.pending_weight, Some(0.0));
     assert_eq!(analytics.data_status, DataStatus::Complete);
+
+    let projection = detail.analytics.projection.as_ref().unwrap();
+    assert_eq!(projection.partial2_status, PartialStatus::Closed);
+    assert!(
+        projection
+            .students
+            .iter()
+            .any(|student| student.status == ProjectionStatus::Impossible),
+        "con el segundo parcial cerrado y sin puntos restantes, algunos quedan imposibles"
+    );
 
     let invalid = update_partial_settings(&pool, partial_two.id, "draft", None).await;
     assert!(invalid.is_err());

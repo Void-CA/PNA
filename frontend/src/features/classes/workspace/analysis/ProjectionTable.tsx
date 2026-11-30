@@ -1,0 +1,304 @@
+import { ChevronRight, Info } from 'lucide-react';
+
+import { Badge } from '@/shared/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
+import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
+import type {
+  ClassProjection,
+  MetricNote,
+  ProjectionStatus,
+  StudentProjection,
+} from '@/features/classes/contracts/analytics';
+
+const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
+  pending_evaluations: 'Hay evaluaciones pendientes: la proyección es condicional',
+  structure_unknown: 'No se declaró el total planificado del parcial',
+  planned_mismatch: 'El total observado no coincide con el total planificado',
+  weight_assumed: 'No hay una escala de puntos común; no se puede calcular la exigencia',
+  low_coverage: 'El estudiante no tiene registro completo en el segundo parcial',
+};
+
+const STATUS: Record<
+  ProjectionStatus,
+  { label: string; variant: 'success' | 'warning' | 'destructive' | 'secondary' | 'outline' }
+> = {
+  definitive: { label: 'Definitivo', variant: 'secondary' },
+  feasible: { label: 'Asequible', variant: 'success' },
+  conditional: { label: 'Condicional', variant: 'warning' },
+  impossible: { label: 'Imposible', variant: 'destructive' },
+  unknown: { label: 'Sin datos', variant: 'outline' },
+};
+
+export function ProjectionTable({
+  projection,
+  onOpenStudent,
+}: {
+  projection: ClassProjection | null;
+  onOpenStudent: (carnet: string) => void;
+}) {
+  if (!projection) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Proyección al cierre del segundo parcial</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-slate-500">
+            No hay datos del segundo parcial para proyectar.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const counts = projection.students.reduce(
+    (accumulator, student) => {
+      accumulator[student.status] += 1;
+      return accumulator;
+    },
+    {
+      definitive: 0,
+      feasible: 0,
+      conditional: 0,
+      impossible: 0,
+      unknown: 0,
+    } satisfies Record<ProjectionStatus, number>,
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Proyección al cierre del segundo parcial</CardTitle>
+        <p className="text-xs text-slate-500">
+          Necesita = puntos que faltan para llegar a 139 entre ambos parciales.
+          Quedan = puntos que el estudiante todavía puede ganar. Exigencia =
+          necesidad sobre puntos restantes. La proyección no es una predicción.
+        </p>
+      </CardHeader>
+      <CardContent className="p-0">
+        <ProjectionBanner projection={projection} />
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-2 text-[11px] text-slate-500">
+          <span>Imposible {counts.impossible}</span>
+          <span>·</span>
+          <span>Condicional {counts.conditional}</span>
+          <span>·</span>
+          <span>Asequible {counts.feasible}</span>
+          <span>·</span>
+          <span>Sin datos {counts.unknown}</span>
+          <span>·</span>
+          <span>Definitivo {counts.definitive}</span>
+          {projection.partial1_status !== 'closed' && (
+            <>
+              <span>·</span>
+              <span className="text-amber-700">
+                Primer parcial abierto: el resultado final no es definitivo
+              </span>
+            </>
+          )}
+        </div>
+        <div className="max-h-[560px] overflow-auto">
+          <Table>
+            <TableHeader className="sticky top-0 z-10 bg-white">
+              <TableRow>
+                <TableHead>Estudiante</TableHead>
+                <TableHead className="text-right">NP1</TableHead>
+                <TableHead className="text-right">NP2</TableHead>
+                <TableHead className="text-right">Final</TableHead>
+                <TableHead className="text-right">Necesita</TableHead>
+                <TableHead className="text-right">Quedan</TableHead>
+                <TableHead className="text-right">Exigencia</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="w-8" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projection.students.map((student) => {
+                const status = STATUS[student.status];
+                const notes = notesFor(student);
+                return (
+                  <TableRow
+                    key={student.carnet}
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Abrir ficha de ${student.name}`}
+                    onClick={() => onOpenStudent(student.carnet)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onOpenStudent(student.carnet);
+                      }
+                    }}
+                    className="cursor-pointer hover:bg-indigo-50/40 focus-visible:bg-indigo-50/60 focus-visible:outline-none"
+                  >
+                    <TableCell>
+                      <div className="font-semibold text-slate-800">
+                        {student.name}
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        {student.carnet}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {fmtScore(student.np1)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {fmtScore(student.np2_current)}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-mono ${
+                        student.status !== 'definitive' || student.passed === null
+                          ? 'text-slate-400'
+                          : student.passed
+                            ? 'text-emerald-700'
+                            : 'text-rose-700'
+                      }`}
+                    >
+                      {student.status === 'definitive'
+                        ? fmtScore(student.final_grade)
+                        : '—'}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {student.status === 'definitive'
+                        ? '—'
+                        : fmtScore(student.need_remaining)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {remainingLabel(student)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {rateLabel(student)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={status.variant}
+                          className="whitespace-nowrap text-[10px]"
+                        >
+                          {status.label}
+                        </Badge>
+                        {notes.length > 0 && (
+                          <span
+                            title={notes.join('. ')}
+                            aria-label={notes.join('. ')}
+                            className="inline-flex"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <Info size={13} className="shrink-0 text-slate-400" />
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <ChevronRight
+                        size={15}
+                        className="ml-auto text-slate-300"
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        <p className="px-4 py-3 text-[11px] text-slate-500">
+          Condicional significa que la aprobación depende de puntos que aún no se
+          han evaluado. Imposible significa que ni siquiera ganando todos los puntos
+          restantes se alcanza la suma 139. Un parcial cerrado convierte la
+          proyección en resultado definitivo.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProjectionBanner({ projection }: { projection: ClassProjection }) {
+  const observed = `${fmtNumber(projection.observed_weight, 0)} pts observados`;
+  const planned =
+    projection.planned_total === null
+      ? 'sin total planificado'
+      : `de ${fmtNumber(projection.planned_total, 0)} pts planificados`;
+
+  if (projection.partial2_status === 'closed') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-emerald-100 bg-emerald-50/60 px-4 py-2.5 text-xs text-emerald-800">
+        <Badge variant="success">Segundo parcial cerrado</Badge>
+        <span>
+          {observed} {planned}. Las filas «Definitivo» muestran el resultado final.
+        </span>
+      </div>
+    );
+  }
+
+  if (projection.data_status === 'partial') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
+        <Badge variant="warning">Segundo parcial en curso</Badge>
+        <span>
+          {observed} {planned}
+          {projection.pending_weight === null
+            ? ''
+            : ` · ${fmtNumber(projection.pending_weight, 0)} pts pendientes`}
+          . La proyección es condicional.
+        </span>
+      </div>
+    );
+  }
+
+  if (projection.data_status === 'unknown') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+        <Badge variant="outline">Estructura sin declarar</Badge>
+        <span>
+          {observed}. El rango de puntos restantes usa 100 como referencia; declara
+          el total planificado para acotarlo.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
+      <Badge variant="info">Segundo parcial completo, sin cerrar</Badge>
+      <span>
+        {observed} {planned}. No se esperan más puntos; cierra el parcial para
+        declararlo definitivo.
+      </span>
+    </div>
+  );
+}
+
+function remainingLabel(student: StudentProjection): string {
+  const minimum = student.remaining_min;
+  const maximum = student.remaining_max;
+  if (minimum === null || maximum === null) return '—';
+  if (Math.abs(minimum - maximum) < 0.5) return fmtScore(minimum);
+  return `${fmtScore(minimum)}–${fmtScore(maximum)}`;
+}
+
+function rateLabel(student: StudentProjection): string {
+  if (student.need_remaining !== null && student.need_remaining <= 0) {
+    return '—';
+  }
+  const low = student.required_rate_low;
+  const high = student.required_rate_high;
+  if (low === null && high === null) return '—';
+  if (low !== null && high !== null) {
+    return `${fmtPercent(low * 100, 0)}–${fmtPercent(high * 100, 0)}`;
+  }
+  if (low !== null) return `≥ ${fmtPercent(low * 100, 0)}`;
+  return `≤ ${fmtPercent((high ?? 0) * 100, 0)}`;
+}
+
+function notesFor(student: StudentProjection): string[] {
+  return student.notes
+    .map((note) => NOTE_LABELS[note])
+    .filter((label): label is string => Boolean(label));
+}

@@ -18,6 +18,7 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
 - Análisis por evaluación: concentración de la pérdida, dificultad y alineación con el rendimiento restante (DG01/DG02), con intervalos y sensibilidad a los supuestos.
 - Plan del parcial: estado en curso/cerrado y total planificado para distinguir puntos pendientes de resultados definitivos.
+- Proyección al cierre del segundo parcial: puntos restantes, exigencia y estados asequible/condicional/imposible.
 - Densidad cómoda/compacta y ventana adaptada al monitor.
 - Base SQLite local con respaldo consistente (`VACUUM INTO`).
 
