@@ -74,6 +74,7 @@ export function ClassChrome() {
         course={course}
         partials={detail?.partials ?? []}
         selected={selectedPartial}
+        inconsistencies={detail?.inconsistencies ?? []}
         onChange={setSelectedPartial}
       />
 

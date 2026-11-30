@@ -99,10 +99,11 @@ pub struct Partial {
     pub class_group_id: i64,
     pub ordinal: i64,
     pub label: String,
-    /// `open` mientras el parcial puede recibir evaluaciones; `closed` cuando
-    /// el docente lo declara definitivo.
+    /// Campo legado. El estado efectivo se deriva del examen: el parcial está
+    /// cerrado cuando tiene al menos una nota de examen mayor que 0.
     pub status: String,
-    /// Puntos totales que el docente espera para el parcial, si los declaró.
+    /// Campo legado. Cada parcial vale 100 puntos; el total efectivo no se
+    /// administra desde la base.
     pub planned_total: Option<f64>,
     pub created_at: i64,
 }

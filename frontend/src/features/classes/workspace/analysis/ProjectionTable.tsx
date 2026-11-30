@@ -246,8 +246,8 @@ export function ProjectionTable({
           Condicional significa que la aprobación depende de puntos que aún no se
           han evaluado. Imposible significa que ni siquiera ganando todos los puntos
           restantes se alcanza la suma 139. Abre la ficha de un estudiante para ver
-          los escenarios de cierre. Un parcial cerrado convierte la proyección en
-          resultado definitivo.
+          los escenarios de cierre. El resultado es definitivo solo cuando ambos
+          parciales tienen examen registrado.
         </p>
       </CardContent>
     </Card>
@@ -262,11 +262,23 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
       : `de ${fmtNumber(projection.planned_total, 0)} pts planificados`;
 
   if (projection.partial2_status === 'closed') {
+    const partial1Open = projection.partial1_status !== 'closed';
     return (
-      <div className="flex flex-wrap items-center gap-2 border-b border-emerald-100 bg-emerald-50/60 px-4 py-2.5 text-xs text-emerald-800">
-        <Badge variant="success">Segundo parcial cerrado</Badge>
+      <div
+        className={`flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-xs ${
+          partial1Open
+            ? 'border-amber-100 bg-amber-50/60 text-amber-900'
+            : 'border-emerald-100 bg-emerald-50/60 text-emerald-800'
+        }`}
+      >
+        <Badge variant={partial1Open ? 'warning' : 'success'}>
+          Segundo parcial cerrado
+        </Badge>
         <span>
-          {observed} {planned}. Las filas «Definitivo» muestran el resultado final.
+          {observed} {planned}.{' '}
+          {partial1Open
+            ? 'El primer parcial no tiene examen registrado; el resultado final no es definitivo.'
+            : 'Las filas «Definitivo» muestran el resultado final.'}
         </span>
       </div>
     );
@@ -290,10 +302,10 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
   if (projection.data_status === 'unknown') {
     return (
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-        <Badge variant="outline">Estructura sin declarar</Badge>
+        <Badge variant="outline">Sin escala de puntos</Badge>
         <span>
-          {observed}. El rango de puntos restantes usa 100 como referencia; declara
-          el total planificado para acotarlo.
+          {observed}. No hay una escala de puntos común entre las evaluaciones; no
+          se pueden calcular los puntos pendientes.
         </span>
       </div>
     );
@@ -301,10 +313,10 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
-      <Badge variant="info">Segundo parcial completo, sin cerrar</Badge>
+      <Badge variant="info">Segundo parcial completo, sin examen</Badge>
       <span>
-        {observed} {planned}. No se esperan más puntos; cierra el parcial para
-        declararlo definitivo.
+        {observed} {planned}. No se esperan más puntos, pero el examen no tiene
+        notas mayores que 0; el parcial sigue en curso.
       </span>
     </div>
   );

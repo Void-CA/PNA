@@ -1,11 +1,7 @@
 import { useMemo } from 'react';
 
-import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import { percentileOf } from '@/shared/lib/metrics';
-import { partialLabel } from '@/features/classes/lib/format';
 import {
-  PASSING_SCORE,
-  academicRiskFromFinal,
   academicRiskFromPercent,
   attendanceRightFromPct,
   type AcademicRisk,
@@ -17,8 +13,7 @@ import type {
   CourseStudentSummary,
 } from '@/features/classes/contracts/course';
 import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
-import type { PartialSelection } from '../../contracts/selection';
-import { buildGoal, buildProgress, collectEvaluationStats } from './studentInsights';
+import { buildProgress, collectEvaluationStats } from './studentInsights';
 import type { StudentProgressPoint } from './StudentProgressChart';
 
 export interface StudentPageData {
@@ -37,22 +32,16 @@ export interface StudentPageData {
   previous: CourseStudentSummary | null;
   next: CourseStudentSummary | null;
   p1Risk: AcademicRisk;
-  finalRisk: AcademicRisk;
-  selectedRisk: AcademicRisk;
-  selectedRiskTitle: string;
-  selectedRiskHint: string;
   right1: AttendanceRight;
   right2: AttendanceRight;
   knownRights: AttendanceRight[];
   preservedRights: number;
   rightsTone: 'rose' | 'teal' | 'indigo';
-  goal: ReturnType<typeof buildGoal>;
 }
 
 export function useStudentPageData(
   course: CourseAnalysis | null,
   carnet: string,
-  selectedPartial: PartialSelection,
 ): StudentPageData | null {
   const progress = useMemo(
     () => (course ? buildProgress(course, carnet) : []),
@@ -102,26 +91,6 @@ export function useStudentPageData(
     partial1 && partial1.status !== 'InProgress'
       ? academicRiskFromPercent(partial1.progress_pct)
       : 'no_data';
-  const finalRisk = academicRiskFromFinal(student.final_grade);
-  const selectedRisk = selectedPartial === 1 ? p1Risk : finalRisk;
-  const selectedRiskTitle =
-    selectedPartial === 1
-      ? partialLabel(1)
-      : student.final_is_definitive
-        ? 'Nota final acumulada'
-        : 'Nota final provisional';
-  const selectedRiskHint =
-    selectedPartial === 1
-      ? partial1 && partial1.status !== 'InProgress'
-        ? `NP ${fmtScore(partial1.np)} de ${fmtScore(
-            course.partial1?.class.declared_total,
-          )} · ${fmtPercent(partial1.progress_pct, 1)} del máximo evaluado.`
-        : `Todavía no hay notas aplicadas en el ${partialLabel(1).toLowerCase()}.`
-      : student.final_grade !== null
-        ? student.final_is_definitive
-          ? `Nota final ${fmtScore(student.final_grade)} · mínimo ${PASSING_SCORE}. Se calcula como el promedio de los dos parciales.`
-          : `Nota final provisional ${fmtScore(student.final_grade)} · falta cerrar al menos un parcial. Se calcula como el promedio de los dos parciales.`
-        : 'La nota final necesita notas de ambos parciales.';
 
   const right1 = attendanceRightFromPct(attendance1?.pct);
   const right2 = attendanceRightFromPct(attendance2?.pct);
@@ -151,15 +120,10 @@ export function useStudentPageData(
     previous,
     next,
     p1Risk,
-    finalRisk,
-    selectedRisk,
-    selectedRiskTitle,
-    selectedRiskHint,
     right1,
     right2,
     knownRights,
     preservedRights,
     rightsTone,
-    goal: buildGoal(student),
   };
 }

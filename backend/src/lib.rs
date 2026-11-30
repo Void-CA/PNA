@@ -45,7 +45,6 @@ pub fn run() {
             features::classes::commands::list_classes,
             features::classes::commands::get_class,
             features::classes::commands::delete_class,
-            features::classes::commands::update_partial,
             features::classes::commands::set_class_pinned,
             features::classes::commands::set_class_archived,
             features::classes::commands::touch_class,

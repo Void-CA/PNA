@@ -7,7 +7,6 @@ use pna_lib::domain::{DataStatus, PartialStatus, ProjectionStatus};
 use pna_lib::features::classes::lifecycle as classes;
 use pna_lib::features::classes::queries::class_detail::load_course;
 use pna_lib::features::classes::queries::class_list::load_class_list;
-use pna_lib::features::classes::queries::partials::update_partial_settings;
 use pna_lib::features::imports::dto::{CommitImportInput, ImportAssignment};
 use pna_lib::features::imports::service as import;
 
@@ -250,7 +249,7 @@ async fn imports_and_reloads_a_full_class() {
 }
 
 #[tokio::test]
-async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
+async fn partial_status_is_derived_from_exam_grades() {
     let (pool, dir) = database().await;
     let result = import::commit_import(
         &pool,
@@ -265,29 +264,38 @@ async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
     let class_group_id = result.courses[0].class_group_id.unwrap();
 
     let detail = load_course(&pool, class_group_id).await.unwrap();
+    let partial_one = detail
+        .partials
+        .iter()
+        .find(|partial| partial.ordinal == 1)
+        .unwrap();
     let partial_two = detail
         .partials
         .iter()
         .find(|partial| partial.ordinal == 2)
         .unwrap();
-    assert_eq!(partial_two.status, "open");
-    assert_eq!(partial_two.planned_total, None);
-    let analytics = detail.analytics.partial2.as_ref().unwrap();
-    assert_eq!(analytics.data_status, DataStatus::Unknown);
-    assert_eq!(analytics.pending_weight, None);
 
-    update_partial_settings(&pool, partial_two.id, "closed", Some(100.0))
-        .await
-        .unwrap();
+    assert_eq!(partial_one.status, "open");
+    assert_eq!(partial_one.status_reason, None);
+    assert_eq!(partial_one.expected_total, 100.0);
+    assert_eq!(partial_one.observed_total, Some(60.0));
+    assert_eq!(partial_one.pending_total, Some(40.0));
+    assert!(partial_one.has_applied_grades);
 
-    let detail = load_course(&pool, class_group_id).await.unwrap();
-    let partial_two = detail
-        .partials
-        .iter()
-        .find(|partial| partial.ordinal == 2)
-        .unwrap();
     assert_eq!(partial_two.status, "closed");
-    assert_eq!(partial_two.planned_total, Some(100.0));
+    assert_eq!(partial_two.status_reason.as_deref(), Some("exam"));
+    assert_eq!(partial_two.observed_total, Some(100.0));
+    assert_eq!(partial_two.pending_total, Some(0.0));
+
+    assert_eq!(
+        detail
+            .inconsistencies
+            .first()
+            .map(|item| item.code.as_str()),
+        Some("second_partial_before_first_closed"),
+        "el segundo parcial no puede iniciar sin cerrar el primero"
+    );
+    assert!(!detail.course.class.finals_are_definitive);
 
     let analytics = detail.analytics.partial2.as_ref().unwrap();
     assert_eq!(analytics.status, PartialStatus::Closed);
@@ -302,35 +310,9 @@ async fn partial_plan_marks_uncertainty_and_closes_the_partial() {
         projection
             .students
             .iter()
-            .any(|student| student.status == ProjectionStatus::Impossible),
-        "con el segundo parcial cerrado y sin puntos restantes, algunos quedan imposibles"
+            .all(|student| student.status == ProjectionStatus::Unknown),
+        "con el primer parcial abierto y el segundo cerrado no hay un final definitivo"
     );
-    assert!(
-        !detail.course.class.finals_are_definitive,
-        "el primer parcial sigue abierto"
-    );
-
-    let partial_one = detail
-        .partials
-        .iter()
-        .find(|partial| partial.ordinal == 1)
-        .unwrap();
-    update_partial_settings(&pool, partial_one.id, "closed", Some(60.0))
-        .await
-        .unwrap();
-    let detail = load_course(&pool, class_group_id).await.unwrap();
-    assert!(detail.course.class.finals_are_definitive);
-    let projection = detail.analytics.projection.as_ref().unwrap();
-    assert!(
-        projection
-            .students
-            .iter()
-            .filter(|student| student.final_grade.is_some())
-            .all(|student| student.status == ProjectionStatus::Definitive)
-    );
-
-    let invalid = update_partial_settings(&pool, partial_two.id, "draft", None).await;
-    assert!(invalid.is_err());
 
     std::fs::remove_dir_all(dir).ok();
 }

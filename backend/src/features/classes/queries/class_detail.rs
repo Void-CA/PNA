@@ -6,15 +6,19 @@ use crate::domain::{
     ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus, build_projection,
 };
 use crate::features::attendance::read::load_attendance;
-use crate::features::classes::dto::ClassDetail;
+use crate::features::classes::dto::{ClassDetail, ClassInconsistency};
 
 use super::gradebook::load_gradebook;
 use super::imports::load_imports;
 use super::partials::load_partials;
 
+/// Cada parcial del curso vale 100 puntos. El estado no se administra a mano:
+/// un parcial se cierra cuando su examen tiene al menos una nota mayor que 0.
+const EXPECTED_PARTIAL_POINTS: f64 = 100.0;
+
 pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<ClassDetail> {
     let metadata = metadata_for_class_group(pool, class_group_id).await?;
-    let partials = load_partials(pool, class_group_id).await?;
+    let mut partials = load_partials(pool, class_group_id).await?;
     let imports = load_imports(pool, class_group_id).await?;
     let lifecycle =
         sqlx::query("SELECT pinned, archived_at, last_opened_at FROM class_groups WHERE id = ?")
@@ -45,41 +49,80 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         }
     }
 
+    let partial1_closed = partial1
+        .as_ref()
+        .is_some_and(|gradebook| gradebook.has_positive_exam_grade());
+    let partial2_closed = partial2
+        .as_ref()
+        .is_some_and(|gradebook| gradebook.has_positive_exam_grade());
+
     let mut course = CourseAnalysis::build(
         partial1.as_ref(),
         partial2.as_ref(),
         attendance1.as_ref(),
         attendance2.as_ref(),
     );
-    let plan1 = partials.iter().find(|partial| partial.ordinal == 1);
-    let plan2 = partials.iter().find(|partial| partial.ordinal == 2);
-    let finals_are_definitive = plan1.is_some_and(|plan| plan.status == "closed")
-        && plan2.is_some_and(|plan| plan.status == "closed");
+    let finals_are_definitive = partial1_closed && partial2_closed;
     for student in &mut course.students {
         student.final_is_definitive = finals_are_definitive;
     }
     course.class.finals_are_definitive = finals_are_definitive;
+
     let partial1_analytics = partial1.as_ref().map(|gradebook| {
         PartialEvaluationAnalytics::build(
             gradebook,
-            plan1
-                .map(|plan| parse_partial_status(&plan.status))
-                .unwrap_or(PartialStatus::Open),
-            plan1.and_then(|plan| plan.planned_total),
+            status_for(partial1_closed),
+            Some(EXPECTED_PARTIAL_POINTS),
         )
     });
     let partial2_analytics = partial2.as_ref().map(|gradebook| {
         PartialEvaluationAnalytics::build(
             gradebook,
-            plan2
-                .map(|plan| parse_partial_status(&plan.status))
-                .unwrap_or(PartialStatus::Open),
-            plan2.and_then(|plan| plan.planned_total),
+            status_for(partial2_closed),
+            Some(EXPECTED_PARTIAL_POINTS),
         )
     });
     let projection = partial2_analytics
         .as_ref()
         .and_then(|analytics| build_projection(&course, partial1_analytics.as_ref(), analytics));
+
+    let mut inconsistencies = Vec::new();
+    let partial2_started = partial2
+        .as_ref()
+        .is_some_and(|gradebook| gradebook.has_applied_grades())
+        || attendance2.is_some();
+    if partial2_started && !partial1_closed {
+        inconsistencies.push(ClassInconsistency {
+            code: "second_partial_before_first_closed".to_string(),
+            message: "El segundo parcial ya tiene datos, pero el primer parcial no tiene examen registrado. Revisa la carga: el segundo parcial no debería iniciar antes de cerrar el primero.".to_string(),
+        });
+    }
+
+    for partial in &mut partials {
+        let (gradebook, analytics, closed) = match partial.ordinal {
+            1 => (
+                partial1.as_ref(),
+                partial1_analytics.as_ref(),
+                partial1_closed,
+            ),
+            2 => (
+                partial2.as_ref(),
+                partial2_analytics.as_ref(),
+                partial2_closed,
+            ),
+            _ => (None, None, false),
+        };
+
+        partial.status = if closed { "closed" } else { "open" }.to_string();
+        partial.status_reason = closed.then(|| "exam".to_string());
+        partial.planned_total = Some(EXPECTED_PARTIAL_POINTS);
+        partial.expected_total = EXPECTED_PARTIAL_POINTS;
+        partial.observed_total = analytics.map(|analytics| analytics.observed_weight);
+        partial.pending_total = analytics.and_then(|analytics| analytics.pending_weight);
+        partial.has_applied_grades =
+            gradebook.is_some_and(|gradebook| gradebook.has_applied_grades());
+    }
+
     let analytics = ClassAnalytics {
         partial1: partial1_analytics,
         partial2: partial2_analytics,
@@ -93,6 +136,7 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         imports,
         course,
         analytics,
+        inconsistencies,
         pinned: lifecycle.try_get::<i64, _>("pinned")? != 0,
         archived: lifecycle
             .try_get::<Option<i64>, _>("archived_at")?
@@ -101,8 +145,8 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
     })
 }
 
-fn parse_partial_status(value: &str) -> PartialStatus {
-    if value == "closed" {
+fn status_for(closed: bool) -> PartialStatus {
+    if closed {
         PartialStatus::Closed
     } else {
         PartialStatus::Open

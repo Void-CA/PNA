@@ -40,7 +40,8 @@ export function AnalyticsStatusBanner({
         <span>
           {observed} {planned}
           {pending ? ` · ${pending}` : ''}. Las métricas de participación y
-          alineación son provisionales hasta cerrar el parcial.
+          alineación son provisionales hasta que el examen tenga notas
+          registradas.
         </span>
       </div>
     );
@@ -60,10 +61,10 @@ export function AnalyticsStatusBanner({
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
-      <Badge variant="info">Completo, sin cerrar</Badge>
+      <Badge variant="info">Completo, sin examen</Badge>
       <span>
-        {observed} {planned}. No se esperan más puntos, pero el parcial aún no está
-        cerrado; ciérralo para declararlo definitivo.{mismatch}
+        {observed} {planned}. No se esperan más puntos, pero el examen no tiene
+        notas mayores que 0; el parcial sigue en curso.{mismatch}
       </span>
     </div>
   );

@@ -154,6 +154,9 @@ export interface StudentProjection {
   name: string;
   np1: number | null;
   np2_current: number | null;
+  np2_evaluated: number | null;
+  np2_lost: number | null;
+  np2_max_achievable: number | null;
   final_grade: number | null;
   passed: boolean | null;
   need_total: number | null;

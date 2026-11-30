@@ -82,7 +82,3 @@ export function buildDeltaStats(course: CourseAnalysis) {
     averageDelta: mean(deltas),
   };
 }
-
-export function shortName(name: string): string {
-  return name.length > 13 ? `${name.slice(0, 11)}…` : name;
-}

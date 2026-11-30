@@ -1,6 +1,5 @@
 import { Info } from 'lucide-react';
 
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { fmtNumber, fmtPercent } from '@/shared/lib/format';
 import type {
@@ -9,14 +8,11 @@ import type {
   StudentConsistency,
 } from '@/features/classes/contracts/analytics';
 
-const BAND: Record<
-  ConsistencyBand,
-  { label: string; variant: 'success' | 'warning' | 'secondary' | 'outline' }
-> = {
-  stable: { label: 'Estable', variant: 'success' },
-  moderate: { label: 'Moderada', variant: 'warning' },
-  variable: { label: 'Variable', variant: 'secondary' },
-  unknown: { label: 'Sin datos', variant: 'outline' },
+const BAND: Record<ConsistencyBand, string> = {
+  stable: 'Estable',
+  moderate: 'Moderada',
+  variable: 'Variable',
+  unknown: 'Sin datos',
 };
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
@@ -52,7 +48,6 @@ export function StudentConsistencyCard({
     );
   }
 
-  const band = BAND[consistency.band];
   const notes = consistency.notes
     .map((note) => NOTE_LABELS[note])
     .filter((label): label is string => Boolean(label));
@@ -65,17 +60,17 @@ export function StudentConsistencyCard({
             Consistencia del rendimiento
           </div>
           <div className="flex items-center gap-1.5">
-            <Badge variant={band.variant} className="text-[10px]">
-              {band.label}
-            </Badge>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              {BAND[consistency.band]}
+            </span>
             {consistency.validity !== 'valid' && (
-              <Badge variant="outline" className="text-[10px]">
+              <span className="text-[10px] text-slate-400">
                 {consistency.validity === 'provisional'
                   ? 'Prov.'
                   : consistency.validity === 'insufficient'
                     ? 'Insuf.'
                     : 'N/A'}
-              </Badge>
+              </span>
             )}
             {notes.length > 0 && (
               <span

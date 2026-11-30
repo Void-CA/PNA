@@ -75,6 +75,7 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
           imports: [],
           course: quick.course,
           analytics: { partial1: null, partial2: null, projection: null },
+          inconsistencies: [],
           pinned: false,
           archived: false,
           last_opened_at: null,
@@ -117,12 +118,18 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
   const course = detail?.course ?? null;
   const metadata = detail?.metadata ?? course?.metadata ?? null;
 
+  const partialOneOpen =
+    detail?.partials.find((partial) => partial.ordinal === 1)?.status === 'open';
   const fallbackPartial: PartialSelection =
-    course?.partial1 || course?.attendance1
-      ? 1
-      : course?.partial2 || course?.attendance2
-        ? 2
-        : 'final';
+    course?.class.finals_are_definitive
+      ? 'final'
+      : partialOneOpen
+        ? 1
+        : course?.partial2 || course?.attendance2
+          ? 2
+          : course?.partial1 || course?.attendance1
+            ? 1
+            : 'final';
 
   const rawPartial = searchParams.get('partial');
   const selectedPartial: PartialSelection =

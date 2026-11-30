@@ -86,6 +86,10 @@ pub fn build_projection(
             } else if partial2.weight_basis == WeightBasis::Equal {
                 notes.push(MetricNote::WeightAssumed);
                 (None, None)
+            } else if partial_student.is_none() {
+                // Sin registro en el segundo parcial no hay forma honesta de
+                // estimar cuántos puntos puede recuperar.
+                (None, None)
             } else {
                 let known_pending = partial_student
                     .map(|candidate| pending_points(candidate, partial2))
@@ -149,6 +153,7 @@ pub fn build_projection(
                     np2,
                     need_total,
                     remaining_max,
+                    required_rate_low,
                     current_rate,
                     conservative_rate,
                     favorable_rate,
@@ -157,9 +162,22 @@ pub fn build_projection(
                 Vec::new()
             };
 
+            let np2_evaluated = remaining_max
+                .map(|remaining| (100.0 - remaining).clamp(0.0, 100.0));
+            let np2_lost = np2
+                .zip(np2_evaluated)
+                .map(|(score, evaluated)| (evaluated - score).max(0.0));
+            let np2_max_achievable = match (np2, remaining_max) {
+                (Some(current), Some(remaining)) => Some(current + remaining),
+                (None, Some(remaining)) => Some(remaining),
+                _ => None,
+            };
+            let inconsistent_partials = partial1_status == PartialStatus::Open
+                && partial2.status == PartialStatus::Closed;
+
             let status = if definitive && student.final_grade.is_some() {
                 ProjectionStatus::Definitive
-            } else if np1.is_none() || partial_student.is_none() && !definitive {
+            } else if inconsistent_partials || np1.is_none() || partial_student.is_none() {
                 ProjectionStatus::Unknown
             } else {
                 match (need_remaining, remaining_min, remaining_max) {
@@ -182,6 +200,9 @@ pub fn build_projection(
                 name: student.name.clone(),
                 np1,
                 np2_current: np2,
+                np2_evaluated,
+                np2_lost,
+                np2_max_achievable,
                 final_grade: student.final_grade,
                 passed: student.passed,
                 need_total,
@@ -253,6 +274,7 @@ fn build_scenarios(
     np2_current: Option<f64>,
     need_total: Option<f64>,
     remaining_max: Option<f64>,
+    threshold_rate: Option<f64>,
     current_rate: Option<f64>,
     conservative_rate: Option<f64>,
     favorable_rate: Option<f64>,
@@ -268,7 +290,8 @@ fn build_scenarios(
     let mut scenarios = Vec::with_capacity(4);
 
     if let Some(need) = need_total {
-        if need <= 100.0 + EPSILON {
+        let reachable = threshold_rate.is_none_or(|rate| rate <= 1.0 + EPSILON);
+        if need <= 100.0 + EPSILON && reachable {
             let np2_final = need.clamp(0.0, 100.0);
             let final_score = final_grade(np1, np2_final);
             scenarios.push(ProjectionScenario {
@@ -276,7 +299,7 @@ fn build_scenarios(
                 np2_final: Some(np2_final),
                 final_grade: Some(final_score),
                 passed: Some(final_score >= PASSING_SCORE),
-                rate: None,
+                rate: threshold_rate,
                 provisional: true,
             });
         } else {

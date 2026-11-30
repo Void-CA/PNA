@@ -7,11 +7,21 @@ export interface PartialInfo {
   ordinal: number;
   label: string;
   status: PartialStatus;
+  status_reason: 'exam' | null;
   planned_total: number | null;
+  expected_total: number;
+  observed_total: number | null;
+  pending_total: number | null;
   has_grades: boolean;
+  has_applied_grades: boolean;
   has_attendance: boolean;
   import_count: number;
   last_import_at: number | null;
+}
+
+export interface ClassInconsistency {
+  code: string;
+  message: string;
 }
 
 export interface ImportInfo {
@@ -29,6 +39,7 @@ export interface ClassDetail {
   imports: ImportInfo[];
   course: CourseAnalysis;
   analytics: ClassAnalytics;
+  inconsistencies: ClassInconsistency[];
   pinned: boolean;
   archived: boolean;
   last_opened_at: number | null;

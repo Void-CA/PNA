@@ -10,14 +10,6 @@ export function useStudentTab() {
   const tab: StudentTab =
     tabParam === 'grades' || tabParam === 'attendance' ? tabParam : 'summary';
 
-  const tabLink = (value: StudentTab) => {
-    const next = new URLSearchParams(searchParams);
-    if (value === 'summary') next.delete('tab');
-    else next.set('tab', value);
-    const search = next.toString();
-    return `${location.pathname}${search ? `?${search}` : ''}`;
-  };
-
   const setTab = (value: StudentTab) => {
     const next = new URLSearchParams(searchParams);
     if (value === 'summary') next.delete('tab');
@@ -28,7 +20,6 @@ export function useStudentTab() {
   return {
     tab,
     setTab,
-    tabLink,
     query: location.search,
   };
 }

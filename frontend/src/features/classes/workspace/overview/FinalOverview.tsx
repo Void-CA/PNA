@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 
-import { Badge } from '@/shared/ui/badge';
 import { studentPath } from '@/features/classes/lib/paths';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import { AttentionList } from './AttentionList';
@@ -32,10 +31,10 @@ export function FinalOverview({
     <div className="space-y-6">
       {!course.class.finals_are_definitive && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <Badge variant="warning">Resultados provisionales</Badge>
           <p className="text-xs leading-relaxed">
-            La nota final se calcula mientras algún parcial sigue abierto. Ciérralos
-            en «Plan del parcial» para declararla definitiva.
+            <span className="font-semibold">Resultados provisionales.</span> La
+            nota final se calcula mientras algún parcial sigue abierto. Se declara
+            definitiva cuando ambos exámenes tienen notas registradas.
           </p>
         </div>
       )}

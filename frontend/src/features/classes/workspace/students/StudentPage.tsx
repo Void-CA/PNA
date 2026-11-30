@@ -19,8 +19,8 @@ export function StudentPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const decodedCarnet = decodeURIComponent(carnet);
-  const { tab, setTab, tabLink, query } = useStudentTab();
-  const data = useStudentPageData(course, decodedCarnet, selectedPartial);
+  const { tab, setTab, query } = useStudentTab();
+  const data = useStudentPageData(course, decodedCarnet);
 
   if (!course || !data) {
     return (
@@ -78,7 +78,6 @@ export function StudentPage() {
             data={data}
             classId={classId}
             selectedPartial={selectedPartial}
-            tabLink={tabLink}
           />
         </TabsContent>
 

@@ -225,6 +225,13 @@ pub struct StudentProjection {
     pub name: String,
     pub np1: Option<f64>,
     pub np2_current: Option<f64>,
+    /// Puntos del segundo parcial que ya están en el archivo (evaluados).
+    pub np2_evaluated: Option<f64>,
+    /// Puntos ya perdidos en lo evaluado del segundo parcial.
+    pub np2_lost: Option<f64>,
+    /// Máximo NP2 que el estudiante puede alcanzar si gana todos los puntos
+    /// que quedan por jugar.
+    pub np2_max_achievable: Option<f64>,
     pub final_grade: Option<f64>,
     pub passed: Option<bool>,
     pub need_total: Option<f64>,

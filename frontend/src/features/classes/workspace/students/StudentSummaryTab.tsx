@@ -1,25 +1,21 @@
 import type { PartialSelection } from '../../contracts/selection';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { StudentConsistencyCard } from './StudentConsistencyCard';
-import { StudentGoalCard } from './StudentGoalCard';
 import { StudentInsightsCard } from './StudentInsightsCard';
 import { StudentProgressCard } from './StudentProgressCard';
 import { StudentScenariosCard } from './StudentScenariosCard';
-import { StudentAttendanceRightCard, StudentRiskCard } from './StudentSummaryCards';
-import { StudentSummaryKpis } from './StudentSummaryKpis';
-import type { StudentTab } from './useStudentTab';
+import { StudentSituationCard } from './StudentSituationCard';
+import { StudentAttendanceRightCard } from './StudentSummaryCards';
 import type { StudentPageData } from './useStudentPageData';
 
 export function StudentSummaryTab({
   data,
   classId,
   selectedPartial,
-  tabLink,
 }: {
   data: StudentPageData;
   classId: string;
   selectedPartial: PartialSelection;
-  tabLink: (value: StudentTab) => string;
 }) {
   const { detail } = useClassData();
   const projection =
@@ -37,21 +33,25 @@ export function StudentSummaryTab({
 
   return (
     <>
-      <StudentSummaryKpis data={data} tabLink={tabLink} />
+      {(detail?.inconsistencies ?? []).map((item) => (
+        <p
+          key={item.code}
+          className="rounded-lg border border-amber-100 bg-amber-50/50 px-3 py-2 text-xs text-amber-800"
+        >
+          {item.message}
+        </p>
+      ))}
+      <StudentSituationCard data={data} projection={projection} />
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
-          <div className="grid gap-4 md:grid-cols-2">
-            <StudentRiskCard data={data} />
-            <StudentAttendanceRightCard data={data} />
-          </div>
+          <StudentScenariosCard projection={projection} />
           <StudentProgressCard data={data} />
         </div>
 
         <div className="space-y-4">
-          <StudentGoalCard data={data} showMargin />
+          <StudentAttendanceRightCard data={data} />
           <StudentConsistencyCard consistency={consistency} />
-          <StudentScenariosCard projection={projection} />
           <StudentInsightsCard
             data={data}
             classId={classId}

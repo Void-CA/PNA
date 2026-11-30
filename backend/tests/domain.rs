@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AttendanceAnalysis, ConsistencyBand, CourseAnalysis, DataStatus, EngineError, EvaluationRole,
-    MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionStatus, SheetKind, Validity,
-    WeightBasis, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
+    AttendanceAnalysis, ClassMetadata, ConsistencyBand, CourseAnalysis, DataStatus, EngineError,
+    EvaluationColumn, EvaluationRole, GradeRecord, GradeValue, MaxScoreSource, MetricNote,
+    PartialEvaluationAnalytics, PartialStatus, ParsedGradebook, ProjectionStatus, SheetKind,
+    Validity, WeightBasis, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -664,4 +665,125 @@ fn rejects_empty_and_invalid_input() {
         Err(EngineError::EmptyInput)
     ));
     assert!(detect_and_parse(b"not an excel file").is_err());
+}
+
+fn synthetic_evaluation(name: &str, max_score: Option<f64>) -> EvaluationColumn {
+    EvaluationColumn {
+        name: name.to_string(),
+        index: 0,
+        max_score,
+        max_score_source: MaxScoreSource::Fraction,
+        weight_percent: None,
+    }
+}
+
+fn synthetic_gradebook(
+    evaluations: Vec<EvaluationColumn>,
+    grades: Vec<GradeValue>,
+) -> ParsedGradebook {
+    ParsedGradebook {
+        metadata: ClassMetadata::default(),
+        evaluations,
+        aggregates: Vec::new(),
+        records: vec![GradeRecord {
+            carnet: "1".to_string(),
+            name: "Estudiante".to_string(),
+            email: None,
+            program: None,
+            grades,
+            aggregates: Vec::new(),
+        }],
+        warnings: Vec::new(),
+    }
+}
+
+fn partial_one(exam_score: f64) -> ParsedGradebook {
+    synthetic_gradebook(
+        vec![
+            synthetic_evaluation("Práctica 1", Some(10.0)),
+            synthetic_evaluation("Práctica 2", Some(10.0)),
+            synthetic_evaluation("Práctica 3", Some(10.0)),
+            synthetic_evaluation("Práctica 4", Some(10.0)),
+            synthetic_evaluation("Práctica 5", Some(5.0)),
+            synthetic_evaluation("Práctica 6", Some(15.0)),
+            synthetic_evaluation("Examen", Some(30.0)),
+            synthetic_evaluation("Evaluación Docente", Some(10.0)),
+        ],
+        vec![
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 5.0, total: 5.0 },
+            GradeValue::Fraction { obtained: 15.0, total: 15.0 },
+            GradeValue::Fraction { obtained: exam_score, total: 30.0 },
+            GradeValue::Fraction { obtained: 8.0, total: 10.0 },
+        ],
+    )
+}
+
+fn partial_two_without_exam() -> ParsedGradebook {
+    synthetic_gradebook(
+        vec![
+            synthetic_evaluation("Práctica 1", Some(10.0)),
+            synthetic_evaluation("Práctica 2", Some(10.0)),
+            synthetic_evaluation("Práctica 3", Some(10.0)),
+            synthetic_evaluation("Práctica 4", Some(15.0)),
+            synthetic_evaluation("Evaluación Docente", Some(10.0)),
+        ],
+        vec![
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 10.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 9.0, total: 10.0 },
+            GradeValue::Fraction { obtained: 0.0, total: 15.0 },
+            GradeValue::NotRecorded,
+        ],
+    )
+}
+
+#[test]
+fn partial_closes_only_with_a_positive_exam_grade() {
+    assert!(partial_one(20.0).has_positive_exam_grade());
+    assert!(!partial_one(0.0).has_positive_exam_grade());
+    assert!(!partial_two_without_exam().has_positive_exam_grade());
+}
+
+#[test]
+fn projection_uses_100_points_and_reports_remaining_points() {
+    let p1 = partial_one(20.0);
+    let p2 = partial_two_without_exam();
+    let course = CourseAnalysis::build(Some(&p1), Some(&p2), None, None);
+
+    let partial1 =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Closed, Some(100.0));
+    let partial2 = PartialEvaluationAnalytics::build(&p2, PartialStatus::Open, Some(100.0));
+    assert_eq!(partial1.observed_weight, 100.0);
+    assert_eq!(partial1.pending_weight, Some(0.0));
+    assert_eq!(partial2.observed_weight, 55.0);
+    assert_eq!(partial2.pending_weight, Some(45.0));
+
+    let projection = build_projection(&course, Some(&partial1), &partial2).unwrap();
+    let student = projection.students.first().unwrap();
+
+    assert_eq!(student.np1, Some(88.0));
+    assert_eq!(student.np2_current, Some(29.0));
+    assert_eq!(student.np2_evaluated, Some(45.0));
+    assert_eq!(student.np2_lost, Some(16.0));
+    assert_eq!(student.np2_max_achievable, Some(84.0));
+    assert_eq!(student.need_total, Some(51.0));
+    assert_eq!(student.need_remaining, Some(22.0));
+    assert_eq!(student.remaining_min, Some(10.0));
+    assert_eq!(student.remaining_max, Some(55.0));
+    assert!((student.required_rate_low.unwrap() - 22.0 / 55.0).abs() < 1e-9);
+    assert_eq!(student.status, ProjectionStatus::Conditional);
+
+    let threshold = student
+        .scenarios
+        .iter()
+        .find(|scenario| scenario.kind == pna_lib::domain::ScenarioKind::Threshold)
+        .unwrap();
+    assert_eq!(threshold.np2_final, Some(51.0));
+    assert_eq!(threshold.final_grade, Some(70.0));
+    assert_eq!(threshold.passed, Some(true));
+    assert!((threshold.rate.unwrap() - 22.0 / 55.0).abs() < 1e-9);
 }

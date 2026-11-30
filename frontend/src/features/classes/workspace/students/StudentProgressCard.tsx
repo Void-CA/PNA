@@ -1,4 +1,3 @@
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { StudentProgressChart } from './StudentProgressChart';
 import type { StudentPageData } from './useStudentPageData';
@@ -14,7 +13,7 @@ export function StudentProgressCard({ data }: { data: StudentPageData }) {
               Porcentaje obtenido en cada evaluación frente al promedio de la clase.
             </p>
           </div>
-          <Badge variant="secondary">Línea 70%</Badge>
+          <span className="text-[11px] text-slate-500">Línea 70%</span>
         </div>
         {data.progress.length > 0 ? (
           <StudentProgressChart data={data.progress} />

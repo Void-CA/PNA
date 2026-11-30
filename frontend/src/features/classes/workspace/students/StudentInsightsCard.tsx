@@ -15,35 +15,48 @@ export function StudentInsightsCard({
   selectedPartial: PartialSelection;
 }) {
   const { evaluationStats, finals, rank, percentile, delta } = data;
+  const definitive = data.student.final_is_definitive;
 
   return (
     <Card>
       <CardContent className="p-[var(--card-pad)]">
         <h3 className="font-bold text-slate-900 mb-3">Insights</h3>
         <div className="space-y-2.5 text-sm">
-          <InsightRow
-            label="Rank en la clase"
-            value={rank ? `${rank} de ${finals.length}` : '—'}
-            to={studentsPath(classId, {
-              partial: selectedPartial,
-              sort: 'final',
-              dir: 'desc',
-            })}
-          />
-          <InsightRow
-            label="Percentil final"
-            value={percentile === null ? '—' : `${percentile.toFixed(0)}%`}
-            to={studentsPath(classId, {
-              partial: selectedPartial,
-              sort: 'final',
-              dir: 'desc',
-            })}
-          />
-          <InsightRow
-            label="Cambio entre parciales"
-            value={formatDelta(delta)}
-            tone={delta === null ? undefined : delta >= 0 ? 'emerald' : 'rose'}
-          />
+          {definitive && (
+            <>
+              <InsightRow
+                label="Rank en la clase"
+                value={rank ? `${rank} de ${finals.length}` : '—'}
+                to={studentsPath(classId, {
+                  partial: selectedPartial,
+                  sort: 'final',
+                  dir: 'desc',
+                })}
+              />
+              <InsightRow
+                label="Percentil final"
+                value={percentile === null ? '—' : `${percentile.toFixed(0)}%`}
+                to={studentsPath(classId, {
+                  partial: selectedPartial,
+                  sort: 'final',
+                  dir: 'desc',
+                })}
+              />
+              <InsightRow
+                label="Cambio entre parciales"
+                value={formatDelta(delta)}
+                tone={
+                  delta === null ? undefined : delta >= 0 ? 'emerald' : 'rose'
+                }
+              />
+            </>
+          )}
+          {!definitive && (
+            <p className="text-[11px] text-slate-500">
+              Rank, percentil y cambio entre parciales se muestran al cerrar el
+              segundo parcial.
+            </p>
+          )}
           <InsightRow
             label="Mejor evaluación"
             value={

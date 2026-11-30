@@ -24,7 +24,22 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
                 cg.last_opened_at, cg.open_count, \
                 (SELECT COUNT(*) FROM enrollments e WHERE e.class_group_id = cg.id) AS student_count, \
                 (SELECT COUNT(*) FROM partials pa WHERE pa.class_group_id = cg.id) AS partial_count, \
-                (SELECT COUNT(*) FROM partials pa WHERE pa.class_group_id = cg.id AND pa.status = 'closed') AS closed_partials, \
+                (SELECT COUNT(*) FROM partials pa WHERE pa.class_group_id = cg.id \
+                 AND ( \
+                   EXISTS ( \
+                     SELECT 1 FROM aggregate_columns ac \
+                     JOIN partial_results pr ON pr.partial_id = ac.partial_id \
+                     WHERE ac.partial_id = pa.id AND ac.kind = 'exa' \
+                       AND ac.weight_percent > 0 AND pr.exa > 0 \
+                   ) \
+                   OR EXISTS ( \
+                     SELECT 1 FROM evaluations ev \
+                     JOIN grades g ON g.evaluation_id = ev.id \
+                     WHERE ev.partial_id = pa.id \
+                       AND lower(ev.name) LIKE '%examen%' \
+                       AND COALESCE(g.numeric_value, g.obtained) > 0 \
+                   ) \
+                 )) AS closed_partials, \
                 (SELECT MAX(i.imported_at) FROM imports i \
                  JOIN partials pa ON pa.id = i.partial_id \
                  WHERE pa.class_group_id = cg.id) AS last_import_at \

@@ -7,12 +7,29 @@ pub struct PartialInfo {
     pub id: i64,
     pub ordinal: i64,
     pub label: String,
+    /// `closed` si el examen tiene al menos una nota mayor que 0; `open` en
+    /// caso contrario. No se administra manualmente.
     pub status: String,
+    /// Motivo del cierre; hoy solo puede ser `exam`.
+    pub status_reason: Option<String>,
     pub planned_total: Option<f64>,
+    /// Cada parcial vale 100 puntos.
+    pub expected_total: f64,
+    /// Puntos que el archivo ya trae (evaluaciones + componentes).
+    pub observed_total: Option<f64>,
+    /// Puntos que faltan para llegar a 100.
+    pub pending_total: Option<f64>,
     pub has_grades: bool,
+    pub has_applied_grades: bool,
     pub has_attendance: bool,
     pub import_count: i64,
     pub last_import_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ClassInconsistency {
+    pub code: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +72,7 @@ pub struct ClassDetail {
     pub imports: Vec<ImportInfo>,
     pub course: CourseAnalysis,
     pub analytics: ClassAnalytics,
+    pub inconsistencies: Vec<ClassInconsistency>,
     pub pinned: bool,
     pub archived: bool,
     pub last_opened_at: Option<i64>,

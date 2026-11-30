@@ -1,4 +1,3 @@
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
   Table,
@@ -8,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table';
-import { fmtPercent, fmtScore } from '@/shared/lib/format';
+import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import type {
   ProjectionScenario,
   ScenarioKind,
@@ -59,28 +58,43 @@ export function StudentScenariosCard({
           <p className="text-sm text-slate-500">
             {projection.status === 'definitive'
               ? 'El segundo parcial está cerrado; el resultado es definitivo.'
-              : 'No quedan puntos por disputar o falta una escala de puntos para calcular escenarios.'}
+              : projection.status === 'unknown'
+                ? 'No se puede proyectar mientras falte información de un parcial.'
+                : projection.remaining_max === null
+                  ? 'No se puede proyectar: el estudiante no tiene registro en el segundo parcial.'
+                  : 'No quedan puntos por jugar en el segundo parcial.'}
           </p>
         </CardContent>
       </Card>
     );
   }
 
-  const provisional = projection.scenarios.some(
-    (scenario) => scenario.provisional,
-  );
+  const remaining = projection.remaining_max;
+  const need = projection.need_remaining;
+  const rate =
+    need !== null && remaining !== null && remaining > 0
+      ? need / remaining
+      : null;
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <CardTitle>Escenarios al cierre del segundo parcial</CardTitle>
-          {provisional && <Badge variant="warning">Provisional</Badge>}
-        </div>
+        <CardTitle>Escenarios al cierre del segundo parcial</CardTitle>
         <p className="text-xs text-slate-500">
-          No son predicciones. Umbral usa el mínimo exacto; conservador y
-          favorable usan los percentiles 25 y 75 de las tasas del grupo; central
-          repite la tasa actual del estudiante.
+          {remaining === null
+            ? 'No hay una escala de puntos para calcular los escenarios.'
+            : `Quedan ${fmtNumber(
+                remaining,
+                0,
+              )} pts por jugar${
+                need === null || rate === null
+                  ? ''
+                  : ` · el umbral exige ${fmtNumber(need, 0)} (${fmtPercent(
+                      rate * 100,
+                      0,
+                    )})`
+              }.`}{' '}
+          No son predicciones: cada fila aplica una tasa a los puntos que quedan.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -88,6 +102,7 @@ export function StudentScenariosCard({
           <TableHeader>
             <TableRow>
               <TableHead>Escenario</TableHead>
+              <TableHead className="text-right">Tasa</TableHead>
               <TableHead className="text-right">NP2 final</TableHead>
               <TableHead className="text-right">Final</TableHead>
               <TableHead>Resultado</TableHead>
@@ -105,29 +120,28 @@ export function StudentScenariosCard({
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-mono">
-                  <div>{fmtScore(scenario.np2_final)}</div>
-                  {scenario.rate !== null && (
-                    <div className="text-[10px] text-slate-400">
-                      {fmtPercent(scenario.rate * 100, 0)} de lo restante
-                    </div>
-                  )}
+                  {scenario.rate === null
+                    ? '—'
+                    : fmtPercent(scenario.rate * 100, 0)}
+                </TableCell>
+                <TableCell className="text-right font-mono">
+                  {fmtScore(scenario.np2_final)}
                 </TableCell>
                 <TableCell className="text-right font-mono">
                   {fmtScore(scenario.final_grade)}
                 </TableCell>
-                <TableCell>
-                  <div className={resultClass(scenario)}>
-                    {resultLabel(scenario)}
-                  </div>
+                <TableCell className="text-sm text-slate-700">
+                  {resultLabel(scenario)}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <p className="px-4 py-3 text-[11px] text-slate-500">
-          Cada fila supone que el estudiante gana la tasa indicada sobre todos los
-          puntos que aún puede disputar. Si el parcial está abierto, los escenarios
-          son condicionales.
+          Si el segundo parcial sigue abierto, los escenarios son condicionales.
+          El umbral usa el mínimo exacto para 70; conservador y favorable usan los
+          percentiles 25 y 75 de las tasas del grupo; central repite la tasa actual
+          del estudiante.
         </p>
       </CardContent>
     </Card>
@@ -141,9 +155,4 @@ function resultLabel(scenario: ProjectionScenario): string {
     return 'No alcanza';
   }
   return 'Reprobado';
-}
-
-function resultClass(scenario: ProjectionScenario): string {
-  if (scenario.passed === null) return 'text-slate-400';
-  return scenario.passed ? 'text-emerald-700' : 'text-rose-700';
 }

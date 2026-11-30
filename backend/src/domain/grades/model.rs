@@ -190,4 +190,54 @@ impl ParsedGradebook {
         self.official_np(record)
             .unwrap_or_else(|| self.computed_np(record))
     }
+
+    /// ¿El parcial tiene al menos una nota de examen mayor que 0?
+    ///
+    /// Es la señal que usa PNA para considerar cerrado un parcial. Se revisan
+    /// tanto una evaluación llamada «Examen» como el agregado `EXA`, porque
+    /// algunos archivos solo traen el agregado. Un examen con todas las notas
+    /// en 0 sigue pendiente.
+    pub fn has_positive_exam_grade(&self) -> bool {
+        if let Some(index) = self.aggregate_index(AggregateKind::Exa) {
+            let weight_positive = self
+                .aggregates
+                .get(index)
+                .and_then(|column| column.weight_percent)
+                .is_none_or(|weight| weight > 0.0);
+
+            if weight_positive
+                && self.records.iter().any(|record| {
+                    record
+                        .aggregates
+                        .get(index)
+                        .and_then(GradeValue::raw_score)
+                        .is_some_and(|score| score > 0.0)
+                })
+            {
+                return true;
+            }
+        }
+
+        self.evaluations
+            .iter()
+            .enumerate()
+            .filter(|(_, evaluation)| evaluation.name.to_lowercase().contains("examen"))
+            .any(|(index, _)| {
+                self.records.iter().any(|record| {
+                    record
+                        .grades
+                        .get(index)
+                        .and_then(GradeValue::raw_score)
+                        .is_some_and(|score| score > 0.0)
+                })
+            })
+    }
+
+    /// ¿Hay al menos una nota aplicada? Sirve para detectar que un parcial ya
+    /// tiene datos aunque todavía no tenga examen.
+    pub fn has_applied_grades(&self) -> bool {
+        self.records
+            .iter()
+            .any(|record| record.grades.iter().any(GradeValue::is_applied))
+    }
 }

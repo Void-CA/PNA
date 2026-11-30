@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import {
@@ -10,15 +9,11 @@ import {
 } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
-  academicRiskClass,
-  academicRiskLabel,
-  attendanceRightClass,
   attendanceRightFromPct,
   attendanceRightLabel,
   attendanceRightShortLabel,
   attendanceRightText,
   allowedAbsences,
-  type AcademicRisk,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import { evaluationPath } from '@/features/classes/lib/paths';
@@ -30,28 +25,8 @@ import type {
   PartialAnalysis,
   StudentPartialSummary,
 } from '@/features/classes/contracts/gradebook';
-
-export function RiskPill({
-  label,
-  risk,
-  detail,
-}: {
-  label: string;
-  risk: AcademicRisk;
-  detail: string;
-}) {
-  return (
-    <div className={`rounded-lg border px-2.5 py-2 ${academicRiskClass(risk)}`}>
-      <div className="text-[10px] font-bold uppercase tracking-wider">
-        {label}
-      </div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-1">
-        <span className="text-xs font-bold">{academicRiskLabel(risk)}</span>
-        <span className="text-[10px]">{detail}</span>
-      </div>
-    </div>
-  );
-}
+import type { PartialEvaluationAnalytics } from '@/features/classes/contracts/analytics';
+import type { PartialInfo } from '@/features/classes/contracts/class';
 
 export function AttendanceRightRow({
   label,
@@ -69,9 +44,9 @@ export function AttendanceRightRow({
         <span className={`font-mono text-xs font-bold ${attendanceRightText(right)}`}>
           {fmtPercent(pct, 1)}
         </span>
-        <Badge variant="outline" className={attendanceRightClass(right)}>
+        <span className={`text-[10px] font-bold uppercase tracking-wide ${attendanceRightText(right)}`}>
           {attendanceRightShortLabel(right)}
-        </Badge>
+        </span>
       </div>
     </div>
   );
@@ -83,12 +58,16 @@ export function StudentGradesCard({
   title,
   partial,
   student,
+  info,
+  analytics,
 }: {
   classId: string;
   ordinal: 1 | 2;
   title: string;
   partial: PartialAnalysis | null;
   student: StudentPartialSummary | null;
+  info?: PartialInfo | null;
+  analytics?: PartialEvaluationAnalytics | null;
 }) {
   if (!partial || !student) {
     return (
@@ -100,22 +79,40 @@ export function StudentGradesCard({
     );
   }
 
-  const progressLabel =
-    student.status === 'InProgress'
-      ? 'En curso'
-      : `${fmtNumber(student.progress_pct, 0)}%`;
+  const expected = info?.expected_total ?? 100;
+  const knownPending = analytics
+    ? analytics.evaluations.reduce((sum, evaluation, index) => {
+        const grade = student.grades[index];
+        return grade?.status === 'not_recorded' ? sum + evaluation.weight : sum;
+      }, 0)
+    : null;
+  const pending =
+    analytics && analytics.pending_weight !== null && knownPending !== null
+      ? analytics.pending_weight + knownPending
+      : analytics?.pending_weight;
+  const observed =
+    pending !== null && pending !== undefined
+      ? Math.max(0, expected - pending)
+      : analytics?.observed_weight;
+  const closed = info?.status === 'closed';
 
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-[var(--card-pad)] py-3">
-          <div>
-            <div className="text-sm font-bold text-slate-900">{title}</div>
-            <div className="text-[11px] text-slate-500">
-              NP {fmtScore(student.np)} de {fmtScore(partial.class.declared_total)}
-            </div>
+        <div className="border-b border-slate-100 px-[var(--card-pad)] py-3">
+          <div className="text-sm font-bold text-slate-900">{title}</div>
+          <div className="text-[11px] text-slate-500">
+            NP {fmtScore(student.np)} / {fmtScore(expected)}
+            {observed !== undefined && observed !== null && (
+              <> · {fmtNumber(observed, 0)} evaluados</>
+            )}
+            {pending !== undefined && pending !== null && pending > 0 && (
+              <> · {fmtNumber(pending, 0)} pendientes</>
+            )}
           </div>
-          <Badge variant="secondary">{progressLabel}</Badge>
+          <div className="text-[11px] text-slate-400">
+            {closed ? 'Cerrado por examen' : 'En curso (sin examen)'}
+          </div>
         </div>
         <div className="divide-y divide-slate-100">
           {partial.evaluations.map((evaluation, index) => {
@@ -152,6 +149,12 @@ export function StudentGradesCard({
             );
           })}
         </div>
+        {!closed && (
+          <p className="border-t border-slate-100 px-[var(--card-pad)] py-2 text-[11px] text-slate-500">
+            Examen pendiente: el parcial se cierra cuando haya al menos una nota
+            de examen mayor que 0.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -198,9 +201,9 @@ export function StudentAttendanceCard({
             <span className={`font-mono text-sm font-black ${attendanceRightText(right)}`}>
               {fmtPercent(student.pct, 1)}
             </span>
-            <Badge variant="outline" className={attendanceRightClass(right)}>
+            <span className={`text-[10px] font-bold uppercase tracking-wide ${attendanceRightText(right)}`}>
               {attendanceRightLabel(right)}
-            </Badge>
+            </span>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 px-[var(--card-pad)] pt-3">
@@ -208,11 +211,7 @@ export function StudentAttendanceCard({
           <MiniCount label="Ausente" value={student.absent} tone="rose" />
           <MiniCount label="Justificado" value={student.justified} tone="amber" />
         </div>
-        <div className={`mx-[var(--card-pad)] mt-3 rounded-lg px-3 py-2 text-xs ${
-          allowed.remaining >= 0
-            ? 'bg-emerald-50 text-emerald-800'
-            : 'bg-rose-50 text-rose-800'
-        }`}>
+        <div className="mx-[var(--card-pad)] mt-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700">
           {allowed.remaining >= 0
             ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y conservar el ${ATTENDANCE_MIN_PCT}%.`
             : `Superó el límite por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}: no conserva el derecho al ${ATTENDANCE_MIN_PCT}%.`}
