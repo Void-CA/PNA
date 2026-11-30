@@ -1,5 +1,5 @@
-import type { AttendanceState } from '@/features/classes/domain/attendance';
-import type { ClassMetadata } from '@/features/classes/domain/metadata';
+import type { AttendanceState } from '@/features/classes/contracts/attendance';
+import type { ClassMetadata } from '@/features/classes/contracts/metadata';
 
 export interface AttendanceSessionDto {
   id: number;

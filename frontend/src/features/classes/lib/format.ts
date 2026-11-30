@@ -1,8 +1,8 @@
 import { fmtScore } from '@/shared/lib/format';
 
-import type { AttendanceState } from '../domain/attendance';
-import type { GradeValue } from '../domain/gradebook';
-import type { ClassMetadata } from '../domain/metadata';
+import type { AttendanceState } from '../contracts/attendance';
+import type { GradeValue } from '../contracts/gradebook';
+import type { ClassMetadata } from '../contracts/metadata';
 
 export function gradeValueScore(value: GradeValue | null | undefined): number | null {
   if (!value) {

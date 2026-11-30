@@ -5,7 +5,7 @@ import { saveCsv, savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import { median, stdDev } from '@/shared/lib/metrics';
 
-import type { CourseAnalysis } from '@/features/classes/domain/course';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   classTitle,
   gradeValueScore,

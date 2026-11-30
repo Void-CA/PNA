@@ -34,7 +34,7 @@ import {
   restartApp,
   stageRestore,
 } from './api';
-import type { AppInfo, BackupInfo } from './types';
+import type { AppInfo, BackupInfo } from './contracts';
 
 export function SettingsView() {
   const toast = useToast();

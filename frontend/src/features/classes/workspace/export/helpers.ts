@@ -3,9 +3,9 @@ import { jsPDF } from 'jspdf';
 import { safeName } from '@/shared/lib/fileExport';
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
 
-import type { AttendanceState } from '@/features/classes/domain/attendance';
-import type { CourseAnalysis } from '@/features/classes/domain/course';
-import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
+import type { AttendanceState } from '@/features/classes/contracts/attendance';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import { attendanceSymbol } from '@/features/classes/lib/format';
 import {
   academicRiskFromFinal,
@@ -32,20 +32,6 @@ export function baseName(course: CourseAnalysis): string {
       .filter(Boolean)
       .join('_'),
   );
-}
-
-export function combinedAttendance(course: CourseAnalysis): number | null {
-  let present = 0;
-  let recorded = 0;
-  for (const analysis of [course.attendance1, course.attendance2]) {
-    if (!analysis) continue;
-    for (const student of analysis.students) {
-      present += student.present;
-      recorded +=
-        student.present + student.absent + student.justified + student.other;
-    }
-  }
-  return recorded > 0 ? (present / recorded) * 100 : null;
 }
 
 export function attendancePctFor(

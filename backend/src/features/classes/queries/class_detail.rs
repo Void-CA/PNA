@@ -3,9 +3,9 @@ use sqlx::{Row, SqlitePool};
 use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
 use crate::domain::CourseAnalysis;
+use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::ClassDetail;
 
-use super::attendance::load_attendance;
 use super::gradebook::load_gradebook;
 use super::imports::load_imports;
 use super::partials::load_partials;

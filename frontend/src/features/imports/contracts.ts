@@ -1,5 +1,5 @@
-import type { CourseAnalysis } from '@/features/classes/domain/course';
-import type { ClassMetadata, ParseWarning } from '@/features/classes/domain/metadata';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type { ClassMetadata, ParseWarning } from '@/features/classes/contracts/metadata';
 
 export interface ExistingImportInfo {
   import_id: number;

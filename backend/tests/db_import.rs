@@ -178,7 +178,22 @@ async fn imports_and_reloads_a_full_class() {
     assert_eq!(classes.len(), 1);
     assert_eq!(classes[0].student_count, 31);
     assert_eq!(classes[0].partial_count, 2);
-    assert!(classes[0].average_final.is_some());
+
+    let finals = imported
+        .course
+        .students
+        .iter()
+        .filter_map(|student| student.final_grade)
+        .collect::<Vec<_>>();
+    let expected_average = finals.iter().sum::<f64>() / finals.len() as f64;
+    assert!(
+        (classes[0].average_final.unwrap() - expected_average).abs() < 1e-9,
+        "la lista debe usar la misma nota final que el detalle"
+    );
+    assert_eq!(
+        classes[0].approved_count,
+        imported.course.class.approved_count as i64
+    );
 
     let detail = load_course(&pool, imported.class_group_id.unwrap())
         .await

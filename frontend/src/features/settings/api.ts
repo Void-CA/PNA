@@ -3,7 +3,7 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { pickFile } from '@/shared/api/dialogs';
 import { call } from '@/shared/api/invoke';
 
-import type { AppInfo, BackupInfo } from './types';
+import type { AppInfo, BackupInfo } from './contracts';
 
 export function getAppInfo(): Promise<AppInfo> {
   return call<AppInfo>('get_app_info');

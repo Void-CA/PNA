@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
 use sqlx::{Row, SqlitePool};
 
 use crate::app::error::AppResult;
+use crate::domain::{PASSING_SCORE, final_grade};
 use crate::features::classes::dto::ClassListItem;
 
 pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<ClassListItem>> {
@@ -32,47 +35,80 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
     );
 
     let rows = sqlx::query(&sql).fetch_all(pool).await?;
+
+    // Notas por clase y matrícula. La nota final se calcula en el dominio para
+    // que la lista use exactamente la misma regla que el detalle de la clase.
+    let grade_rows = sqlx::query(
+        "SELECT e.class_group_id, e.id AS enrollment_id, pr.np \
+         FROM enrollments e \
+         JOIN partial_results pr ON pr.enrollment_id = e.id \
+         WHERE pr.np IS NOT NULL",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let mut nps: HashMap<(i64, i64), Vec<f64>> = HashMap::new();
+    for row in grade_rows {
+        let key = (
+            row.try_get::<i64, _>("class_group_id")?,
+            row.try_get::<i64, _>("enrollment_id")?,
+        );
+        nps.entry(key).or_default().push(row.try_get("np")?);
+    }
+
+    let mut finals_by_class: HashMap<i64, Vec<f64>> = HashMap::new();
+    for ((class_group_id, _), values) in &nps {
+        if values.len() != 2 {
+            continue;
+        }
+        finals_by_class
+            .entry(*class_group_id)
+            .or_default()
+            .push(final_grade(values[0], values[1]));
+    }
+
+    // Asistencia agregada por clase. `other` cuenta como registrada, igual que
+    // en `AttendanceAnalysis`; `not_recorded` queda fuera del denominador.
+    let attendance_rows = sqlx::query(
+        "SELECT e.class_group_id, \
+                SUM(CASE WHEN ar.state = 'present' THEN 1 ELSE 0 END) AS present, \
+                SUM(CASE WHEN ar.state != 'not_recorded' THEN 1 ELSE 0 END) AS recorded \
+         FROM attendance_records ar \
+         JOIN enrollments e ON e.id = ar.enrollment_id \
+         GROUP BY e.class_group_id",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let attendance_pct_by_class: HashMap<i64, Option<f64>> = attendance_rows
+        .into_iter()
+        .map(|row| {
+            let class_group_id: i64 = row.try_get("class_group_id")?;
+            let present: i64 = row.try_get("present")?;
+            let recorded: i64 = row.try_get("recorded")?;
+            let pct = if recorded > 0 {
+                Some(present as f64 / recorded as f64 * 100.0)
+            } else {
+                None
+            };
+            Ok((class_group_id, pct))
+        })
+        .collect::<AppResult<HashMap<_, _>>>()?;
+
     let mut items = Vec::new();
 
     for row in rows {
         let class_group_id: i64 = row.try_get("id")?;
-
-        let average_final: Option<f64> = sqlx::query_scalar(
-            "SELECT AVG(final) FROM ( \
-                SELECT e.id, AVG(pr.np) AS final \
-                FROM enrollments e \
-                JOIN partial_results pr ON pr.enrollment_id = e.id \
-                WHERE e.class_group_id = ? AND pr.np IS NOT NULL \
-                GROUP BY e.id \
-             )",
-        )
-        .bind(class_group_id)
-        .fetch_one(pool)
-        .await?;
-
-        let approved_count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ( \
-                SELECT e.id \
-                FROM enrollments e \
-                JOIN partial_results pr ON pr.enrollment_id = e.id \
-                WHERE e.class_group_id = ? AND pr.np IS NOT NULL \
-                GROUP BY e.id \
-                HAVING AVG(pr.np) >= 70 \
-             )",
-        )
-        .bind(class_group_id)
-        .fetch_one(pool)
-        .await?;
-
-        let attendance_pct: Option<f64> = sqlx::query_scalar(
-            "SELECT SUM(CASE WHEN ar.state = 'present' THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0) \
-             FROM attendance_records ar \
-             JOIN enrollments e ON e.id = ar.enrollment_id \
-             WHERE e.class_group_id = ? AND ar.state IN ('present', 'absent', 'justified')",
-        )
-        .bind(class_group_id)
-        .fetch_one(pool)
-        .await?;
+        let finals = finals_by_class.get(&class_group_id);
+        let average_final = finals.map(|values| values.iter().sum::<f64>() / values.len() as f64);
+        let approved_count = finals
+            .map(|values| {
+                values
+                    .iter()
+                    .filter(|grade| **grade >= PASSING_SCORE)
+                    .count() as i64
+            })
+            .unwrap_or(0);
 
         let archived_at: Option<i64> = row.try_get("archived_at")?;
 
@@ -88,7 +124,10 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
             partial_count: row.try_get("partial_count")?,
             average_final,
             approved_count,
-            attendance_pct,
+            attendance_pct: attendance_pct_by_class
+                .get(&class_group_id)
+                .copied()
+                .flatten(),
             last_import_at: row.try_get("last_import_at")?,
             last_opened_at: row.try_get("last_opened_at")?,
             pinned: row.try_get::<i64, _>("pinned")? != 0,

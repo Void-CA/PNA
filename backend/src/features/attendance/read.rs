@@ -6,8 +6,7 @@ use crate::app::error::AppResult;
 use crate::db::mapping::{looks_like_iso_date, state_from_db};
 use crate::db::metadata::metadata_for_partial;
 use crate::domain::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
-
-use super::enrollments::load_enrollments;
+use crate::features::classes::queries::enrollments::load_enrollments;
 
 pub async fn load_attendance(
     pool: &SqlitePool,

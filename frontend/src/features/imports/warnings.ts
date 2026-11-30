@@ -1,4 +1,4 @@
-import type { ParseWarning } from '@/features/classes/domain/metadata';
+import type { ParseWarning } from '@/features/classes/contracts/metadata';
 
 const FRIENDLY: Record<string, string> = {
   unclassified_column: 'Encontramos una columna que no reconocemos; no se usará.',

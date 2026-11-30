@@ -4,7 +4,7 @@ import autoTable from 'jspdf-autotable';
 import { savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
-import type { CourseAnalysis } from '@/features/classes/domain/course';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import { classTitle, gradeValueText } from '@/features/classes/lib/format';
 import {
   academicRiskFromFinal,

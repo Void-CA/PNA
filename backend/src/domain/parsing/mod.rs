@@ -22,13 +22,49 @@ pub enum SheetKind {
     Attendance,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ParsedSheet {
-    pub kind: SheetKind,
-    pub metadata: ClassMetadata,
-    pub gradebook: Option<ParsedGradebook>,
-    pub attendance: Option<ParsedAttendance>,
-    pub warnings: Vec<ParseWarning>,
+/// Resultado del parseo de un archivo. El tipo de hoja y su contenido viajan
+/// juntos, de modo que no exista un estado con `kind` y contenido incompatibles.
+#[derive(Debug, Clone)]
+pub enum ParsedSheet {
+    Grades(ParsedGradebook),
+    Attendance(ParsedAttendance),
+}
+
+impl ParsedSheet {
+    pub fn kind(&self) -> SheetKind {
+        match self {
+            ParsedSheet::Grades(_) => SheetKind::Grades,
+            ParsedSheet::Attendance(_) => SheetKind::Attendance,
+        }
+    }
+
+    pub fn metadata(&self) -> &ClassMetadata {
+        match self {
+            ParsedSheet::Grades(gradebook) => &gradebook.metadata,
+            ParsedSheet::Attendance(attendance) => &attendance.metadata,
+        }
+    }
+
+    pub fn warnings(&self) -> &[ParseWarning] {
+        match self {
+            ParsedSheet::Grades(gradebook) => &gradebook.warnings,
+            ParsedSheet::Attendance(attendance) => &attendance.warnings,
+        }
+    }
+
+    pub fn gradebook(&self) -> Option<&ParsedGradebook> {
+        match self {
+            ParsedSheet::Grades(gradebook) => Some(gradebook),
+            ParsedSheet::Attendance(_) => None,
+        }
+    }
+
+    pub fn attendance(&self) -> Option<&ParsedAttendance> {
+        match self {
+            ParsedSheet::Grades(_) => None,
+            ParsedSheet::Attendance(attendance) => Some(attendance),
+        }
+    }
 }
 
 /// Detecta el tipo de archivo y lo parsea en una sola pasada.
@@ -37,23 +73,11 @@ pub fn detect_and_parse(bytes: &[u8]) -> Result<ParsedSheet, EngineError> {
 
     if looks_like_attendance_sheet(&sheet) {
         let attendance = crate::domain::attendance::parser::parse_attendance_sheet(&sheet)?;
-        return Ok(ParsedSheet {
-            kind: SheetKind::Attendance,
-            metadata: attendance.metadata.clone(),
-            gradebook: None,
-            warnings: attendance.warnings.clone(),
-            attendance: Some(attendance),
-        });
+        return Ok(ParsedSheet::Attendance(attendance));
     }
 
     let gradebook = crate::domain::grades::parser::parse_gradebook_sheet(&sheet)?;
-    Ok(ParsedSheet {
-        kind: SheetKind::Grades,
-        metadata: gradebook.metadata.clone(),
-        warnings: gradebook.warnings.clone(),
-        gradebook: Some(gradebook),
-        attendance: None,
-    })
+    Ok(ParsedSheet::Grades(gradebook))
 }
 
 pub fn parse_gradebook(bytes: &[u8]) -> Result<ParsedGradebook, EngineError> {

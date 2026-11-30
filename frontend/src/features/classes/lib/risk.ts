@@ -1,4 +1,4 @@
-import type { AcademicStatus } from '../domain/gradebook';
+import type { AcademicStatus } from '../contracts/gradebook';
 
 /** Nota mínima del curso y de cada banda de riesgo académico. */
 export const PASSING_SCORE = 70;
@@ -157,6 +157,18 @@ export function academicRiskBorder(risk: AcademicRisk): string {
     case 'no_data':
       return 'border-l-slate-300';
   }
+}
+
+export function allowedAbsences(
+  present: number,
+  absent: number,
+  justified: number,
+  other: number,
+): { allowed: number; remaining: number; current: number } {
+  const recorded = present + absent + justified + other;
+  const allowed = Math.floor(recorded * ((100 - ATTENDANCE_MIN_PCT) / 100));
+  const current = absent + justified + other;
+  return { allowed, remaining: allowed - current, current };
 }
 
 export function attendanceRightFromPct(

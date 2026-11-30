@@ -17,11 +17,11 @@ import {
   clearQuickCheck,
   readQuickCheck,
 } from '@/features/imports/quickCheck';
-import type { ImportAssignment } from '@/features/imports/types';
-import type { ClassDetail } from '../domain/class';
-import type { CourseAnalysis } from '../domain/course';
-import type { ClassMetadata } from '../domain/metadata';
-import type { PartialSelection } from '../types';
+import type { ImportAssignment } from '@/features/imports/contracts';
+import type { ClassDetail } from '../contracts/class';
+import type { CourseAnalysis } from '../contracts/course';
+import type { ClassMetadata } from '../contracts/metadata';
+import type { PartialSelection } from '../contracts/selection';
 
 interface ClassDataContextValue {
   classId: string;

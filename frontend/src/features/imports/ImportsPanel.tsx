@@ -13,9 +13,9 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtDate } from '@/shared/lib/format';
-import type { ClassDetail } from '@/features/classes/domain/class';
+import type { ClassDetail } from '@/features/classes/contracts/class';
 import { partialLabel } from '@/features/classes/lib/format';
-import type { ImportAssignment } from './types';
+import type { ImportAssignment } from './contracts';
 
 interface ImportsPanelProps {
   detail: ClassDetail | null;

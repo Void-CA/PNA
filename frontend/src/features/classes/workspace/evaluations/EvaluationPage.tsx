@@ -49,7 +49,7 @@ import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import { classTitle, gradeValueScore, gradeValueText } from '@/features/classes/lib/format';
 import { mean, median, stdDev } from '@/shared/lib/metrics';
 import { classOverviewPath, studentPath } from '@/features/classes/lib/paths';
-import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
+import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 
 export function EvaluationPage() {
   const { evaluationId = '' } = useParams();

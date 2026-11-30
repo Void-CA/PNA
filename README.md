@@ -54,6 +54,7 @@ pnpm install              # instala frontend y CLI de Tauri
 pnpm dev                  # inicia la app en modo desarrollo
 pnpm build                # genera el instalador
 pnpm frontend:build       # compila solo el frontend
+pnpm frontend:test        # pruebas de lógica del frontend (Vitest)
 pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 ```
 
@@ -79,6 +80,7 @@ Los archivos importados se copian a `imports/` dentro de esa carpeta. Los respal
 
 ```bash
 pnpm backend:test
+pnpm frontend:test
 ```
 
-Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias.
+Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias. Las pruebas del frontend cubren las reglas de riesgo/asistencia y el cálculo de la hoja de asistencia.

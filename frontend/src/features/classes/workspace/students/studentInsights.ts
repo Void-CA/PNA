@@ -1,0 +1,134 @@
+import { gradeValueScore, needsLabel } from '@/features/classes/lib/format';
+import { PASSING_SCORE } from '@/features/classes/lib/risk';
+import { fmtNumber, fmtScore } from '@/shared/lib/format';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type { StudentProgressPoint } from './StudentProgressChart';
+
+export function buildProgress(
+  course: CourseAnalysis,
+  carnet: string,
+): StudentProgressPoint[] {
+  const points: StudentProgressPoint[] = [];
+  for (const [ordinal, partial] of [
+    [1, course.partial1],
+    [2, course.partial2],
+  ] as const) {
+    if (!partial) continue;
+    const student = partial.students.find((item) => item.carnet === carnet);
+    if (!student) continue;
+    partial.evaluations.forEach((evaluation, index) => {
+      if (!evaluation.applied) return;
+      const score = gradeValueScore(student.grades[index]);
+      if (score === null) return;
+      const max = evaluation.max_score ?? 100;
+      points.push({
+        label: `P${ordinal} · ${shortName(evaluation.name)}`,
+        partial: ordinal,
+        score: max > 0 ? (score / max) * 100 : 0,
+        classAverage:
+          evaluation.average !== null && max > 0
+            ? (evaluation.average / max) * 100
+            : null,
+      });
+    });
+  }
+  return points;
+}
+
+export function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
+  const items: {
+    id: string;
+    name: string;
+    pct: number;
+    partial: 1 | 2;
+  }[] = [];
+  let missing = 0;
+
+  for (const [ordinal, partial] of [
+    [1, course.partial1],
+    [2, course.partial2],
+  ] as const) {
+    if (!partial) continue;
+    const student = partial.students.find((item) => item.carnet === carnet);
+    if (!student) continue;
+    partial.evaluations.forEach((evaluation, index) => {
+      if (!evaluation.applied) return;
+      const score = gradeValueScore(student.grades[index]);
+      const max = evaluation.max_score;
+      if (score === null) {
+        missing += 1;
+        return;
+      }
+      const denominator = max && max > 0 ? max : 100;
+      items.push({
+        id: evaluation.id,
+        name: `P${ordinal} · ${evaluation.name}`,
+        pct: (score / denominator) * 100,
+        partial: ordinal,
+      });
+    });
+  }
+
+  const best = items.reduce<(typeof items)[number] | null>(
+    (current, item) => (!current || item.pct > current.pct ? item : current),
+    null,
+  );
+  const worst = items.reduce<(typeof items)[number] | null>(
+    (current, item) => (!current || item.pct < current.pct ? item : current),
+    null,
+  );
+
+  return { best, worst, missing };
+}
+
+export function buildGoal(student: CourseAnalysis['students'][number]) {
+  if (student.final_grade !== null) {
+    const approved = student.final_grade >= PASSING_SCORE;
+    return {
+      value: fmtScore(student.final_grade),
+      label: approved ? 'Aprobado' : 'Reprobado',
+      badge: approved ? ('success' as const) : ('destructive' as const),
+      hint: approved
+        ? `La nota final alcanzó el mínimo de ${PASSING_SCORE}. La asistencia se revisa aparte.`
+        : `La nota final no alcanzó el mínimo de ${PASSING_SCORE}. La asistencia se revisa aparte.`,
+      margin: null,
+      border: approved ? 'border-l-emerald-500' : 'border-l-rose-500',
+    };
+  }
+
+  if (student.np1 !== null) {
+    if (!student.mathematically_possible) {
+      return {
+        value: '—',
+        label: 'No alcanza',
+        badge: 'destructive' as const,
+        hint: `Con la fórmula oficial, necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el P2 y el máximo es 100. Esto no cambia el riesgo del parcial.`,
+        margin: 0,
+        border: 'border-l-rose-500',
+      };
+    }
+
+    const needed = student.points_needed_in_p2 ?? 0;
+    return {
+      value: needsLabel(needed),
+      label: 'Para el P2',
+      badge: 'warning' as const,
+      hint: `Con ${fmtScore(student.np1)} en el P1, necesita ${fmtNumber(needed, 0)} puntos en el P2 para llegar a ${PASSING_SCORE}. La nota final es el promedio de ambos parciales.`,
+      margin: 100 - needed,
+      border: 'border-l-amber-500',
+    };
+  }
+
+  return {
+    value: '—',
+    label: 'Sin notas',
+    badge: 'secondary' as const,
+    hint: 'Todavía no hay notas de parcial para calcular la meta.',
+    margin: null,
+    border: 'border-l-slate-300',
+  };
+}
+
+function shortName(name: string): string {
+  return name.length > 12 ? `${name.slice(0, 10)}…` : name;
+}

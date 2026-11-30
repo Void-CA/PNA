@@ -1,7 +1,7 @@
 import { pickFiles } from '@/shared/api/dialogs';
 import { call } from '@/shared/api/invoke';
 
-import type { CommitImportInput, ImportPreview, ImportResult } from './types';
+import type { CommitImportInput, ImportPreview, ImportResult } from './contracts';
 
 export function previewImport(paths: string[]): Promise<ImportPreview> {
   return call<ImportPreview>('preview_import', { paths });

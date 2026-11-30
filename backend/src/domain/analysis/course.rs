@@ -1,0 +1,285 @@
+use serde::{Deserialize, Serialize};
+
+use crate::domain::attendance::model::ParsedAttendance;
+use crate::domain::grades::model::ParsedGradebook;
+use crate::domain::grades::rules::{
+    AcademicStatus, PASSING_SCORE, course_status, final_grade, mathematically_possible,
+    points_needed_in_p2,
+};
+use crate::domain::parsing::metadata::ClassMetadata;
+
+use super::attendance::AttendanceAnalysis;
+use super::partial::{PartialAnalysis, StudentPartialSummary};
+use super::stats::mean;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseStudentSummary {
+    pub carnet: String,
+    pub name: String,
+    pub program: Option<String>,
+    pub np1: Option<f64>,
+    pub np2: Option<f64>,
+    pub final_grade: Option<f64>,
+    pub passed: Option<bool>,
+    pub points_needed_in_p2: Option<f64>,
+    pub mathematically_possible: Option<bool>,
+    pub status: AcademicStatus,
+    pub official_final: Option<f64>,
+    pub attendance_pct: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseClassSummary {
+    pub student_count: usize,
+    pub partial1_students: usize,
+    pub partial2_students: usize,
+    pub approved_count: usize,
+    pub failed_count: usize,
+    pub in_progress_count: usize,
+    pub average_final: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseAnalysis {
+    pub metadata: ClassMetadata,
+    pub partial1: Option<PartialAnalysis>,
+    pub partial2: Option<PartialAnalysis>,
+    pub attendance1: Option<AttendanceAnalysis>,
+    pub attendance2: Option<AttendanceAnalysis>,
+    pub students: Vec<CourseStudentSummary>,
+    pub class: CourseClassSummary,
+}
+
+impl CourseAnalysis {
+    pub fn build(
+        partial1: Option<&ParsedGradebook>,
+        partial2: Option<&ParsedGradebook>,
+        attendance1: Option<&ParsedAttendance>,
+        attendance2: Option<&ParsedAttendance>,
+    ) -> Self {
+        let analysis1 = partial1.map(PartialAnalysis::from);
+        let analysis2 = partial2.map(PartialAnalysis::from);
+        let attendance_analysis1 = attendance1.map(AttendanceAnalysis::from);
+        let attendance_analysis2 = attendance2.map(AttendanceAnalysis::from);
+
+        let metadata = partial1
+            .map(|partial| partial.metadata.clone())
+            .or_else(|| partial2.map(|partial| partial.metadata.clone()))
+            .or_else(|| attendance1.map(|attendance| attendance.metadata.clone()))
+            .or_else(|| attendance2.map(|attendance| attendance.metadata.clone()))
+            .unwrap_or_default();
+
+        let mut students: Vec<CourseStudentSummary> = Vec::new();
+
+        for analysis in [analysis1.as_ref(), analysis2.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            for student in &analysis.students {
+                upsert_course_student(
+                    &mut students,
+                    &student.carnet,
+                    &student.name,
+                    student.program.clone(),
+                );
+            }
+        }
+
+        for analysis in [attendance_analysis1.as_ref(), attendance_analysis2.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            for student in &analysis.students {
+                upsert_course_student(
+                    &mut students,
+                    &student.carnet,
+                    &student.name,
+                    student.program.clone(),
+                );
+            }
+        }
+
+        for student in &mut students {
+            let first = analysis1
+                .as_ref()
+                .and_then(|analysis| find_student(&analysis.students, &student.carnet));
+            let second = analysis2
+                .as_ref()
+                .and_then(|analysis| find_student(&analysis.students, &student.carnet));
+
+            if let Some(first) = first {
+                student.np1 = Some(first.np);
+                student.official_final = first.official_final;
+            }
+            if let Some(second) = second {
+                student.np2 = Some(second.np);
+            }
+
+            student.final_grade = match (student.np1, student.np2) {
+                (Some(np1), Some(np2)) => Some(final_grade(np1, np2)),
+                _ => None,
+            };
+            student.passed = student.final_grade.map(|grade| grade >= PASSING_SCORE);
+            student.points_needed_in_p2 = student.np1.map(points_needed_in_p2);
+            student.mathematically_possible = student.np1.map(mathematically_possible);
+            student.status = match (student.np1, student.np2) {
+                (Some(np1), Some(np2)) => course_status(
+                    Some(np1),
+                    Some(np2),
+                    analysis1
+                        .as_ref()
+                        .map(|analysis| analysis.class.declared_total)
+                        .unwrap_or(0.0),
+                    analysis2
+                        .as_ref()
+                        .map(|analysis| analysis.class.declared_total)
+                        .unwrap_or(0.0),
+                ),
+                (Some(np1), None) => course_status(
+                    Some(np1),
+                    None,
+                    analysis1
+                        .as_ref()
+                        .map(|analysis| analysis.class.declared_total)
+                        .unwrap_or(0.0),
+                    0.0,
+                ),
+                (None, Some(np2)) => course_status(
+                    None,
+                    Some(np2),
+                    0.0,
+                    analysis2
+                        .as_ref()
+                        .map(|analysis| analysis.class.declared_total)
+                        .unwrap_or(0.0),
+                ),
+                (None, None) => AcademicStatus::InProgress,
+            };
+
+            student.attendance_pct = combined_attendance(
+                attendance_analysis1.as_ref(),
+                attendance_analysis2.as_ref(),
+                &student.carnet,
+            );
+        }
+
+        students.sort_by(|a, b| {
+            b.final_grade
+                .unwrap_or(-1.0)
+                .partial_cmp(&a.final_grade.unwrap_or(-1.0))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        let finals = students
+            .iter()
+            .filter_map(|student| student.final_grade)
+            .collect::<Vec<_>>();
+
+        let class = CourseClassSummary {
+            student_count: students.len(),
+            partial1_students: analysis1
+                .as_ref()
+                .map(|analysis| analysis.students.len())
+                .unwrap_or(0),
+            partial2_students: analysis2
+                .as_ref()
+                .map(|analysis| analysis.students.len())
+                .unwrap_or(0),
+            approved_count: students
+                .iter()
+                .filter(|student| student.passed == Some(true))
+                .count(),
+            failed_count: students
+                .iter()
+                .filter(|student| student.passed == Some(false))
+                .count(),
+            in_progress_count: students
+                .iter()
+                .filter(|student| student.final_grade.is_none())
+                .count(),
+            average_final: mean(&finals),
+        };
+
+        Self {
+            metadata,
+            partial1: analysis1,
+            partial2: analysis2,
+            attendance1: attendance_analysis1,
+            attendance2: attendance_analysis2,
+            students,
+            class,
+        }
+    }
+}
+
+fn upsert_course_student(
+    students: &mut Vec<CourseStudentSummary>,
+    carnet: &str,
+    name: &str,
+    program: Option<String>,
+) {
+    if let Some(student) = find_student_mut(students, carnet) {
+        if student.name.is_empty() && !name.is_empty() {
+            student.name = name.to_string();
+        }
+        if student.program.is_none() {
+            student.program = program;
+        }
+        return;
+    }
+
+    students.push(CourseStudentSummary {
+        carnet: carnet.to_string(),
+        name: name.to_string(),
+        program,
+        np1: None,
+        np2: None,
+        final_grade: None,
+        passed: None,
+        points_needed_in_p2: None,
+        mathematically_possible: None,
+        status: AcademicStatus::InProgress,
+        official_final: None,
+        attendance_pct: None,
+    });
+}
+
+fn find_student<'a>(
+    students: &'a [StudentPartialSummary],
+    carnet: &str,
+) -> Option<&'a StudentPartialSummary> {
+    students.iter().find(|student| student.carnet == carnet)
+}
+
+fn find_student_mut<'a>(
+    students: &'a mut [CourseStudentSummary],
+    carnet: &str,
+) -> Option<&'a mut CourseStudentSummary> {
+    students.iter_mut().find(|student| student.carnet == carnet)
+}
+
+fn combined_attendance(
+    first: Option<&AttendanceAnalysis>,
+    second: Option<&AttendanceAnalysis>,
+    carnet: &str,
+) -> Option<f64> {
+    let mut present = 0;
+    let mut recorded = 0;
+
+    for analysis in [first, second].into_iter().flatten() {
+        if let Some(student) = analysis
+            .students
+            .iter()
+            .find(|student| student.carnet == carnet)
+        {
+            present += student.present;
+            recorded += student.present + student.absent + student.justified + student.other;
+        }
+    }
+
+    if recorded > 0 {
+        Some(present as f64 / recorded as f64 * 100.0)
+    } else {
+        None
+    }
+}

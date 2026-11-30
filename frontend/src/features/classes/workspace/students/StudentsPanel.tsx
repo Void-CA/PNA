@@ -28,8 +28,8 @@ import {
   type AcademicRisk,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
-import type { CourseAnalysis, CourseStudentSummary } from '@/features/classes/domain/course';
-import type { PartialSelection } from '../../types';
+import type { CourseAnalysis, CourseStudentSummary } from '@/features/classes/contracts/course';
+import type { PartialSelection } from '../../contracts/selection';
 
 interface StudentsPanelProps {
   course: CourseAnalysis;

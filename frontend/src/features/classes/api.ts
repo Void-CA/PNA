@@ -1,7 +1,7 @@
 import { call } from '@/shared/api/invoke';
 
-import type { ClassDetail, ClassListItem } from './domain/class';
-import type { ClassScope } from './types';
+import type { ClassDetail, ClassListItem } from './contracts/class';
+import type { ClassScope } from './contracts/selection';
 
 export function listClasses(scope: ClassScope = 'active'): Promise<ClassListItem[]> {
   return call<ClassListItem[]>('list_classes', { scope });

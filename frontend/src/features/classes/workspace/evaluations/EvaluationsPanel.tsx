@@ -22,7 +22,7 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
-import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/domain/gradebook';
+import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;

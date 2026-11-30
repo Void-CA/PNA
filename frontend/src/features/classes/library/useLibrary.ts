@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { listClasses } from '../api';
-import type { ClassListItem } from '../domain/class';
-import type { ClassScope } from '../types';
+import type { ClassListItem } from '../contracts/class';
+import type { ClassScope } from '../contracts/selection';
 
 export function useLibrary(scope: ClassScope) {
   const [classes, setClasses] = useState<ClassListItem[]>([]);

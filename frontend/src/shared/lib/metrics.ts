@@ -62,19 +62,6 @@ export function pearson(
   return { r: numerator / denominator, n: pairs.length };
 }
 
-export function allowedAbsences(
-  present: number,
-  absent: number,
-  justified: number,
-  other: number,
-): { allowed: number; remaining: number; current: number } {
-  const recorded = present + absent + justified + other;
-  // El derecho a examen se conserva con 80% de asistencia por parcial.
-  const allowed = Math.floor(recorded * 0.2);
-  const current = absent + justified + other;
-  return { allowed, remaining: allowed - current, current };
-}
-
 export function formatDelta(delta: number | null): string {
   if (delta === null) return '—';
   const rounded = Number(delta.toFixed(1));

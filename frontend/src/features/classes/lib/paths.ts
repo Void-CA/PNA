@@ -1,4 +1,4 @@
-import type { PartialSelection } from '../types';
+import type { PartialSelection } from '../contracts/selection';
 
 type ParamValue = string | number | null | undefined;
 

@@ -15,7 +15,7 @@ import {
   exportClassPdf,
   exportPartialCsv,
 } from './classExports';
-import type { CourseAnalysis } from '@/features/classes/domain/course';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
 
 interface ExportMenuProps {
   course: CourseAnalysis;

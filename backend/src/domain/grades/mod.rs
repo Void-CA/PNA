@@ -4,9 +4,9 @@ pub mod rules;
 
 pub use model::{
     AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, MaxScoreSource,
-    ParseWarning, ParsedGradebook, parse_cell,
+    ParseWarning, ParsedGradebook,
 };
-pub use parser::{parse_gradebook, parse_gradebook_sheet};
+pub use parser::{parse_cell, parse_gradebook, parse_gradebook_sheet};
 pub use rules::{
     AcademicStatus, PASSING_SCORE, course_status, final_grade, final_passed,
     mathematically_possible, partial_status, points_needed_in_p2,

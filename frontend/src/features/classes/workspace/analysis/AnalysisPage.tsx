@@ -40,7 +40,7 @@ import {
 } from '@/features/classes/lib/paths';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import { mean, pearson } from '@/shared/lib/metrics';
-import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
+import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 
 export function AnalysisPage() {
   const { course, classId, selectedPartial } = useClassData();

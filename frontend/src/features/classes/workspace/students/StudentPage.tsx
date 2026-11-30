@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
 import {
-  Link,
   useLocation,
   useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom';
 import {
-  ArrowUpRight,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
@@ -26,18 +24,12 @@ import { Progress } from '@/shared/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { StatCard } from '@/shared/components/StatCard';
-import { StudentProgressChart, type StudentProgressPoint } from '@/features/classes/workspace/students/StudentProgressChart';
+import { StudentProgressChart } from '@/features/classes/workspace/students/StudentProgressChart';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { useToast } from '@/shared/context/ToastContext';
 import { exportStudentPdf } from './export';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
-import {
-  attendanceSymbol,
-  classTitle,
-  gradeValueScore,
-  gradeValueText,
-  needsLabel,
-} from '@/features/classes/lib/format';
+import { classTitle } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
   academicRiskBorder,
@@ -46,22 +38,22 @@ import {
   academicRiskFromPercent,
   academicRiskLabel,
   academicRiskText,
-  attendanceRightClass,
   attendanceRightFromPct,
-  attendanceRightLabel,
-  attendanceRightShortLabel,
-  attendanceRightText,
-  type AcademicRisk,
-  type AttendanceRight,
 } from '@/features/classes/lib/risk';
-import { allowedAbsences, formatDelta, percentileOf } from '@/shared/lib/metrics';
+import { formatDelta, percentileOf } from '@/shared/lib/metrics';
+import { evaluationPath, studentsPath } from '@/features/classes/lib/paths';
 import {
-  evaluationPath,
-  studentsPath,
-} from '@/features/classes/lib/paths';
-import type { AttendanceAnalysis, AttendanceStudentSummary } from '@/features/classes/domain/attendance';
-import type { CourseAnalysis } from '@/features/classes/domain/course';
-import type { PartialAnalysis, StudentPartialSummary } from '@/features/classes/domain/gradebook';
+  AttendanceRightRow,
+  RiskPill,
+  StudentAttendanceCard,
+  StudentGradesCard,
+} from './StudentCards';
+import { InsightRow, riskTone } from './StudentInsightRow';
+import {
+  buildGoal,
+  buildProgress,
+  collectEvaluationStats,
+} from './studentInsights';
 
 type StudentTab = 'summary' | 'grades' | 'attendance';
 
@@ -568,428 +560,4 @@ export function StudentPage() {
       </Tabs>
     </div>
   );
-}
-
-function RiskPill({
-  label,
-  risk,
-  detail,
-}: {
-  label: string;
-  risk: AcademicRisk;
-  detail: string;
-}) {
-  return (
-    <div className={`rounded-lg border px-2.5 py-2 ${academicRiskClass(risk)}`}>
-      <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
-        {label}
-      </div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-1">
-        <span className="text-xs font-bold">{academicRiskLabel(risk)}</span>
-        <span className="text-[10px] opacity-70">{detail}</span>
-      </div>
-    </div>
-  );
-}
-
-function AttendanceRightRow({
-  label,
-  pct,
-  right,
-}: {
-  label: string;
-  pct: number | null | undefined;
-  right: AttendanceRight;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-2">
-      <span className="text-xs font-semibold text-slate-600">{label}</span>
-      <div className="flex items-center gap-2">
-        <span className={`font-mono text-xs font-bold ${attendanceRightText(right)}`}>
-          {fmtPercent(pct, 1)}
-        </span>
-        <Badge variant="outline" className={attendanceRightClass(right)}>
-          {attendanceRightShortLabel(right)}
-        </Badge>
-      </div>
-    </div>
-  );
-}
-
-function buildProgress(course: CourseAnalysis, carnet: string): StudentProgressPoint[] {
-  const points: StudentProgressPoint[] = [];
-  for (const [ordinal, partial] of [
-    [1, course.partial1],
-    [2, course.partial2],
-  ] as const) {
-    if (!partial) continue;
-    const student = partial.students.find((item) => item.carnet === carnet);
-    if (!student) continue;
-    partial.evaluations.forEach((evaluation, index) => {
-      if (!evaluation.applied) return;
-      const score = gradeValueScore(student.grades[index]);
-      if (score === null) return;
-      const max = evaluation.max_score ?? 100;
-      points.push({
-        label: `P${ordinal} · ${shortName(evaluation.name)}`,
-        partial: ordinal,
-        score: max > 0 ? (score / max) * 100 : 0,
-        classAverage:
-          evaluation.average !== null && max > 0
-            ? (evaluation.average / max) * 100
-            : null,
-      });
-    });
-  }
-  return points;
-}
-
-function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
-  const items: {
-    id: string;
-    name: string;
-    pct: number;
-    partial: 1 | 2;
-  }[] = [];
-  let missing = 0;
-
-  for (const [ordinal, partial] of [
-    [1, course.partial1],
-    [2, course.partial2],
-  ] as const) {
-    if (!partial) continue;
-    const student = partial.students.find((item) => item.carnet === carnet);
-    if (!student) continue;
-    partial.evaluations.forEach((evaluation, index) => {
-      if (!evaluation.applied) return;
-      const score = gradeValueScore(student.grades[index]);
-      const max = evaluation.max_score;
-      if (score === null) {
-        missing += 1;
-        return;
-      }
-      const denominator = max && max > 0 ? max : 100;
-      items.push({
-        id: evaluation.id,
-        name: `P${ordinal} · ${evaluation.name}`,
-        pct: (score / denominator) * 100,
-        partial: ordinal,
-      });
-    });
-  }
-
-  const best = items.reduce<(typeof items)[number] | null>(
-    (current, item) => (!current || item.pct > current.pct ? item : current),
-    null,
-  );
-  const worst = items.reduce<(typeof items)[number] | null>(
-    (current, item) => (!current || item.pct < current.pct ? item : current),
-    null,
-  );
-
-  return { best, worst, missing };
-}
-
-function buildGoal(student: CourseAnalysis['students'][number]) {
-  if (student.final_grade !== null) {
-    const approved = student.final_grade >= 70;
-    return {
-      value: fmtScore(student.final_grade),
-      label: approved ? 'Aprobado' : 'Reprobado',
-      badge: approved ? ('success' as const) : ('destructive' as const),
-      hint: approved
-        ? 'La nota final alcanzó el mínimo de 70. La asistencia se revisa aparte.'
-        : 'La nota final no alcanzó el mínimo de 70. La asistencia se revisa aparte.',
-      margin: null,
-      border: approved ? 'border-l-emerald-500' : 'border-l-rose-500',
-    };
-  }
-
-  if (student.np1 !== null) {
-    if (!student.mathematically_possible) {
-      return {
-        value: '—',
-        label: 'No alcanza',
-        badge: 'destructive' as const,
-        hint: `Con la fórmula oficial, necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el P2 y el máximo es 100. Esto no cambia el riesgo del parcial.`,
-        margin: 0,
-        border: 'border-l-rose-500',
-      };
-    }
-
-    const needed = student.points_needed_in_p2 ?? 0;
-    return {
-      value: needsLabel(needed),
-      label: 'Para el P2',
-      badge: 'warning' as const,
-      hint: `Con ${fmtScore(student.np1)} en el P1, necesita ${fmtNumber(needed, 0)} puntos en el P2 para llegar a 70. La nota final es el promedio de ambos parciales.`,
-      margin: 100 - needed,
-      border: 'border-l-amber-500',
-    };
-  }
-
-  return {
-    value: '—',
-    label: 'Sin notas',
-    badge: 'secondary' as const,
-    hint: 'Todavía no hay notas de parcial para calcular la meta.',
-    margin: null,
-    border: 'border-l-slate-300',
-  };
-}
-
-function StudentGradesCard({
-  classId,
-  ordinal,
-  title,
-  partial,
-  student,
-}: {
-  classId: string;
-  ordinal: 1 | 2;
-  title: string;
-  partial: PartialAnalysis | null;
-  student: StudentPartialSummary | null;
-}) {
-  if (!partial || !student) {
-    return (
-      <Card>
-        <CardContent className="p-[var(--card-pad)] text-sm text-slate-500">
-          {title}: sin notas.
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const progressLabel =
-    student.status === 'InProgress'
-      ? 'En curso'
-      : `${fmtNumber(student.progress_pct, 0)}%`;
-
-  return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-[var(--card-pad)] py-3">
-          <div>
-            <div className="text-sm font-bold text-slate-900">{title}</div>
-            <div className="text-[11px] text-slate-400">
-              NP {fmtScore(student.np)} de {fmtScore(partial.class.declared_total)}
-            </div>
-          </div>
-          <Badge variant="secondary">{progressLabel}</Badge>
-        </div>
-        <div className="divide-y divide-slate-100">
-          {partial.evaluations.map((evaluation, index) => {
-            const grade = student.grades[index];
-            const max = evaluation.max_score;
-            const applied = evaluation.applied;
-            return (
-              <Link
-                key={evaluation.id}
-                to={evaluationPath(classId, evaluation.id, { partial: ordinal })}
-                className="flex items-center justify-between gap-2 px-[var(--card-pad)] py-2 transition-colors hover:bg-indigo-50/50 focus:outline-none focus-visible:bg-indigo-50/70"
-              >
-                <div className="min-w-0">
-                  <div className={`truncate text-sm ${applied ? 'text-slate-700' : 'text-slate-400'}`}>
-                    {evaluation.name}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    Prom. {fmtNumber(evaluation.average, 1)}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <div className="text-right">
-                    <div className={`text-sm font-bold ${applied ? 'text-slate-800' : 'text-slate-400'}`}>
-                      {gradeValueText(grade)}
-                    </div>
-                    {max !== null && applied && (
-                      <div className="text-[10px] text-slate-400">/ {fmtScore(max)}</div>
-                    )}
-                    {!applied && <div className="text-[10px] text-amber-600">Pendiente</div>}
-                  </div>
-                  <ChevronRight size={14} className="text-slate-300" />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StudentAttendanceCard({
-  title,
-  analysis,
-  student,
-}: {
-  title: string;
-  analysis: AttendanceAnalysis | null;
-  student: AttendanceStudentSummary | null;
-}) {
-  if (!analysis || !student) {
-    return (
-      <Card>
-        <CardContent className="p-[var(--card-pad)] text-sm text-slate-500">
-          {title}: sin datos.
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const right = attendanceRightFromPct(student.pct);
-  const allowed = allowedAbsences(
-    student.present,
-    student.absent,
-    student.justified,
-    student.other,
-  );
-
-  return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-[var(--card-pad)] py-3">
-          <div>
-            <div className="text-sm font-bold text-slate-900">{title}</div>
-            <div className="text-[11px] text-slate-400">
-              {student.total_sessions} sesiones · mínimo {ATTENDANCE_MIN_PCT}%
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className={`font-mono text-sm font-black ${attendanceRightText(right)}`}>
-              {fmtPercent(student.pct, 1)}
-            </span>
-            <Badge variant="outline" className={attendanceRightClass(right)}>
-              {attendanceRightLabel(right)}
-            </Badge>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2 px-[var(--card-pad)] pt-3">
-          <MiniCount label="Presente" value={student.present} tone="emerald" />
-          <MiniCount label="Ausente" value={student.absent} tone="rose" />
-          <MiniCount label="Justificado" value={student.justified} tone="amber" />
-        </div>
-        <div className={`mx-[var(--card-pad)] mt-3 rounded-lg px-3 py-2 text-xs ${
-          allowed.remaining >= 0
-            ? 'bg-emerald-50 text-emerald-800'
-            : 'bg-rose-50 text-rose-800'
-        }`}>
-          {allowed.remaining >= 0
-            ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y conservar el ${ATTENDANCE_MIN_PCT}%.`
-            : `Superó el límite por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}: no conserva el derecho al ${ATTENDANCE_MIN_PCT}%.`}
-        </div>
-        <div className="mt-3 grid max-h-64 grid-cols-1 gap-0 overflow-auto border-t border-slate-100">
-          {analysis.sessions.map((session, index) => {
-            const state = student.states[index];
-            return (
-              <div
-                key={`${session.position}-${session.label}`}
-                className="flex items-center justify-between border-b border-slate-50 px-[var(--card-pad)] py-1.5 text-xs last:border-0"
-              >
-                <span className="text-slate-600">{session.label}</span>
-                <span
-                  className={`font-bold ${
-                    state === 'present'
-                      ? 'text-emerald-700'
-                      : state === 'absent'
-                        ? 'text-rose-700'
-                        : state === 'justified'
-                          ? 'text-amber-700'
-                          : 'text-slate-300'
-                  }`}
-                >
-                  {attendanceSymbol(state) || '—'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function riskTone(
-  risk: AcademicRisk,
-): 'emerald' | 'rose' | 'amber' | undefined {
-  if (risk === 'on_track') return 'emerald';
-  if (risk === 'attention') return 'amber';
-  if (risk === 'at_risk' || risk === 'high_risk') return 'rose';
-  return undefined;
-}
-
-function InsightRow({
-  label,
-  value,
-  tone,
-  to,
-}: {
-  label: string;
-  value: string;
-  tone?: 'emerald' | 'rose' | 'amber';
-  to?: string;
-}) {
-  const valueClass = `text-right text-xs font-semibold ${
-    tone === 'emerald'
-      ? 'text-emerald-700'
-      : tone === 'rose'
-        ? 'text-rose-700'
-        : tone === 'amber'
-          ? 'text-amber-700'
-          : 'text-slate-800'
-  }`;
-
-  if (to) {
-    return (
-      <Link
-        to={to}
-        className="group -mx-1 flex items-start justify-between gap-3 rounded-md px-1 py-0.5 transition-colors hover:bg-indigo-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-      >
-        <span className="text-xs text-slate-500">{label}</span>
-        <span className={`inline-flex items-center gap-1 ${valueClass}`}>
-          {value}
-          <ArrowUpRight
-            size={11}
-            aria-hidden
-            className="text-slate-300 transition-colors group-hover:text-indigo-500"
-          />
-        </span>
-      </Link>
-    );
-  }
-
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="text-xs text-slate-500">{label}</span>
-      <span className={valueClass}>{value}</span>
-    </div>
-  );
-}
-
-function MiniCount({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: 'emerald' | 'rose' | 'amber';
-}) {
-  const tones = {
-    emerald: 'bg-emerald-50 text-emerald-700',
-    rose: 'bg-rose-50 text-rose-700',
-    amber: 'bg-amber-50 text-amber-700',
-  };
-  return (
-    <div className={`rounded-lg px-2 py-1.5 ${tones[tone]}`}>
-      <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
-        {label}
-      </div>
-      <div className="text-base font-black">{value}</div>
-    </div>
-  );
-}
-
-function shortName(name: string): string {
-  return name.length > 12 ? `${name.slice(0, 10)}…` : name;
 }

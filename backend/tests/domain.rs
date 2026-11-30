@@ -28,9 +28,9 @@ fn detects_all_eight_files() {
 
     for (name, expected) in cases {
         let parsed = detect_and_parse(&fixture(name)).unwrap();
-        assert_eq!(parsed.kind, expected, "{name}");
+        assert_eq!(parsed.kind(), expected, "{name}");
         assert_eq!(
-            parsed.metadata.period.as_deref(),
+            parsed.metadata().period.as_deref(),
             Some("IIIC-2026"),
             "{name}"
         );

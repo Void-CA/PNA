@@ -1,6 +1,6 @@
 import { call } from '@/shared/api/invoke';
 
-import type { AttendanceSheet } from './types';
+import type { AttendanceSheet } from './contracts';
 
 export function getAttendanceSheet(partialId: number): Promise<AttendanceSheet> {
   return call<AttendanceSheet>('get_attendance_sheet', { partial_id: partialId });

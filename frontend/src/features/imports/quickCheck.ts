@@ -1,6 +1,6 @@
-import type { CourseAnalysis } from '@/features/classes/domain/course';
-import type { ClassMetadata } from '@/features/classes/domain/metadata';
-import type { ImportAssignment } from './types';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type { ClassMetadata } from '@/features/classes/contracts/metadata';
+import type { ImportAssignment } from './contracts';
 
 const KEY = 'pna.quickCheck';
 

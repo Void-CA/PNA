@@ -1,4 +1,3 @@
-pub mod attendance;
 pub mod class_detail;
 pub mod class_list;
 pub mod enrollments;
