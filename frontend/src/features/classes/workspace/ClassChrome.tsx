@@ -1,52 +1,13 @@
-import { useEffect, useState } from 'react';
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from 'react-router-dom';
-import {
-  Archive,
-  BookOpen,
-  CalendarDays,
-  ChartNoAxesColumn,
-  ClipboardList,
-  FolderOpen,
-  Loader2,
-  MoreHorizontal,
-  Pin,
-  PinOff,
-  Save,
-  Trash2,
-  UsersRound,
-} from 'lucide-react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/ui/dropdown-menu';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { ExportMenu } from '@/features/classes/workspace/export/ExportMenu';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
-import { useToast } from '@/shared/context/ToastContext';
-import { deleteClass, setClassArchived, setClassPinned } from '../api';
-import { classTitle } from '@/features/classes/lib/format';
+import { ClassChromeHeader } from './ClassChromeHeader';
 import { ClassSkeleton, PartialSwitcher } from './ClassChromeSections';
-
-const TABS = [
-  { path: '', label: 'Resumen', icon: BookOpen, end: true },
-  { path: 'students', label: 'Estudiantes', icon: UsersRound },
-  { path: 'evaluations', label: 'Evaluaciones', icon: ClipboardList },
-  { path: 'attendance', label: 'Asistencia', icon: CalendarDays },
-  { path: 'analysis', label: 'Análisis', icon: ChartNoAxesColumn },
-  { path: 'imports', label: 'Importaciones', icon: FolderOpen },
-];
+import { ClassTabs } from './ClassTabs';
+import { useClassChromeActions } from './useClassChromeActions';
 
 export function ClassChrome() {
   const {
@@ -66,19 +27,13 @@ export function ClassChrome() {
   } = useClassData();
   const navigate = useNavigate();
   const location = useLocation();
-  const toast = useToast();
+  const actions = useClassChromeActions({
+    numericId,
+    detailPinned: detail?.pinned,
+    reload,
+  });
 
-  const [pinned, setPinned] = useState(false);
-  const archived = detail?.archived ?? false;
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useEffect(() => {
-    setPinned(detail?.pinned ?? false);
-  }, [detail?.pinned]);
-
-  if (loading) {
-    return <ClassSkeleton />;
-  }
+  if (loading) return <ClassSkeleton />;
 
   if (!course || !metadata) {
     return (
@@ -97,147 +52,22 @@ export function ClassChrome() {
     );
   }
 
-  const base = `/classes/${classId}`;
-  const search = location.search;
-
-  const togglePinned = async () => {
-    if (!numericId) return;
-    const next = !pinned;
-    try {
-      await setClassPinned(numericId, next);
-      setPinned(next);
-      toast.push(next ? 'Clase fijada en tu inicio' : 'Clase quitada de fijadas');
-    } catch (caught) {
-      toast.push(
-        caught instanceof Error ? caught.message : 'No se pudo actualizar la clase',
-        'error',
-      );
-    }
-  };
-
-  const archiveClass = async () => {
-    if (!numericId) return;
-    try {
-      await setClassArchived(numericId, true);
-      toast.push('Clase archivada');
-      navigate('/');
-    } catch (caught) {
-      toast.push(
-        caught instanceof Error ? caught.message : 'No se pudo archivar la clase',
-        'error',
-      );
-    }
-  };
-
-  const restoreClass = async () => {
-    if (!numericId) return;
-    try {
-      await setClassArchived(numericId, false);
-      toast.push('Clase restaurada a tu inicio');
-      await reload();
-    } catch (caught) {
-      toast.push(
-        caught instanceof Error ? caught.message : 'No se pudo restaurar la clase',
-        'error',
-      );
-    }
-  };
-
-  const handleDeleteClass = async () => {
-    if (!numericId) return;
-    try {
-      await deleteClass(numericId);
-      setConfirmDelete(false);
-      toast.push('Clase eliminada');
-      navigate('/');
-    } catch (caught) {
-      toast.push(
-        caught instanceof Error ? caught.message : 'No se pudo eliminar la clase',
-        'error',
-      );
-    }
-  };
-
   return (
     <div>
-      <PageHeader
-        breadcrumbs={[{ label: 'Inicio', to: '/' }, { label: classTitle(metadata) }]}
-        title={classTitle(metadata)}
-        metadata={
-          <>
-            <Badge variant="secondary">{metadata.period ?? 'Sin periodo'}</Badge>
-            <Badge variant="outline">{metadata.course_code ?? 'Sin código'}</Badge>
-            <Badge variant="outline">{metadata.group_label ?? 'Sin grupo'}</Badge>
-            {metadata.year_label && <Badge variant="outline">{metadata.year_label}</Badge>}
-            {metadata.program_label && <Badge variant="info">{metadata.program_label}</Badge>}
-            {isQuick && <Badge variant="warning">Vista rápida</Badge>}
-            {archived && <Badge variant="secondary">Archivada</Badge>}
-          </>
-        }
-        actions={
-          <>
-            <ExportMenu course={course} partial={selectedPartial} />
-            {isQuick ? (
-              <>
-                <Button
-                  onClick={saveQuick}
-                  disabled={savingQuick}
-                  className="gap-2 bg-indigo-600 hover:bg-indigo-500"
-                >
-                  {savingQuick ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <Save size={15} />
-                  )}
-                  Guardar
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    navigate('/import');
-                  }}
-                >
-                  Descartar
-                </Button>
-              </>
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label="Más acciones">
-                    <MoreHorizontal size={17} />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {!archived && (
-                    <DropdownMenuItem onClick={togglePinned}>
-                      {pinned ? <PinOff size={15} /> : <Pin size={15} />}
-                      {pinned ? 'Quitar de fijadas' : 'Fijar en inicio'}
-                    </DropdownMenuItem>
-                  )}
-                  {archived ? (
-                    <DropdownMenuItem onClick={restoreClass}>
-                      <Archive size={15} />
-                      Restaurar a inicio
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem onClick={archiveClass}>
-                      <Archive size={15} />
-                      Archivar clase
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    destructive
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    <Trash2 size={15} />
-                    Eliminar clase
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </>
-        }
+      <ClassChromeHeader
+        metadata={metadata}
+        course={course}
+        selectedPartial={selectedPartial}
+        isQuick={isQuick}
+        archived={detail?.archived ?? false}
+        pinned={actions.pinned}
+        savingQuick={savingQuick}
+        onSaveQuick={saveQuick}
+        onDiscard={() => navigate('/import')}
+        onTogglePinned={actions.togglePinned}
+        onArchive={actions.archiveClass}
+        onRestore={actions.restoreClass}
+        onDelete={() => actions.setConfirmDelete(true)}
       />
 
       <PartialSwitcher
@@ -246,43 +76,18 @@ export function ClassChrome() {
         onChange={setSelectedPartial}
       />
 
-      <nav className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-slate-200">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.path}
-            to={{ pathname: tab.path ? `${base}/${tab.path}` : base, search }}
-            end={tab.end}
-            className={({ isActive }) =>
-              `relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[13px] font-semibold transition-colors ${
-                isActive
-                  ? 'text-indigo-700'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <tab.icon size={15} />
-                {tab.label}
-                {isActive && (
-                  <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-indigo-600" />
-                )}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+      <ClassTabs base={`/classes/${classId}`} search={location.search} />
 
       <Outlet />
 
       <ConfirmDialog
-        open={confirmDelete}
+        open={actions.confirmDelete}
         title="¿Eliminar esta clase?"
         description="Se borrarán sus notas, asistencias e importaciones guardadas. Esta acción no se puede deshacer."
         confirmLabel="Eliminar clase"
         tone="danger"
-        onConfirm={handleDeleteClass}
-        onCancel={() => setConfirmDelete(false)}
+        onConfirm={actions.handleDeleteClass}
+        onCancel={() => actions.setConfirmDelete(false)}
       />
     </div>
   );
