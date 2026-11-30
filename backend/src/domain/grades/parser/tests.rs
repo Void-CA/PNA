@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::domain::grades::model::GradeValue;
+
 #[test]
 fn parses_cell_variants() {
     assert_eq!(

@@ -1,3 +1,7 @@
+mod dates;
+mod detection;
+mod values;
+
 use crate::domain::attendance::model::{
     AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance,
 };
@@ -6,8 +10,10 @@ use crate::domain::grades::model::ParseWarning;
 use crate::domain::parsing::metadata::parse_metadata;
 use crate::domain::parsing::sheet::{
     Sheet, collapse_whitespace, detect_program_column, find_column, most_common_value,
-    normalize_header,
 };
+pub use dates::{iso_date, parse_date_header};
+pub use detection::looks_like_attendance_sheet;
+use values::parse_percent;
 
 pub fn parse_attendance(bytes: &[u8]) -> Result<ParsedAttendance, EngineError> {
     let sheet = crate::domain::parsing::sheet::read_sheet(bytes)?;
@@ -215,98 +221,6 @@ pub fn parse_attendance_sheet(sheet: &Sheet) -> Result<ParsedAttendance, EngineE
         records,
         warnings,
     })
-}
-
-fn parse_percent(value: &str) -> Option<f64> {
-    let value = value.trim().trim_end_matches('%').replace(',', ".");
-    let parsed = value.parse::<f64>().ok()?;
-    if parsed > 0.0 && parsed <= 1.0 {
-        Some(parsed * 100.0)
-    } else {
-        Some(parsed)
-    }
-}
-
-pub fn looks_like_attendance_sheet(sheet: &Sheet) -> bool {
-    let has_percent = find_column(&sheet.headers, &["%", "PORCENTAJE", "ASISTENCIA"]).is_some();
-    let date_columns = sheet
-        .headers
-        .iter()
-        .filter(|header| {
-            header
-                .as_deref()
-                .map(collapse_whitespace)
-                .and_then(|header| parse_date_header(&header))
-                .is_some()
-        })
-        .count();
-
-    date_columns >= 2 && (has_percent || !has_grade_columns(sheet))
-}
-
-fn has_grade_columns(sheet: &Sheet) -> bool {
-    sheet.headers.iter().any(|header| {
-        header
-            .as_deref()
-            .map(normalize_header)
-            .is_some_and(|header| {
-                let compact = header.replace(' ', "");
-                compact.starts_with("ACU[")
-                    || compact.starts_with("EXA[")
-                    || compact.starts_with("CEC[")
-                    || compact == "NP"
-                    || compact.starts_with("NOTAFINAL")
-            })
-    })
-}
-
-/// Parsea una fecha de encabezado como `Sep 08`, `Set 08` o `Dic 01`.
-///
-/// Devuelve `(mes, día)`. El año se resuelve con el periodo de la hoja.
-pub fn parse_date_header(header: &str) -> Option<(u32, u32)> {
-    let normalized = header.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut parts = normalized.split(' ');
-    let month = parts.next()?;
-    let day = parts.next()?;
-
-    let month = month_number(month)?;
-    let day = day.trim_end_matches(['.', ',']).parse::<u32>().ok()?;
-
-    if !(1..=31).contains(&day) {
-        return None;
-    }
-
-    Some((month, day))
-}
-
-fn month_number(value: &str) -> Option<u32> {
-    let prefix = value
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic())
-        .take(3)
-        .collect::<String>()
-        .to_uppercase();
-
-    match prefix.as_str() {
-        "ENE" | "JAN" => Some(1),
-        "FEB" => Some(2),
-        "MAR" => Some(3),
-        "ABR" | "APR" => Some(4),
-        "MAY" => Some(5),
-        "JUN" => Some(6),
-        "JUL" => Some(7),
-        "AGO" | "AUG" => Some(8),
-        "SEP" | "SET" => Some(9),
-        "OCT" => Some(10),
-        "NOV" => Some(11),
-        "DIC" | "DEC" => Some(12),
-        _ => None,
-    }
-}
-
-pub fn iso_date(year: Option<i32>, month: u32, day: u32) -> Option<String> {
-    let year = year?;
-    Some(format!("{year:04}-{month:02}-{day:02}"))
 }
 
 #[cfg(test)]

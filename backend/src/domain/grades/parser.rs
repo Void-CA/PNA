@@ -1,13 +1,19 @@
+mod cell;
+mod columns;
+mod consistency;
+
 use crate::domain::attendance::parser::parse_date_header;
 use crate::domain::error::EngineError;
+pub use cell::parse_cell;
+use columns::{EvaluationCandidate, aggregate_kind, infer_max_score, is_cec_header, is_key_header};
+use consistency::check_consistency;
+
 use crate::domain::grades::model::{
-    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, MaxScoreSource,
-    ParseWarning, ParsedGradebook,
+    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, ParseWarning, ParsedGradebook,
 };
 use crate::domain::parsing::metadata::parse_metadata;
 use crate::domain::parsing::sheet::{
     Sheet, collapse_whitespace, detect_program_column, find_column, has_data, most_common_value,
-    normalize_header,
 };
 
 pub fn parse_gradebook(bytes: &[u8]) -> Result<ParsedGradebook, EngineError> {
@@ -239,195 +245,7 @@ pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineErr
     Ok(gradebook)
 }
 
-fn check_consistency(gradebook: &mut ParsedGradebook) {
-    let mut warnings = Vec::new();
-
-    for (row_index, record) in gradebook.records.iter().enumerate() {
-        if let Some(official) = gradebook.official_np(record) {
-            let computed = gradebook.computed_np(record);
-            if (official - computed).abs() > 0.01 {
-                warnings.push(
-                    ParseWarning::new(
-                        "np_mismatch",
-                        format!(
-                            "{}: NP oficial {official} no coincide con la suma calculada {computed}.",
-                            record.carnet
-                        ),
-                    )
-                    .at_row(row_index),
-                );
-            }
-        }
-    }
-
-    if let Some(cec_position) = gradebook
-        .evaluations
-        .iter()
-        .position(|evaluation| evaluation.name == "Evaluación Docente")
-    {
-        let applied = gradebook
-            .records
-            .iter()
-            .filter_map(|record| record.grades.get(cec_position))
-            .any(GradeValue::is_applied);
-
-        if !applied {
-            warnings.push(ParseWarning::new(
-                "cec_not_applied",
-                "La evaluación docente (CEC) está como NSP en todas las filas.",
-            ));
-        }
-    }
-
-    gradebook.warnings.extend(warnings);
-}
-
-#[derive(Debug, Clone)]
-struct EvaluationCandidate {
-    index: usize,
-    name: String,
-    weight_percent: Option<f64>,
-}
-
-fn is_key_header(header: &str) -> bool {
-    matches!(
-        normalize_header(header).as_str(),
-        "CARNET"
-            | "ALUMNO"
-            | "NOMBRE"
-            | "ESTUDIANTE"
-            | "CORREO"
-            | "EMAIL"
-            | "E-MAIL"
-            | "CORREO ELECTRONICO"
-            | "#"
-            | "NO."
-            | "N°"
-            | "NUM"
-            | "N"
-            | "%"
-            | "PORCENTAJE"
-    )
-}
-
-fn aggregate_kind(header: &str) -> Option<AggregateKind> {
-    let compact = normalize_header(header).replace(' ', "");
-    if compact.starts_with("ACU[") {
-        Some(AggregateKind::Acu)
-    } else if compact.starts_with("EXA[") {
-        Some(AggregateKind::Exa)
-    } else if compact == "NP" || compact.starts_with("NP[") {
-        Some(AggregateKind::Np)
-    } else if compact.starts_with("NOTAFINAL") {
-        Some(AggregateKind::Final)
-    } else {
-        None
-    }
-}
-
-fn is_cec_header(header: &str) -> bool {
-    normalize_header(header)
-        .replace(' ', "")
-        .starts_with("CEC[")
-}
-
-pub fn parse_weight_percent(header: &str) -> Option<f64> {
-    let compact = normalize_header(header).replace(' ', "");
-    let open = compact.find('[')?;
-    let close = compact[open..].find(']')? + open;
-    let value = compact[open + 1..close].trim_end_matches('%');
-    value.parse::<f64>().ok()
-}
-
-fn infer_max_score(
-    values: &[GradeValue],
-    weight_percent: Option<f64>,
-    name: &str,
-    exa_weight: Option<f64>,
-) -> (Option<f64>, MaxScoreSource) {
-    let totals: Vec<f64> = values
-        .iter()
-        .filter_map(|value| match value {
-            GradeValue::Fraction { total, .. } if *total > 0.0 => Some(*total),
-            _ => None,
-        })
-        .collect();
-
-    if !totals.is_empty() {
-        let mut best = (0.0_f64, 0_usize);
-        for total in &totals {
-            let count = totals
-                .iter()
-                .filter(|candidate| *candidate == total)
-                .count();
-            if count > best.1 || (count == best.1 && *total > best.0) {
-                best = (*total, count);
-            }
-        }
-        return (Some(best.0), MaxScoreSource::Fraction);
-    }
-
-    if let Some(weight) = weight_percent {
-        return (Some(weight), MaxScoreSource::Weight);
-    }
-
-    if normalize_header(name).starts_with("EXAMEN")
-        && let Some(weight) = exa_weight.filter(|weight| *weight > 0.0)
-    {
-        return (Some(weight), MaxScoreSource::Weight);
-    }
-
-    let observed =
-        values
-            .iter()
-            .filter_map(GradeValue::raw_score)
-            .fold(None, |max, value| match max {
-                Some(current) if current >= value => Some(current),
-                _ => Some(value),
-            });
-
-    match observed {
-        Some(value) if value > 0.0 => (Some(value), MaxScoreSource::Observed),
-        _ => (None, MaxScoreSource::Unknown),
-    }
-}
-
-/// Interpreta una celda de nota del sistema académico.
-pub fn parse_cell(cell: Option<&str>) -> GradeValue {
-    let Some(raw) = cell else {
-        return GradeValue::Absent;
-    };
-
-    let value = raw.trim();
-    if value.is_empty() {
-        return GradeValue::Absent;
-    }
-
-    let upper = value.to_uppercase();
-    if upper == "NP" || upper == "N/P" {
-        return GradeValue::Absent;
-    }
-    if upper == "RM" {
-        return GradeValue::Withdrawn;
-    }
-
-    if let Some((obtained, total)) = value.split_once('/') {
-        let obtained = obtained.trim().replace(',', ".");
-        let total = total.trim().replace(',', ".");
-        if let (Ok(obtained), Ok(total)) = (obtained.parse::<f64>(), total.parse::<f64>())
-            && total > 0.0
-        {
-            return GradeValue::Fraction { obtained, total };
-        }
-    }
-
-    let numeric = value.replace(',', ".");
-    if let Ok(number) = numeric.parse::<f64>() {
-        return GradeValue::Numeric(number);
-    }
-
-    GradeValue::Label(upper)
-}
+pub use columns::parse_weight_percent;
 
 #[cfg(test)]
 mod tests;
