@@ -7,6 +7,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 
+import { AppCredit } from '@/app/shell/AppCredit';
 import { PnaLogo } from '@/shared/brand/PnaLogo';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cn } from '@/shared/lib/utils';
@@ -66,9 +67,12 @@ export function AppShell() {
           </div>
         </aside>
 
-        <main className="ml-16 min-h-screen min-w-0">
-          <div className="mx-auto w-full max-w-[1680px] px-[clamp(16px,2vw,32px)] py-6 md:py-7">
-            <Outlet />
+        <main className="ml-16 flex min-h-screen min-w-0 flex-col">
+          <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-[clamp(16px,2vw,32px)] pt-6 md:pt-7">
+            <div className="flex-1">
+              <Outlet />
+            </div>
+            <AppCredit />
           </div>
         </main>
       </div>

@@ -133,7 +133,7 @@ export function addFooter(doc: jsPDF) {
     doc.setFontSize(7);
     doc.setTextColor(140);
     doc.text(
-      `PNA · ${new Date().toLocaleString('es-NI')} · Página ${page} de ${pages}`,
+      `Generado con PNA · ${new Date().toLocaleString('es-NI')} · Página ${page} de ${pages}`,
       40,
       doc.internal.pageSize.getHeight() - 20,
     );
