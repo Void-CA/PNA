@@ -1,0 +1,289 @@
+import { fmtPercent } from '@/shared/lib/format';
+import {
+  academicRiskForPhase,
+  attendanceRightFromPct,
+  isAcademicRisk,
+  worstAttendanceRight,
+  type AcademicRisk,
+  type AttendanceRight,
+} from '@/features/classes/lib/risk';
+import type {
+  CourseAnalysis,
+  CourseStudentSummary,
+} from '@/features/classes/contracts/course';
+import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
+import type {
+  PartialAnalysis,
+  StudentPartialSummary,
+} from '@/features/classes/contracts/gradebook';
+import type { PartialSelection } from '../../contracts/selection';
+
+export type SortKey = 'name' | 'np1' | 'np2' | 'final' | 'risk' | 'attendance';
+export type RiskFilter = AcademicRisk | 'risk' | 'all';
+export type AttendanceFilter = AttendanceRight | 'all';
+export type DeltaFilter = 'up' | 'same' | 'down';
+
+export interface StudentSort {
+  key: SortKey;
+  direction: 'asc' | 'desc';
+}
+
+export interface StudentRow extends CourseStudentSummary {
+  academicRisk: AcademicRisk;
+  selectedPct: number | null;
+  rangePct: number | null;
+  attendanceRight: AttendanceRight;
+  attendanceLabel: string;
+  attendanceSort: number | null;
+}
+
+export interface RangeGroup {
+  label: string;
+  min: number;
+  max: number;
+}
+
+export const SORT_KEYS: SortKey[] = ['name', 'np1', 'np2', 'final', 'risk', 'attendance'];
+export const RISK_FILTERS: RiskFilter[] = [
+  'all',
+  'on_track',
+  'attention',
+  'at_risk',
+  'high_risk',
+  'no_data',
+  'risk',
+];
+export const ATTENDANCE_FILTERS: AttendanceFilter[] = [
+  'all',
+  'preserved',
+  'lost',
+  'no_data',
+];
+export const DELTA_FILTERS: DeltaFilter[] = ['up', 'same', 'down'];
+
+export const DELTA_LABELS: Record<DeltaFilter, string> = {
+  up: 'Mejoraron P1 → P2',
+  same: 'Se mantuvieron en P1 → P2',
+  down: 'Bajaron P1 → P2',
+};
+
+export const RANGE_GROUPS: Record<string, RangeGroup | null> = {
+  '0-50': { label: '0–50%', min: 0, max: 50 },
+  '50-60': { label: '50–60%', min: 50, max: 60 },
+  '60-70': { label: '60–70%', min: 60, max: 70 },
+  '70-80': { label: '70–80%', min: 70, max: 80 },
+  '80-90': { label: '80–90%', min: 80, max: 90 },
+  '90-100': { label: '90–100%', min: 90, max: 100.0001 },
+  pass: { label: '≥70', min: 70, max: 100.0001 },
+  fail: { label: '<70', min: 0, max: 70 },
+  none: null,
+};
+
+const RISK_ORDER: Record<AcademicRisk, number> = {
+  high_risk: 0,
+  at_risk: 1,
+  attention: 2,
+  no_data: 3,
+  on_track: 4,
+};
+
+export function isOneOf<T extends string>(
+  options: readonly T[],
+  value: string | null,
+): value is T {
+  return value !== null && (options as readonly string[]).includes(value);
+}
+
+export function buildStudentRows(
+  course: CourseAnalysis,
+  partial: PartialSelection,
+  partialAnalysis: PartialAnalysis | null,
+  attendanceAnalysis: AttendanceAnalysis | null,
+): StudentRow[] {
+  const p1Pct = new Map(
+    (course.attendance1?.students ?? []).map((student) => [
+      student.carnet,
+      student.pct,
+    ]),
+  );
+  const p2Pct = new Map(
+    (course.attendance2?.students ?? []).map((student) => [
+      student.carnet,
+      student.pct,
+    ]),
+  );
+  const partialStudents = new Map(
+    (partialAnalysis?.students ?? []).map((student) => [student.carnet, student]),
+  );
+  const selectedAttendance = new Map(
+    (attendanceAnalysis?.students ?? []).map((student) => [
+      student.carnet,
+      student.pct,
+    ]),
+  );
+
+  return course.students.map((student) => {
+    const partialStudent = partialStudents.get(student.carnet) ?? null;
+    const partialPercent = riskPercent(partialStudent);
+    const academicRisk = academicRiskForPhase(
+      partial,
+      partialPercent,
+      student.final_grade,
+    );
+
+    const declaredTotal = partialAnalysis?.class.declared_total ?? 0;
+    const rangePct =
+      partialStudent && declaredTotal > 0
+        ? (partialStudent.np / declaredTotal) * 100
+        : null;
+
+    const first = p1Pct.get(student.carnet) ?? null;
+    const second = p2Pct.get(student.carnet) ?? null;
+    const selectedPct =
+      partial === 'final' ? null : (selectedAttendance.get(student.carnet) ?? null);
+    const attendanceRight =
+      partial === 'final'
+        ? worstAttendanceRight([first, second])
+        : attendanceRightFromPct(selectedPct);
+    const attendanceLabel =
+      partial === 'final'
+        ? [
+            first !== null ? `P1 ${fmtPercent(first, 0)}` : null,
+            second !== null ? `P2 ${fmtPercent(second, 0)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || 'Sin datos'
+        : fmtPercent(selectedPct, 1);
+
+    const known = [first, second].filter(
+      (value): value is number => value !== null,
+    );
+    const attendanceSort =
+      partial === 'final'
+        ? known.length > 0
+          ? Math.min(...known)
+          : null
+        : selectedPct;
+
+    return {
+      ...student,
+      academicRisk,
+      selectedPct,
+      rangePct,
+      attendanceRight,
+      attendanceLabel,
+      attendanceSort,
+    };
+  });
+}
+
+export function selectStudentRows(
+  rows: StudentRow[],
+  {
+    search,
+    riskFilter,
+    attendanceFilter,
+    rangeKey,
+    range,
+    deltaFilter,
+    sort,
+    partial,
+  }: {
+    search: string;
+    riskFilter: RiskFilter;
+    attendanceFilter: AttendanceFilter;
+    rangeKey: string | null;
+    range: RangeGroup | null;
+    deltaFilter: DeltaFilter | null;
+    sort: StudentSort;
+    partial: PartialSelection;
+  },
+): StudentRow[] {
+  const term = search.trim().toLowerCase();
+  const result = rows.filter((student) => {
+    const matchesSearch =
+      !term ||
+      student.name.toLowerCase().includes(term) ||
+      student.carnet.toLowerCase().includes(term);
+    const matchesRisk =
+      riskFilter === 'all' ||
+      (riskFilter === 'risk'
+        ? isAcademicRisk(student.academicRisk)
+        : student.academicRisk === riskFilter);
+    const matchesAttendance =
+      attendanceFilter === 'all' ||
+      student.attendanceRight === attendanceFilter;
+
+    const rangeValue =
+      partial === 'final' ? student.final_grade : student.rangePct;
+    let matchesRange = true;
+    if (rangeKey === 'none') {
+      matchesRange = rangeValue === null;
+    } else if (range) {
+      matchesRange =
+        rangeValue !== null &&
+        rangeValue >= range.min &&
+        rangeValue < range.max;
+    }
+
+    let matchesDelta = true;
+    if (deltaFilter) {
+      const delta =
+        student.np1 !== null && student.np2 !== null
+          ? student.np2 - student.np1
+          : null;
+      matchesDelta =
+        delta !== null &&
+        (deltaFilter === 'up'
+          ? delta > 0
+          : deltaFilter === 'same'
+            ? delta === 0
+            : delta < 0);
+    }
+
+    return (
+      matchesSearch &&
+      matchesRisk &&
+      matchesAttendance &&
+      matchesRange &&
+      matchesDelta
+    );
+  });
+
+  return [...result].sort((a, b) => {
+    const direction = sort.direction === 'asc' ? 1 : -1;
+    switch (sort.key) {
+      case 'name':
+        return a.name.localeCompare(b.name) * direction;
+      case 'np1':
+        return ((a.np1 ?? -1) - (b.np1 ?? -1)) * direction;
+      case 'np2':
+        return ((a.np2 ?? -1) - (b.np2 ?? -1)) * direction;
+      case 'risk':
+        return (
+          (RISK_ORDER[a.academicRisk] ?? 9) -
+          (RISK_ORDER[b.academicRisk] ?? 9)
+        ) * direction;
+      case 'attendance':
+        return ((a.attendanceSort ?? -1) - (b.attendanceSort ?? -1)) * direction;
+      case 'final':
+      default:
+        return ((a.final_grade ?? -1) - (b.final_grade ?? -1)) * direction;
+    }
+  });
+}
+
+export function countStudentRisks(rows: StudentRow[]) {
+  return {
+    attention: rows.filter((student) => student.academicRisk === 'attention').length,
+    atRisk: rows.filter((student) => student.academicRisk === 'at_risk').length,
+    highRisk: rows.filter((student) => student.academicRisk === 'high_risk').length,
+    withoutAttendanceRight: rows.filter(
+      (student) => student.attendanceRight === 'lost',
+    ).length,
+  };
+}
+
+function riskPercent(student: StudentPartialSummary | null): number | null {
+  return student && student.status !== 'InProgress' ? student.progress_pct : null;
+}
