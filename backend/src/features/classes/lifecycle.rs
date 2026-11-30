@@ -1,9 +1,9 @@
 use std::fs;
 
-use chrono::Utc;
 use sqlx::SqlitePool;
 
 use crate::app::error::{AppError, AppResult};
+use crate::app::time::now_ms;
 
 /// Elimina una clase y todos sus datos asociados.
 ///
@@ -83,8 +83,4 @@ fn ensure_found(rows_affected: u64) -> AppResult<()> {
         return Err(AppError::new("not_found", "La clase no existe"));
     }
     Ok(())
-}
-
-fn now_ms() -> i64 {
-    Utc::now().timestamp_millis()
 }

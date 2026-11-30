@@ -1,8 +1,6 @@
 use std::fs;
 use std::path::Path;
 
-use chrono::Utc;
-
 use crate::app::error::{AppError, AppResult};
 use crate::domain::ClassMetadata;
 
@@ -50,8 +48,4 @@ pub(crate) fn required<'a>(value: &'a Option<String>, field: &str) -> AppResult<
     value
         .as_deref()
         .ok_or_else(|| AppError::new("missing_metadata", format!("Falta el {field}")))
-}
-
-pub(crate) fn now_ms() -> i64 {
-    Utc::now().timestamp_millis()
 }

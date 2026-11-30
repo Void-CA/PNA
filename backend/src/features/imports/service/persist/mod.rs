@@ -10,9 +10,10 @@ use std::path::Path;
 use sqlx::SqlitePool;
 
 use crate::app::error::AppResult;
+use crate::app::time::now_ms;
 use crate::domain::ClassMetadata;
 
-use super::source::{now_ms, required};
+use super::source::required;
 use attendance::persist_attendance;
 use grades::persist_grades;
 use rows::{upsert_class_group, upsert_course, upsert_partial, upsert_period};

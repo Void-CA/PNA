@@ -12,7 +12,7 @@ use crate::domain::{
 
 mod storage;
 
-pub(super) use storage::{copy_source_file, merge_metadata, now_ms, required};
+pub(super) use storage::{copy_source_file, merge_metadata, required};
 
 const MAX_FILE_SIZE: u64 = 20 * 1024 * 1024;
 

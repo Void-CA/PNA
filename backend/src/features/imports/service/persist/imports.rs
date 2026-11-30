@@ -1,8 +1,9 @@
 use sqlx::SqliteConnection;
 
 use crate::app::error::AppResult;
+use crate::app::time::now_ms;
 
-use super::super::source::{SourceFile, now_ms, required};
+use super::super::source::{SourceFile, required};
 
 pub(super) async fn insert_import(
     conn: &mut SqliteConnection,
