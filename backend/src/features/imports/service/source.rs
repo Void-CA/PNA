@@ -1,7 +1,6 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use chrono::Utc;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -10,6 +9,10 @@ use crate::domain::{
     AggregateKind, ClassMetadata, ParseWarning, ParsedAttendance, ParsedGradebook, ParsedSheet,
     SheetKind, detect_and_parse,
 };
+
+mod storage;
+
+pub(super) use storage::{copy_source_file, merge_metadata, now_ms, required};
 
 const MAX_FILE_SIZE: u64 = 20 * 1024 * 1024;
 
@@ -111,54 +114,6 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
         size_bytes: bytes.len() as i64,
         parsed,
     })
-}
-
-pub(super) fn copy_source_file(app_data_dir: &Path, source: &SourceFile) -> AppResult<String> {
-    let imports_dir = app_data_dir.join("imports");
-    fs::create_dir_all(&imports_dir)?;
-
-    let extension = Path::new(&source.file_name)
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or("xls");
-    let destination = imports_dir.join(format!("{}.{}", source.file_hash, extension));
-
-    if !destination.exists() {
-        fs::copy(&source.path, &destination)?;
-    }
-
-    Ok(destination.to_string_lossy().to_string())
-}
-
-pub(super) fn merge_metadata(target: &mut ClassMetadata, source: &ClassMetadata) {
-    if target.period.is_none() {
-        target.period = source.period.clone();
-    }
-    if target.course_code.is_none() {
-        target.course_code = source.course_code.clone();
-    }
-    if target.course_name.is_none() {
-        target.course_name = source.course_name.clone();
-    }
-    if target.group_label.is_none() {
-        target.group_label = source.group_label.clone();
-    }
-    if target.year_label.is_none() {
-        target.year_label = source.year_label.clone();
-    }
-    if target.program_label.is_none() {
-        target.program_label = source.program_label.clone();
-    }
-}
-
-pub(super) fn required<'a>(value: &'a Option<String>, field: &str) -> AppResult<&'a str> {
-    value
-        .as_deref()
-        .ok_or_else(|| AppError::new("missing_metadata", format!("Falta el {field}")))
-}
-
-pub(super) fn now_ms() -> i64 {
-    Utc::now().timestamp_millis()
 }
 
 pub(super) fn suggest_partial(source: &SourceFile) -> Option<i64> {
