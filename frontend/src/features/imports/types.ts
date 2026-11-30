@@ -1,20 +1,25 @@
 import type { CourseAnalysis } from '@/features/classes/domain/course';
 import type { ClassMetadata, ParseWarning } from '@/features/classes/domain/metadata';
 
-export interface DuplicateInfo {
+export interface ExistingImportInfo {
   import_id: number;
   class_group_id: number;
-  period: string;
-  course_name: string;
-  group_label: string;
   partial_ordinal: number;
+  kind: 'grades' | 'attendance';
+  file_name: string;
   imported_at: number;
+  student_count: number;
+  /** Evaluaciones para notas; sesiones para asistencia. */
+  item_count: number;
+  /** El archivo o sus datos coinciden exactamente con los ya guardados. */
+  identical: boolean;
 }
 
 export interface FileImportPreview {
   path: string;
   file_name: string;
   file_hash: string;
+  content_hash: string;
   size_bytes: number;
   kind: 'grades' | 'attendance';
   metadata: ClassMetadata;
@@ -22,7 +27,7 @@ export interface FileImportPreview {
   evaluation_count: number;
   session_count: number;
   suggested_partial: number | null;
-  duplicate: DuplicateInfo | null;
+  existing_imports: ExistingImportInfo[];
   warnings: ParseWarning[];
 }
 

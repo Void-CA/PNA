@@ -4,14 +4,13 @@ import {
   Database,
   FolderOpen,
   HardDrive,
-  Info,
   Loader2,
   RefreshCw,
   Save,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 
+import { Alert } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -212,13 +211,10 @@ export function SettingsView() {
               </Button>
             </div>
 
-            <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-emerald-900">
-              <ShieldCheck size={17} className="shrink-0 mt-0.5" />
-              <span className="text-xs leading-relaxed">
-                Los archivos originales se conservan junto a tus datos. Nada se envía a
-                internet.
-              </span>
-            </div>
+            <Alert tone="info">
+              Los archivos originales se conservan junto a tus datos. Nada se envía a
+              internet.
+            </Alert>
           </CardContent>
         </Card>
 
@@ -260,13 +256,10 @@ export function SettingsView() {
                 </Button>
               </div>
             </details>
-            <div className="flex items-start gap-2 rounded-lg bg-slate-50 border border-slate-200 p-3">
-              <Info size={16} className="shrink-0 mt-0.5" />
-              <span className="text-xs">
-                Para restaurar una copia, PNA guarda la base actual y aplica el respaldo
-                al reiniciar. Así no se pierde información si algo falla.
-              </span>
-            </div>
+            <Alert tone="info" compact>
+              Para restaurar una copia, PNA guarda la base actual y aplica el respaldo
+              al reiniciar. Así no se pierde información si algo falla.
+            </Alert>
           </CardContent>
         </Card>
       </div>

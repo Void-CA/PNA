@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import {
   ArrowLeft,
+  ChevronRight,
   ClipboardList,
   Download,
   FileSpreadsheet,
@@ -47,6 +48,7 @@ import { exportEvaluationCsv, exportEvaluationPdf } from './export';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import { classTitle, gradeValueScore, gradeValueText } from '@/features/classes/lib/format';
 import { mean, median, stdDev } from '@/shared/lib/metrics';
+import { classOverviewPath, studentPath } from '@/features/classes/lib/paths';
 import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
 
 export function EvaluationPage() {
@@ -229,6 +231,7 @@ export function EvaluationPage() {
                 <ComparisonRow
                   label="Promedio del parcial"
                   value={fmtNumber(partial.class.overall_average, 2)}
+                  to={classOverviewPath(classId, { partial: ordinal })}
                 />
                 <ComparisonRow
                   label="Estudiantes evaluados"
@@ -279,11 +282,31 @@ export function EvaluationPage() {
                   <TableHead className="text-right">Nota</TableHead>
                   <TableHead className="text-right">%</TableHead>
                   <TableHead className="text-right">vs promedio</TableHead>
+                  <TableHead className="w-8" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.carnet}>
+                  <TableRow
+                    key={row.carnet}
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Abrir ficha de ${row.name}`}
+                    onClick={() =>
+                      navigate(
+                        studentPath(classId, row.carnet, { partial: ordinal }),
+                      )
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate(
+                          studentPath(classId, row.carnet, { partial: ordinal }),
+                        );
+                      }
+                    }}
+                    className="group cursor-pointer hover:bg-indigo-50/40"
+                  >
                     <TableCell>
                       <div className="font-semibold text-slate-800">{row.name}</div>
                       <div className="font-mono text-[10px] text-slate-400">{row.carnet}</div>
@@ -302,6 +325,12 @@ export function EvaluationPage() {
                           {row.aboveAverage ? '≥ promedio' : '< promedio'}
                         </Badge>
                       )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <ChevronRight
+                        size={15}
+                        className="ml-auto text-slate-300 transition-colors group-hover:text-indigo-500"
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -351,7 +380,33 @@ function buildDistribution(scores: number[]) {
   }));
 }
 
-function ComparisonRow({ label, value }: { label: string; value: string }) {
+function ComparisonRow({
+  label,
+  value,
+  to,
+}: {
+  label: string;
+  value: string;
+  to?: string;
+}) {
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="group flex items-center justify-between gap-3 rounded-md px-1 py-0.5 transition-colors hover:bg-indigo-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      >
+        <span className="text-xs text-slate-500">{label}</span>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800">
+          {value}
+          <ChevronRight
+            size={12}
+            className="text-slate-300 transition-colors group-hover:text-indigo-500"
+          />
+        </span>
+      </Link>
+    );
+  }
+
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-slate-500">{label}</span>

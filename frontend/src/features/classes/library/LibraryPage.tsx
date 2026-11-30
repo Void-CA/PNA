@@ -25,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { Alert } from '@/shared/ui/alert';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PnaLogo } from '@/shared/brand/PnaLogo';
 import { StatCard } from '@/shared/components/StatCard';
@@ -233,20 +234,22 @@ export function LibraryPage({ scope }: LibraryPageProps) {
       )}
 
       {stale.length > 0 && (
-        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-2">
-            <Archive size={17} className="mt-0.5 shrink-0" />
-            <span>
-              {stale.length === 1
-                ? 'Hay una clase sin actividad reciente.'
-                : `Hay ${stale.length} clases sin actividad reciente.`}{' '}
-              Puedes archivarlas para mantener tu inicio limpio.
-            </span>
-          </div>
-          <Button variant="outline" onClick={() => setArchiveSuggestions(true)}>
-            Revisar
-          </Button>
-        </div>
+        <Alert
+          tone="warning"
+          className="mb-5"
+          title={
+            stale.length === 1
+              ? 'Hay una clase sin actividad reciente.'
+              : `Hay ${stale.length} clases sin actividad reciente.`
+          }
+          actions={
+            <Button variant="outline" onClick={() => setArchiveSuggestions(true)}>
+              Revisar
+            </Button>
+          }
+        >
+          Puedes archivarlas para mantener tu inicio limpio.
+        </Alert>
       )}
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -281,9 +284,9 @@ export function LibraryPage({ scope }: LibraryPageProps) {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <Alert tone="error" className="mb-4">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading && classes.length === 0 ? (

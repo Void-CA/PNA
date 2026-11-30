@@ -1,3 +1,4 @@
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -15,6 +16,7 @@ import {
 import {
   AlertTriangle,
   BarChart3,
+  ChevronRight,
   ScatterChart as ScatterIcon,
   TrendingUp,
 } from 'lucide-react';
@@ -31,13 +33,34 @@ import {
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { fmtNumber, fmtPercent } from '@/shared/lib/format';
 import { gradeValueScore } from '@/features/classes/lib/format';
+import {
+  evaluationPath,
+  studentPath,
+  studentsPath,
+} from '@/features/classes/lib/paths';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import { mean, pearson } from '@/shared/lib/metrics';
 import type { PartialAnalysis } from '@/features/classes/domain/gradebook';
 
 export function AnalysisPage() {
-  const { course, selectedPartial } = useClassData();
+  const { course, classId, selectedPartial } = useClassData();
+  const navigate = useNavigate();
   if (!course) return null;
+
+  const ordinal: 1 | 2 = selectedPartial === 2 ? 2 : 1;
+
+  const openStudent = (entry: unknown) => {
+    const carnet = (entry as { payload?: { carnet?: string } } | undefined)
+      ?.payload?.carnet;
+    if (carnet) {
+      navigate(studentPath(classId, carnet, { partial: ordinal }));
+    }
+  };
+
+  const openEvaluation = (entry: unknown) => {
+    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
+    if (id) navigate(evaluationPath(classId, id, { partial: ordinal }));
+  };
 
   if (course.class.student_count < 10) {
     return (
@@ -120,7 +143,8 @@ export function AnalysisPage() {
             </CardTitle>
             <p className="text-xs text-slate-500">
               Cada punto es un estudiante. La línea roja marca la nota mínima de 70 y la
-              vertical el {ATTENDANCE_MIN_PCT}% de asistencia.
+              vertical el {ATTENDANCE_MIN_PCT}% de asistencia. Haz clic en un punto para
+              abrir su ficha.
             </p>
           </CardHeader>
           <CardContent>
@@ -178,7 +202,12 @@ export function AnalysisPage() {
                           );
                         }}
                       />
-                      <Scatter data={attendancePairs} fill="#4f46e5" />
+                      <Scatter
+                        data={attendancePairs}
+                        fill="#4f46e5"
+                        cursor="pointer"
+                        onClick={openStudent}
+                      />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
@@ -203,6 +232,7 @@ export function AnalysisPage() {
             <p className="text-xs text-slate-500">
               Correlación de cada evaluación con la nota del parcial. Cerca de 1 indica
               que quienes rinden mejor en esa evaluación también tienen mejor nota global.
+              Haz clic en una barra para abrir la evaluación.
             </p>
           </CardHeader>
           <CardContent>
@@ -211,6 +241,7 @@ export function AnalysisPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={correlations.map((row) => ({
+                      id: row.id,
                       name: shortName(row.name),
                       r: row.correlation?.r ?? 0,
                     }))}
@@ -230,10 +261,15 @@ export function AnalysisPage() {
                     <Tooltip
                       formatter={(value) => [Number(value).toFixed(2), 'Correlación']}
                     />
-                    <Bar dataKey="r" radius={[4, 4, 0, 0]}>
+                    <Bar
+                      dataKey="r"
+                      radius={[4, 4, 0, 0]}
+                      cursor="pointer"
+                      onClick={openEvaluation}
+                    >
                       {correlations.map((row) => (
                         <Cell
-                          key={row.name}
+                          key={row.id}
                           fill={(row.correlation?.r ?? 0) >= 0 ? '#4f46e5' : '#f43f5e'}
                         />
                       ))}
@@ -258,9 +294,33 @@ export function AnalysisPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-3 gap-3 text-center">
-              <BigStat label="Mejoraron" value={improved} tone="emerald" />
-              <BigStat label="Se mantuvieron" value={same} tone="slate" />
-              <BigStat label="Bajaron" value={dropped} tone="rose" />
+              <BigStat
+                label="Mejoraron"
+                value={improved}
+                tone="emerald"
+                to={studentsPath(classId, {
+                  partial: ordinal,
+                  delta: 'up',
+                })}
+              />
+              <BigStat
+                label="Se mantuvieron"
+                value={same}
+                tone="slate"
+                to={studentsPath(classId, {
+                  partial: ordinal,
+                  delta: 'same',
+                })}
+              />
+              <BigStat
+                label="Bajaron"
+                value={dropped}
+                tone="rose"
+                to={studentsPath(classId, {
+                  partial: ordinal,
+                  delta: 'down',
+                })}
+              />
             </div>
             <div className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
               Cambio promedio: <strong>{averageDelta === null ? '—' : `${averageDelta > 0 ? '+' : ''}${fmtNumber(averageDelta, 1)} pts`}</strong>
@@ -272,7 +332,8 @@ export function AnalysisPage() {
           <CardHeader>
             <CardTitle>Dificultad y aprobación por evaluación</CardTitle>
             <p className="text-xs text-slate-500">
-              Dificultad = promedio obtenido ÷ máximo posible.
+              Dificultad = promedio obtenido ÷ máximo posible. Haz clic en una fila
+              para abrir la evaluación.
             </p>
           </CardHeader>
           <CardContent className="p-0">
@@ -283,15 +344,41 @@ export function AnalysisPage() {
                   <TableHead className="text-right">Dificultad</TableHead>
                   <TableHead className="text-right">≥60%</TableHead>
                   <TableHead className="text-right">Entregas</TableHead>
+                  <TableHead className="w-8" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {evalRows.map((row) => (
-                  <TableRow key={row.name}>
+                  <TableRow
+                    key={row.id}
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Abrir evaluación ${row.name}`}
+                    onClick={() =>
+                      navigate(
+                        evaluationPath(classId, row.id, { partial: ordinal }),
+                      )
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate(
+                          evaluationPath(classId, row.id, { partial: ordinal }),
+                        );
+                      }
+                    }}
+                    className="group cursor-pointer hover:bg-indigo-50/40"
+                  >
                     <TableCell className="font-medium text-slate-700">{row.name}</TableCell>
                     <TableCell className="text-right font-mono">{fmtPercent(row.difficulty, 1)}</TableCell>
                     <TableCell className="text-right font-mono">{fmtPercent(row.passRate, 1)}</TableCell>
                     <TableCell className="text-right font-mono">{fmtPercent(row.delivery, 0)}</TableCell>
+                    <TableCell className="text-right">
+                      <ChevronRight
+                        size={15}
+                        className="ml-auto text-slate-300 transition-colors group-hover:text-indigo-500"
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -321,6 +408,7 @@ function buildEvaluationRows(partial: PartialAnalysis) {
         }
       }
       return {
+        id: evaluation.id,
         name: evaluation.name,
         pairs,
         difficulty: evaluation.average !== null && max > 0 ? (evaluation.average / max) * 100 : null,
@@ -334,24 +422,40 @@ function BigStat({
   label,
   value,
   tone,
+  to,
 }: {
   label: string;
   value: number;
   tone: 'emerald' | 'rose' | 'slate';
+  to?: string;
 }) {
   const tones = {
     emerald: 'bg-emerald-50 text-emerald-800',
     rose: 'bg-rose-50 text-rose-800',
     slate: 'bg-slate-50 text-slate-700',
   };
-  return (
-    <div className={`rounded-xl px-3 py-4 ${tones[tone]}`}>
+  const body = (
+    <>
       <div className="text-2xl font-black">{value}</div>
       <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
         {label}
       </div>
-    </div>
+    </>
   );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        aria-label={`Ver estudiantes: ${label}`}
+        className={`group block rounded-xl px-3 py-4 transition-shadow hover:ring-2 hover:ring-indigo-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${tones[tone]}`}
+      >
+        {body}
+      </Link>
+    );
+  }
+
+  return <div className={`rounded-xl px-3 py-4 ${tones[tone]}`}>{body}</div>;
 }
 
 function EmptyData({ text }: { text: string }) {

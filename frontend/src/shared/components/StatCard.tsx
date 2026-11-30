@@ -1,4 +1,5 @@
-import type { LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, type LucideIcon } from 'lucide-react';
 
 import { Card, CardContent } from '@/shared/ui/card';
 
@@ -8,6 +9,12 @@ interface StatCardProps {
   value: string;
   hint?: string;
   tone?: 'indigo' | 'blue' | 'emerald' | 'amber' | 'teal' | 'rose';
+  /** Ruta de la fuente de la información. Convierte la card en un enlace. */
+  to?: string;
+  /** Acción local alternativa a `to` (por ejemplo, cambiar de pestaña). */
+  onClick?: () => void;
+  /** Etiqueta accesible cuando el texto visible no describe el destino. */
+  ariaLabel?: string;
 }
 
 const TONES: Record<NonNullable<StatCardProps['tone']>, string> = {
@@ -25,21 +32,64 @@ export function StatCard({
   value,
   hint,
   tone = 'indigo',
+  to,
+  onClick,
+  ariaLabel,
 }: StatCardProps) {
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="p-[var(--card-pad)]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
-            {label}
-          </div>
-          <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${TONES[tone]}`}>
-            <Icon size={14} />
-          </div>
+  const interactive = !!to || !!onClick;
+
+  const body = (
+    <CardContent className="p-[var(--card-pad)]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+          {label}
         </div>
-        <div className="mt-1 text-2xl font-black text-slate-900 numeric">{value}</div>
-        {hint && <div className="mt-0.5 text-[11px] text-slate-400">{hint}</div>}
-      </CardContent>
-    </Card>
+        <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${TONES[tone]}`}>
+          <Icon size={14} />
+        </div>
+      </div>
+      <div className="mt-1 flex items-end justify-between gap-2">
+        <div className="text-2xl font-black text-slate-900 numeric">{value}</div>
+        {interactive && (
+          <ArrowUpRight
+            size={14}
+            aria-hidden
+            className="mb-1 shrink-0 text-slate-300 transition-colors group-hover:text-indigo-500"
+          />
+        )}
+      </div>
+      {hint && <div className="mt-0.5 text-[11px] text-slate-400">{hint}</div>}
+    </CardContent>
   );
+
+  if (to) {
+    return (
+      <Card className="group shadow-sm transition-all hover:border-indigo-300 hover:shadow-md">
+        <Link
+          to={to}
+          aria-label={ariaLabel ?? `${label}: ${value}`}
+          className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+        >
+          {body}
+        </Link>
+      </Card>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <Card className="group shadow-sm transition-all hover:border-indigo-300 hover:shadow-md">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={ariaLabel ?? `${label}: ${value}`}
+          className="block w-full rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+        >
+          {body}
+        </button>
+      </Card>
+    );
+  }
+
+  return <Card className="shadow-sm">{body}</Card>;
 }

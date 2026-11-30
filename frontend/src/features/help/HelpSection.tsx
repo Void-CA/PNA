@@ -1,13 +1,7 @@
 import type { ReactNode } from 'react';
-import {
-  AlertTriangle,
-  CalendarDays,
-  FileDown,
-  HelpCircle,
-  Pin,
-  UploadCloud,
-} from 'lucide-react';
+import { CalendarDays, FileDown, HelpCircle, Pin, UploadCloud } from 'lucide-react';
 
+import { Alert } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -63,11 +57,10 @@ export function HelpSection() {
                 La nota mínima es <strong>70</strong>. Si solo tienes el P1, PNA indica
                 cuántos puntos necesitas en el P2.
               </Info>
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900 flex gap-2">
-                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+              <Alert tone="info">
                 El riesgo académico se muestra por separado del resultado final. En el P1
                 usa el porcentaje evaluado; desde el P2 usa la nota final.
-              </div>
+              </Alert>
             </CardContent>
           </Card>
 
@@ -163,7 +156,7 @@ export function HelpSection() {
           <CardContent className="space-y-2 text-sm text-slate-600">
             <Faq
               question="¿Por qué un archivo aparece como ya importado?"
-              answer="PNA reconoce que ese mismo archivo ya se cargó antes. Puedes abrir la clase existente o volver a importarlo para actualizarla."
+              answer="PNA compara el archivo y sus datos con lo ya guardado. Si es idéntico, lo omite para no repetir la importación; si trae datos nuevos, actualiza el parcial. Puedes abrir la clase existente antes de decidir."
             />
             <Faq
               question="¿Qué significan NSP y AR?"
@@ -175,7 +168,7 @@ export function HelpSection() {
             />
             <Faq
               question="¿Qué pasa si reimporto un parcial?"
-              answer="Las notas de ese parcial se actualizan. La asistencia se fusiona por fecha: se actualizan las marcas del archivo y se conservan las sesiones creadas a mano."
+              answer="La versión nueva reemplaza las notas de ese parcial. La asistencia se fusiona por fecha: se actualizan las marcas del archivo y se conservan las sesiones creadas a mano. PNA conserva solo la versión vigente."
             />
           </CardContent>
         </Card>

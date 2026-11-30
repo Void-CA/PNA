@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
+  ArrowUpRight,
   CalendarCheck,
   Check,
   CheckCircle2,
@@ -16,12 +17,15 @@ import {
   X,
 } from 'lucide-react';
 
+import { Alert } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { StatCard } from '@/shared/components/StatCard';
 import { fmtPercent } from '@/shared/lib/format';
 import { attendanceSymbol } from '@/features/classes/lib/format';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
+import { studentPath, studentsPath } from '@/features/classes/lib/paths';
 import type { AttendanceAnalysis, AttendanceState } from '@/features/classes/domain/attendance';
 import type { PartialInfo } from '@/features/classes/domain/class';
 import type { CourseAnalysis } from '@/features/classes/domain/course';
@@ -35,6 +39,7 @@ import {
 import type { AttendanceSheet } from './types';
 
 interface AttendancePanelProps {
+  classId: string;
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
   partials: PartialInfo[];
@@ -85,6 +90,7 @@ type SessionSelectorView = 'list' | 'calendar';
 type StudentFilter = 'all' | 'absent' | 'unrecorded' | 'justified';
 
 export function AttendancePanel({
+  classId,
   course,
   partial,
   partials,
@@ -474,38 +480,41 @@ export function AttendancePanel({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center gap-2">
-          <AlertTriangle size={16} /> {error}
-        </div>
+        <Alert tone="error">{error}</Alert>
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi
+        <StatCard
           icon={CheckCircle2}
           label="Asistencia general"
           value={fmtPercent(overallPct, 1)}
           hint={`mínimo ${ATTENDANCE_MIN_PCT}%`}
           tone="emerald"
         />
-        <Kpi
+        <StatCard
           icon={CalendarCheck}
           label="Sesiones realizadas"
           value={String(heldSessions)}
           hint={`de ${unified.sessions.length}`}
           tone="indigo"
         />
-        <Kpi
+        <StatCard
           icon={Users}
           label="Estudiantes"
           value={String(unified.students.length)}
           tone="blue"
+          to={studentsPath(classId, { partial: ordinal })}
         />
-        <Kpi
+        <StatCard
           icon={UserX}
           label={`Sin derecho (<${ATTENDANCE_MIN_PCT}%)`}
           value={String(withoutRight)}
           hint="por parcial"
           tone={withoutRight > 0 ? 'amber' : 'emerald'}
+          to={studentsPath(classId, {
+            partial: ordinal,
+            attendance: 'lost',
+          })}
         />
       </div>
 
@@ -531,6 +540,8 @@ export function AttendancePanel({
         </Card>
       ) : view === 'matrix' ? (
         <MatrixView
+          classId={classId}
+          partial={ordinal}
           sessions={unified.sessions}
           sessionStats={sessionStats}
           students={studentStats}
@@ -598,9 +609,9 @@ export function AttendancePanel({
               ) : (
                 <>
                   {selectorView === 'calendar' && unified.sessions.length > 0 && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <Alert tone="warning" compact>
                       No hay fechas válidas para el calendario. Usa la vista Lista.
-                    </div>
+                    </Alert>
                   )}
                   {unified.sessions.map((session, index) => {
                     const stats = sessionStats[index];
@@ -807,24 +818,38 @@ export function AttendancePanel({
                           </div>
                         ) : (
                           absentees.map((student) => (
-                            <button
+                            <div
                               key={student.carnet}
-                              onClick={() => {
-                                setStudentFilter('absent');
-                                setHighlight(student.carnet);
-                              }}
-                              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-slate-50"
+                              className="flex items-center justify-between gap-1 rounded-lg px-1 py-1 hover:bg-slate-50"
                             >
-                              <span>
-                                <span className="font-semibold text-slate-800">
-                                  {student.name}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStudentFilter('absent');
+                                  setHighlight(student.carnet);
+                                }}
+                                className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs"
+                              >
+                                <span>
+                                  <span className="font-semibold text-slate-800">
+                                    {student.name}
+                                  </span>
+                                  <span className="block font-mono text-[10px] text-slate-400">
+                                    {student.carnet}
+                                  </span>
                                 </span>
-                                <span className="block font-mono text-[10px] text-slate-400">
-                                  {student.carnet}
-                                </span>
-                              </span>
-                              <span className="font-bold text-rose-700">✕</span>
-                            </button>
+                                <span className="font-bold text-rose-700">✕</span>
+                              </button>
+                              <Link
+                                to={studentPath(classId, student.carnet, {
+                                  partial: ordinal,
+                                })}
+                                aria-label={`Abrir ficha de ${student.name}`}
+                                className="rounded-md p-1 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                              >
+                                <ArrowUpRight size={13} />
+                              </Link>
+                            </div>
                           ))
                         )}
                       </div>
@@ -870,9 +895,14 @@ export function AttendancePanel({
                             }`}
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-sm font-semibold text-slate-800">
+                              <Link
+                                to={studentPath(classId, student.carnet, {
+                                  partial: ordinal,
+                                })}
+                                className="block truncate text-sm font-semibold text-slate-800 transition-colors hover:text-indigo-700 hover:underline"
+                              >
                                 {student.name}
-                              </div>
+                              </Link>
                               <div className="font-mono text-[10px] text-slate-400">
                                 {student.carnet} · {fmtPercent(student.pct, 0)} del parcial
                               </div>
@@ -1088,6 +1118,8 @@ function SessionCalendar({
 }
 
 function MatrixView({
+  classId,
+  partial,
   sessions,
   sessionStats,
   students,
@@ -1097,6 +1129,8 @@ function MatrixView({
   onBulk,
   onRemoveSession,
 }: {
+  classId: string;
+  partial: 1 | 2;
   sessions: UnifiedSession[];
   sessionStats: {
     present: number;
@@ -1190,9 +1224,12 @@ function MatrixView({
               {students.map((student) => (
                 <tr key={student.carnet} className="hover:bg-slate-50/70">
                   <td className="sticky left-0 z-10 bg-white px-4 py-2 border-b border-slate-100">
-                    <div className="font-semibold text-slate-800 truncate max-w-[200px]">
+                    <Link
+                      to={studentPath(classId, student.carnet, { partial })}
+                      className="block max-w-[200px] truncate font-semibold text-slate-800 transition-colors hover:text-indigo-700 hover:underline"
+                    >
                       {student.name}
-                    </div>
+                    </Link>
                     <div className="text-[10px] text-slate-400 font-mono">
                       {student.carnet}
                     </div>
@@ -1310,44 +1347,6 @@ const selectorActiveClass =
   'px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-900 text-white';
 const selectorInactiveClass =
   'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800';
-
-function Kpi({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: string;
-  hint?: string;
-  tone: 'indigo' | 'blue' | 'emerald' | 'amber';
-}) {
-  const tones = {
-    indigo: 'bg-indigo-50 text-indigo-600',
-    blue: 'bg-blue-50 text-blue-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
-  };
-
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-            {label}
-          </div>
-          <div className={`h-7 w-7 rounded-lg flex items-center justify-center ${tones[tone]}`}>
-            <Icon size={14} />
-          </div>
-        </div>
-        <div className="text-2xl font-black text-slate-900 mt-1">{value}</div>
-        {hint && <div className="text-[10px] text-slate-400 mt-0.5">{hint}</div>}
-      </CardContent>
-    </Card>
-  );
-}
 
 function MiniStat({
   label,

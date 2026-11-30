@@ -56,12 +56,19 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
     const maximo = evaluation.max_score ?? 0;
     const promedio = evaluation.average ?? 0;
     return {
+      id: evaluation.id,
       name: shortName(evaluation.name),
       promedio,
       faltante: Math.max(0, maximo - promedio),
       maximo,
     };
   });
+
+  const openEvaluation = (entry: unknown) => {
+    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
+    const evaluation = partial.evaluations.find((item) => item.id === id);
+    if (evaluation) onSelect(evaluation);
+  };
 
   return (
     <div className="space-y-6">
@@ -84,7 +91,8 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
           <CardTitle>Promedio y faltante por evaluación</CardTitle>
           <p className="text-xs text-slate-500">
             La barra completa equivale al máximo de la evaluación; la parte clara es
-            lo que falta para alcanzarlo.
+            lo que falta para alcanzarlo. Haz clic en una barra para abrir la
+            evaluación.
           </p>
         </CardHeader>
         <CardContent>
@@ -110,6 +118,8 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
                   name="Promedio"
                   stackId="evaluacion"
                   fill="#4f46e5"
+                  cursor="pointer"
+                  onClick={openEvaluation}
                 />
                 <Bar
                   dataKey="faltante"
@@ -117,6 +127,8 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
                   stackId="evaluacion"
                   fill="#c4b5fd"
                   radius={[4, 4, 0, 0]}
+                  cursor="pointer"
+                  onClick={openEvaluation}
                 />
               </BarChart>
             </ResponsiveContainer>

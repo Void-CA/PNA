@@ -67,6 +67,7 @@ async fn schema_creates_expected_indexes() {
 
     let names: BTreeSet<&str> = rows.iter().map(|(name, _)| name.as_str()).collect();
     let expected: BTreeSet<&str> = [
+        "ix_imports_content_hash",
         "ix_imports_hash",
         "ix_imports_partial",
         "ux_aggregate_columns_identity",
@@ -92,6 +93,47 @@ async fn schema_creates_expected_indexes() {
         .filter(|(_, sql)| sql.to_ascii_lowercase().contains("unique index"))
         .count();
     assert_eq!(unique_count, 12);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn migrates_existing_imports_table_to_content_hash() {
+    let (pool, dir) = database().await;
+
+    sqlx::query("DROP INDEX IF EXISTS ix_imports_content_hash")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE imports DROP COLUMN content_hash")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    schema::initialize(&pool).await.unwrap();
+
+    let has_column: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM pragma_table_info('imports') WHERE name = 'content_hash'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(has_column, 1);
+
+    let has_index: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master \
+         WHERE type = 'index' AND name = 'ix_imports_content_hash'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(has_index, 1);
+
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 4);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -218,6 +260,12 @@ async fn reimport_is_idempotent() {
         .unwrap();
     assert_eq!(evaluation_count, 8 + 8);
 
+    let import_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(import_count, 4);
+
     let distinct_session_dates: Vec<(String, i64)> = sqlx::query_as(
         "SELECT session_date, COUNT(*) FROM attendance_sessions GROUP BY session_date",
     )
@@ -242,7 +290,7 @@ async fn reimport_is_idempotent() {
 }
 
 #[tokio::test]
-async fn preview_detects_duplicate_files() {
+async fn preview_detects_identical_files_and_existing_versions() {
     let (pool, dir) = database().await;
 
     import::commit_import(
@@ -264,7 +312,21 @@ async fn preview_detects_duplicate_files() {
 
     assert_eq!(preview.files.len(), 4);
     assert_eq!(preview.groups.len(), 1);
-    assert!(preview.files.iter().all(|file| file.duplicate.is_some()));
+    assert!(
+        preview
+            .files
+            .iter()
+            .all(|file| !file.content_hash.is_empty())
+    );
+    assert!(preview.files.iter().all(|file| {
+        file.existing_imports
+            .iter()
+            .any(|existing| existing.identical)
+    }));
+    assert_eq!(preview.files[0].existing_imports.len(), 4);
+    assert!(preview.files[0].existing_imports.iter().any(|existing| {
+        existing.kind == "grades" && existing.partial_ordinal == 2 && !existing.identical
+    }));
     assert_eq!(preview.files[0].suggested_partial, Some(1));
     assert_eq!(preview.files[2].suggested_partial, Some(2));
 

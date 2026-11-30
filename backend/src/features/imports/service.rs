@@ -14,7 +14,7 @@ use sqlx::{Row, SqliteConnection, SqlitePool};
 use crate::app::error::{AppError, AppResult};
 
 use super::dto::{
-    CommitImportInput, DuplicateInfo, FileImportPreview, ImportPreview, ImportResult,
+    CommitImportInput, ExistingImportInfo, FileImportPreview, ImportPreview, ImportResult,
     ImportedCourse, PreviewGroup,
 };
 use crate::db::mapping::state_to_db;
@@ -26,6 +26,7 @@ struct SourceFile {
     path: String,
     file_name: String,
     file_hash: String,
+    content_hash: String,
     size_bytes: i64,
     parsed: crate::domain::ParsedSheet,
     kind: SheetKind,
@@ -54,7 +55,7 @@ pub async fn preview_import(pool: &SqlitePool, paths: &[String]) -> AppResult<Im
 
     for path in paths {
         let source = read_source(path)?;
-        let duplicate = find_duplicate(pool, &source.file_hash).await?;
+        let existing_imports = find_existing_imports(pool, &source).await?;
 
         let (student_count, evaluation_count, session_count) = match source.kind {
             SheetKind::Grades => {
@@ -75,6 +76,7 @@ pub async fn preview_import(pool: &SqlitePool, paths: &[String]) -> AppResult<Im
             path: source.path.clone(),
             file_name: source.file_name.clone(),
             file_hash: source.file_hash.clone(),
+            content_hash: source.content_hash.clone(),
             size_bytes: source.size_bytes,
             kind: source.kind_label().to_string(),
             metadata: source.metadata.clone(),
@@ -82,7 +84,7 @@ pub async fn preview_import(pool: &SqlitePool, paths: &[String]) -> AppResult<Im
             evaluation_count,
             session_count,
             suggested_partial: suggest_partial(&source),
-            duplicate,
+            existing_imports,
             warnings: source.parsed.warnings.clone(),
         });
     }
@@ -147,7 +149,7 @@ pub async fn commit_import(
                     return Err(AppError::new(
                         "duplicate_kind",
                         format!(
-                            "Hay más de un archivo de notas para {} / parcial {}",
+                            "Hay más de una versión de notas para {} / parcial {}. Deja una sola.",
                             source.metadata.course_name.as_deref().unwrap_or("la clase"),
                             assignment.partial_ordinal
                         ),
@@ -160,7 +162,7 @@ pub async fn commit_import(
                     return Err(AppError::new(
                         "duplicate_kind",
                         format!(
-                            "Hay más de un archivo de asistencia para {} / parcial {}",
+                            "Hay más de una versión de asistencia para {} / parcial {}. Deja una sola.",
                             source.metadata.course_name.as_deref().unwrap_or("la clase"),
                             assignment.partial_ordinal
                         ),
@@ -530,21 +532,23 @@ async fn insert_import(
     let course_code = required(&source.metadata.course_code, "código de asignatura")?;
     let group_label = required(&source.metadata.group_label, "grupo")?;
 
-    // Reimportar el mismo archivo actualiza el registro en lugar de duplicar el historial.
-    sqlx::query("DELETE FROM imports WHERE file_hash = ? AND partial_id = ?")
-        .bind(&source.file_hash)
+    // Una sola versión vigente por parcial y tipo: al reimportar se reemplaza el
+    // registro anterior para que el historial refleje el archivo que originó los datos.
+    sqlx::query("DELETE FROM imports WHERE partial_id = ? AND kind = ?")
         .bind(partial_id)
+        .bind(source.kind_label())
         .execute(&mut *conn)
         .await?;
 
     sqlx::query(
         "INSERT INTO imports \
-         (file_name, file_hash, size_bytes, kind, period_code, course_code, group_label, \
+         (file_name, file_hash, content_hash, size_bytes, kind, period_code, course_code, group_label, \
           partial_id, imported_at, stored_path, summary_json) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&source.file_name)
     .bind(&source.file_hash)
+    .bind(&source.content_hash)
     .bind(source.size_bytes)
     .bind(source.kind_label())
     .bind(period)
@@ -560,33 +564,107 @@ async fn insert_import(
     Ok(())
 }
 
-async fn find_duplicate(pool: &SqlitePool, hash: &str) -> AppResult<Option<DuplicateInfo>> {
-    let row = sqlx::query(
-        "SELECT i.id AS import_id, cg.id AS class_group_id, p.code AS period, \
-                c.name AS course_name, cg.group_label, pa.ordinal, i.imported_at \
+async fn find_existing_imports(
+    pool: &SqlitePool,
+    source: &SourceFile,
+) -> AppResult<Vec<ExistingImportInfo>> {
+    let period = source.metadata.period.as_deref().unwrap_or_default();
+    let course_code = source.metadata.course_code.as_deref().unwrap_or_default();
+    let group_label = source.metadata.group_label.as_deref().unwrap_or_default();
+
+    let rows = sqlx::query(
+        "SELECT i.id AS import_id, cg.id AS class_group_id, pa.ordinal, i.kind, \
+                i.file_name, i.imported_at, i.file_hash, i.content_hash, i.summary_json \
          FROM imports i \
          JOIN partials pa ON pa.id = i.partial_id \
          JOIN class_groups cg ON cg.id = pa.class_group_id \
          JOIN periods p ON p.id = cg.period_id \
          JOIN courses c ON c.id = cg.course_id \
-         WHERE i.file_hash = ? ORDER BY i.id DESC LIMIT 1",
+         WHERE p.code = ? AND c.code = ? AND cg.group_label = ? \
+         ORDER BY i.imported_at DESC, i.id DESC",
     )
-    .bind(hash)
-    .fetch_optional(pool)
+    .bind(period)
+    .bind(course_code)
+    .bind(group_label)
+    .fetch_all(pool)
     .await?;
 
-    row.map(|row| {
-        Ok(DuplicateInfo {
+    let mut existing = Vec::with_capacity(rows.len());
+
+    for row in rows {
+        let kind: String = row.try_get("kind")?;
+        let summary_json: Option<String> = row.try_get("summary_json")?;
+        let summary = summary_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .unwrap_or(serde_json::Value::Null);
+
+        let student_count = summary
+            .get("students")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0);
+        let item_count = if kind == "grades" {
+            summary
+                .get("evaluations")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0)
+        } else {
+            summary
+                .get("sessions")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0)
+        };
+
+        let file_hash: String = row.try_get("file_hash")?;
+        let content_hash: Option<String> = row.try_get("content_hash")?;
+        let identical = file_hash == source.file_hash
+            || content_hash.as_deref() == Some(source.content_hash.as_str());
+
+        existing.push(ExistingImportInfo {
             import_id: row.try_get("import_id")?,
             class_group_id: row.try_get("class_group_id")?,
-            period: row.try_get("period")?,
-            course_name: row.try_get("course_name")?,
-            group_label: row.try_get("group_label")?,
             partial_ordinal: row.try_get("ordinal")?,
+            kind,
+            file_name: row.try_get("file_name")?,
             imported_at: row.try_get("imported_at")?,
+            student_count,
+            item_count,
+            identical,
+        });
+    }
+
+    Ok(existing)
+}
+
+/// Huella canónica de los datos parseados. Ignora el formato del Excel y las
+/// advertencias para reconocer un reexport con la misma información.
+fn compute_content_hash(parsed: &crate::domain::ParsedSheet) -> String {
+    let payload = if let Some(gradebook) = &parsed.gradebook {
+        json!({
+            "kind": "grades",
+            "period": &parsed.metadata.period,
+            "course_code": &parsed.metadata.course_code,
+            "group_label": &parsed.metadata.group_label,
+            "evaluations": &gradebook.evaluations,
+            "aggregates": &gradebook.aggregates,
+            "records": &gradebook.records,
         })
-    })
-    .transpose()
+    } else if let Some(attendance) = &parsed.attendance {
+        json!({
+            "kind": "attendance",
+            "period": &parsed.metadata.period,
+            "course_code": &parsed.metadata.course_code,
+            "group_label": &parsed.metadata.group_label,
+            "sessions": &attendance.sessions,
+            "records": &attendance.records,
+        })
+    } else {
+        json!({ "kind": "unknown" })
+    };
+
+    let mut hasher = Sha256::new();
+    hasher.update(serde_json::to_vec(&payload).unwrap_or_default());
+    format!("{:x}", hasher.finalize())
 }
 
 fn suggest_partial(source: &SourceFile) -> Option<i64> {
@@ -633,6 +711,7 @@ fn read_source(path: &str) -> AppResult<SourceFile> {
     let hash = format!("{:x}", hasher.finalize());
 
     let parsed = detect_and_parse(&bytes)?;
+    let content_hash = compute_content_hash(&parsed);
 
     if parsed.metadata.period.is_none()
         || parsed.metadata.course_code.is_none()
@@ -658,6 +737,7 @@ fn read_source(path: &str) -> AppResult<SourceFile> {
             .unwrap_or(path)
             .to_string(),
         file_hash: hash,
+        content_hash,
         size_bytes: bytes.len() as i64,
         kind: parsed.kind,
         metadata: parsed.metadata.clone(),

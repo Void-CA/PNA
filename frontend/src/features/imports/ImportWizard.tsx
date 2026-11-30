@@ -4,17 +4,19 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardList,
   FileSpreadsheet,
   FolderOpen,
+  Info,
   Loader2,
   RotateCcw,
   Save,
   Trash2,
   UploadCloud,
   Users,
-  X,
 } from 'lucide-react';
 
+import { Alert } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -22,12 +24,27 @@ import { commitImport, pickExcelFiles, previewImport } from '@/features/imports/
 import { useToast } from '@/shared/context/ToastContext';
 import { saveQuickCheck } from '@/features/imports/quickCheck';
 import { warningText } from '@/features/imports/warnings';
+import { feedbackTone } from '@/shared/lib/feedback';
 import { fmtDate } from '@/shared/lib/format';
 import type {
+  ExistingImportInfo,
   FileImportPreview,
   ImportAssignment,
   ImportPreview,
 } from '@/features/imports/types';
+
+interface BatchConflict {
+  key: string;
+  kind: 'grades' | 'attendance';
+  ordinal: number;
+  courseName: string;
+  files: FileImportPreview[];
+}
+
+interface PendingUpdate {
+  file: FileImportPreview;
+  existing: ExistingImportInfo;
+}
 
 export function ImportWizard() {
   const navigate = useNavigate();
@@ -49,36 +66,60 @@ export function ImportWizard() {
     [activeFiles, included],
   );
   const removedCount = Object.values(removed).filter(Boolean).length;
-  const omittedDuplicates = activeFiles.filter(
-    (file) => !!file.duplicate && !included[file.path],
+  const omittedIdentical = activeFiles.filter(
+    (file) => !included[file.path] && file.existing_imports.some((item) => item.identical),
   ).length;
 
   const validation = useMemo(() => {
     if (!preview) {
-      return { missing: 0, duplicate: null as string | null, ready: false };
+      return {
+        missing: 0,
+        conflicts: [] as BatchConflict[],
+        updates: [] as PendingUpdate[],
+        ready: false,
+      };
     }
 
     const missing = includedFiles.filter((file) => !assignments[file.path]).length;
-    const seen = new Map<string, number>();
-    let duplicate: string | null = null;
+    const conflictsByKey = new Map<string, BatchConflict>();
+    const updates: PendingUpdate[] = [];
 
     for (const file of includedFiles) {
       const ordinal = assignments[file.path];
       if (!ordinal) continue;
+
       const key = `${file.metadata.period}|${file.metadata.course_code}|${file.metadata.group_label}|${ordinal}|${file.kind}`;
-      const count = (seen.get(key) ?? 0) + 1;
-      seen.set(key, count);
-      if (count > 1) {
-        duplicate = `Hay dos archivos incluidos de ${
-          file.kind === 'grades' ? 'notas' : 'asistencia'
-        } para el mismo parcial. Quita uno o cámbialo de parcial.`;
+      const conflict = conflictsByKey.get(key);
+      if (conflict) {
+        conflict.files.push(file);
+      } else {
+        conflictsByKey.set(key, {
+          key,
+          kind: file.kind,
+          ordinal,
+          courseName: file.metadata.course_name ?? file.metadata.course_code ?? 'la clase',
+          files: [file],
+        });
+      }
+
+      const existing = file.existing_imports.find(
+        (item) =>
+          !item.identical && item.kind === file.kind && item.partial_ordinal === ordinal,
+      );
+      if (existing) {
+        updates.push({ file, existing });
       }
     }
 
+    const conflicts = Array.from(conflictsByKey.values()).filter(
+      (conflict) => conflict.files.length > 1,
+    );
+
     return {
       missing,
-      duplicate,
-      ready: includedFiles.length > 0 && missing === 0 && duplicate === null,
+      conflicts,
+      updates,
+      ready: includedFiles.length > 0 && missing === 0 && conflicts.length === 0,
     };
   }, [preview, assignments, includedFiles]);
 
@@ -98,8 +139,9 @@ export function ImportWizard() {
         if (file.suggested_partial) {
           nextAssignments[file.path] = file.suggested_partial;
         }
-        // Un archivo ya importado se omite por defecto para no duplicar datos.
-        nextIncluded[file.path] = !file.duplicate;
+        // Solo se omite lo que es idéntico a lo ya guardado. Las versiones nuevas
+        // se incluyen porque el flujo habitual es actualizar el parcial.
+        nextIncluded[file.path] = !file.existing_imports.some((item) => item.identical);
       });
       setAssignments(nextAssignments);
       setIncluded(nextIncluded);
@@ -179,7 +221,7 @@ export function ImportWizard() {
           </p>
         </div>
 
-        {error && <ErrorAlert message={error} />}
+        {error && <Alert tone="error">{error}</Alert>}
 
         <Card className="border-dashed border-2 border-indigo-200 bg-white">
           <CardContent className="py-16 flex flex-col items-center text-center gap-5">
@@ -222,8 +264,8 @@ export function ImportWizard() {
           />
           <Hint
             icon={Users}
-            title="Sin duplicados"
-            text="Si un archivo ya fue importado, se omite por defecto y puedes decidir si actualizarlo."
+            title="Siempre actualizado"
+            text="Si reimportas un parcial, la versión nueva reemplaza los datos anteriores. Los archivos idénticos se omiten."
           />
         </div>
       </div>
@@ -244,8 +286,8 @@ export function ImportWizard() {
             Revisar importación
           </h1>
           <p className="text-slate-500 mt-1">
-            Confirma el parcial de cada archivo. Los archivos del mismo periodo, asignatura
-            y grupo se agrupan en una clase.
+            Confirma el parcial de cada archivo. Si ya existe una versión de ese parcial,
+            este archivo la actualiza; si es idéntico a lo guardado, se omite.
           </p>
         </div>
         <div className="flex gap-2">
@@ -272,17 +314,17 @@ export function ImportWizard() {
         </div>
       </div>
 
-      {error && <ErrorAlert message={error} />}
+      {error && <Alert tone="error">{error}</Alert>}
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">
           {includedFiles.length} archivo{includedFiles.length === 1 ? '' : 's'} incluido
           {includedFiles.length === 1 ? '' : 's'}
         </Badge>
-        {omittedDuplicates > 0 && (
-          <Badge variant="warning">
-            {omittedDuplicates} duplicado{omittedDuplicates === 1 ? '' : 's'} omitido
-            {omittedDuplicates === 1 ? '' : 's'}
+        {omittedIdentical > 0 && (
+          <Badge variant="secondary">
+            {omittedIdentical} idéntico{omittedIdentical === 1 ? '' : 's'} omitido
+            {omittedIdentical === 1 ? '' : 's'}
           </Badge>
         )}
         {removedCount > 0 && (
@@ -296,29 +338,15 @@ export function ImportWizard() {
         )}
       </div>
 
-      {activeFiles.some((file) => file.duplicate) && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 flex items-start gap-2">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          <span>
-            Los archivos duplicados se omiten por defecto. Usa <strong>Actualizar</strong>{' '}
-            para reemplazar los datos ya guardados, <strong>Abrir clase</strong> para
-            revisarlos o <strong>Quitar</strong> para sacarlos del lote.
-          </span>
-        </div>
-      )}
+      <BatchReview
+        missing={validation.missing}
+        conflicts={validation.conflicts}
+        updates={validation.updates}
+      />
 
-      {validation.missing > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
-          <AlertTriangle size={16} />
-          Asigna un parcial a {validation.missing} archivo
-          {validation.missing === 1 ? '' : 's'} incluido
-          {validation.missing === 1 ? '' : 's'} para continuar.
-        </div>
-      )}
-      {validation.duplicate && <ErrorAlert message={validation.duplicate} />}
       {includedFiles.length === 0 && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          No hay archivos incluidos en el lote. Incluye al menos uno para continuar.
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
+          Incluye al menos un archivo para continuar.
         </div>
       )}
 
@@ -379,11 +407,7 @@ export function ImportWizard() {
                           [file.path]: !current[file.path],
                         }))
                       }
-                      onOpenDuplicate={() => {
-                        if (file.duplicate) {
-                          navigate(`/classes/${file.duplicate.class_group_id}`);
-                        }
-                      }}
+                      onOpenClass={(classGroupId) => navigate(`/classes/${classGroupId}`)}
                     />
                   ))}
                 </div>
@@ -392,6 +416,80 @@ export function ImportWizard() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function BatchReview({
+  missing,
+  conflicts,
+  updates,
+}: {
+  missing: number;
+  conflicts: BatchConflict[];
+  updates: PendingUpdate[];
+}) {
+  if (missing === 0 && conflicts.length === 0 && updates.length === 0) {
+    return null;
+  }
+
+  const WarningIcon = feedbackTone.warning.icon;
+  const InfoIcon = feedbackTone.info.icon;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+        <ClipboardList size={15} className="text-slate-400" />
+        Revisión del lote
+      </div>
+      <ul className="mt-2 space-y-1.5 text-sm">
+        {conflicts.map((conflict) => (
+          <li key={conflict.key} className="flex items-start gap-2">
+            <WarningIcon
+              size={15}
+              className={`mt-0.5 shrink-0 ${feedbackTone.warning.iconClass}`}
+              aria-hidden
+            />
+            <span className="text-slate-600">
+              Tienes {conflict.files.length} versiones de{' '}
+              {conflict.kind === 'grades' ? 'notas' : 'asistencia'} para{' '}
+              <strong className="font-semibold text-slate-800">{conflict.courseName}</strong>{' '}
+              · Parcial {conflict.ordinal}:{' '}
+              {conflict.files.map((file) => `«${file.file_name}»`).join(', ')}. Deja una
+              sola.
+            </span>
+          </li>
+        ))}
+        {missing > 0 && (
+          <li className="flex items-start gap-2">
+            <WarningIcon
+              size={15}
+              className={`mt-0.5 shrink-0 ${feedbackTone.warning.iconClass}`}
+              aria-hidden
+            />
+            <span className="text-slate-600">
+              Asigna un parcial a {missing} archivo{missing === 1 ? '' : 's'} incluido
+              {missing === 1 ? '' : 's'}.
+            </span>
+          </li>
+        )}
+        {updates.map(({ file, existing }) => (
+          <li key={file.path} className="flex items-start gap-2">
+            <InfoIcon
+              size={15}
+              className={`mt-0.5 shrink-0 ${feedbackTone.info.iconClass}`}
+              aria-hidden
+            />
+            <span className="text-slate-600">
+              Al guardar se actualizará{' '}
+              <strong className="font-semibold text-slate-800">
+                {file.metadata.course_name ?? 'la clase'}
+              </strong>{' '}
+              · Parcial {existing.partial_ordinal} con «{file.file_name}».
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -405,7 +503,7 @@ function FileRow({
   onRemove,
   warningsOpen,
   onToggleWarnings,
-  onOpenDuplicate,
+  onOpenClass,
 }: {
   file: FileImportPreview;
   ordinal: number;
@@ -415,9 +513,28 @@ function FileRow({
   onRemove: () => void;
   warningsOpen: boolean;
   onToggleWarnings: () => void;
-  onOpenDuplicate: () => void;
+  onOpenClass: (classGroupId: number) => void;
 }) {
   const isGrades = file.kind === 'grades';
+  const identical =
+    (ordinal > 0
+      ? file.existing_imports.find(
+          (item) => item.identical && item.partial_ordinal === ordinal,
+        )
+      : file.existing_imports.find((item) => item.identical)) ?? null;
+  const update =
+    ordinal > 0
+      ? file.existing_imports.find(
+          (item) =>
+            !item.identical && item.kind === file.kind && item.partial_ordinal === ordinal,
+        ) ?? null
+      : null;
+  const shrinks =
+    update !== null &&
+    (file.student_count < update.student_count ||
+      (update.kind === 'grades'
+        ? file.evaluation_count < update.item_count
+        : file.session_count < update.item_count));
 
   return (
     <div
@@ -466,46 +583,82 @@ function FileRow({
               </Badge>
             )}
 
-            {file.duplicate && (
-              <div
-                className={`mt-2 flex flex-wrap items-center gap-2 text-xs rounded-lg px-2.5 py-1.5 border ${
-                  included
-                    ? 'text-indigo-800 bg-indigo-50 border-indigo-200'
-                    : 'text-amber-800 bg-amber-50 border-amber-200'
-                }`}
-              >
-                <AlertTriangle size={13} />
-                <span>
-                  {included ? 'Se actualizará la clase del' : 'Ya importado el'}{' '}
-                  {fmtDate(file.duplicate.imported_at)} en {file.duplicate.period} ·{' '}
-                  {file.duplicate.group_label}
+            {identical && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600">
+                <span className="inline-flex items-start gap-1.5">
+                  <Info
+                    size={13}
+                    className={`mt-0.5 shrink-0 ${feedbackTone.info.iconClass}`}
+                    aria-hidden
+                  />
+                  Mismos datos que la versión del {fmtDate(identical.imported_at)} en el
+                  Parcial {identical.partial_ordinal}.{' '}
+                  {included
+                    ? 'Se volverá a importar sin cambios.'
+                    : 'Se omite para no repetir la importación.'}
                 </span>
                 <button
                   onClick={() => onToggleInclude(!included)}
-                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                  className="font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
                 >
-                  {included ? 'Omitir' : 'Actualizar'}
+                  {included ? 'Omitir' : 'Incluir igualmente'}
                 </button>
                 <button
-                  onClick={onOpenDuplicate}
-                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => onOpenClass(identical.class_group_id)}
+                  className="font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
                 >
                   Abrir clase
                 </button>
+              </div>
+            )}
+
+            {!identical && update && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600">
+                <span className="inline-flex items-start gap-1.5">
+                  <Info
+                    size={13}
+                    className={`mt-0.5 shrink-0 ${feedbackTone.info.iconClass}`}
+                    aria-hidden
+                  />
+                  {included ? 'Actualiza' : 'Actualizaría'} el Parcial{' '}
+                  {update.partial_ordinal}: reemplaza lo guardado el{' '}
+                  {fmtDate(update.imported_at)}
+                  {update.student_count > 0
+                    ? ` (${update.student_count} estudiantes · ${update.item_count} ${
+                        update.kind === 'grades' ? 'evaluaciones' : 'sesiones'
+                      })`
+                    : ''}
+                  .
+                </span>
                 <button
-                  onClick={onRemove}
-                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => onOpenClass(update.class_group_id)}
+                  className="font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
                 >
-                  Quitar
+                  Abrir clase
                 </button>
+                {shrinks && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                    <AlertTriangle
+                      size={12}
+                      className="shrink-0"
+                      aria-hidden
+                    />
+                    Trae menos datos que la versión guardada.
+                  </span>
+                )}
               </div>
             )}
 
             {file.warnings.length > 0 && (
               <button
                 onClick={onToggleWarnings}
-                className="mt-2 text-xs font-semibold text-amber-700 hover:text-amber-900"
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
               >
+                <AlertTriangle
+                  size={12}
+                  className={feedbackTone.warning.iconClass}
+                  aria-hidden
+                />
                 {file.warnings.length} advertencia
                 {file.warnings.length === 1 ? '' : 's'} del archivo
               </button>
@@ -532,32 +685,29 @@ function FileRow({
               <option value={2}>Parcial 2</option>
             </select>
           </div>
-          {!file.duplicate && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onRemove}
-              className="gap-1 text-slate-500 hover:text-rose-700"
-              title="Quitar del lote"
-            >
-              <Trash2 size={14} /> Quitar
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onRemove}
+            className="gap-1 text-slate-500 hover:text-rose-700"
+            title="Quitar del lote"
+          >
+            <Trash2 size={14} /> Quitar
+          </Button>
         </div>
       </div>
 
       {warningsOpen && file.warnings.length > 0 && (
-        <ul className="mt-3 space-y-1 border-t border-slate-200 pt-3">
-          {file.warnings.map((warning, index) => (
-            <li key={index} className="text-xs text-slate-600 flex items-start gap-2">
-              <X size={12} className="mt-0.5 text-amber-500 shrink-0" />
-              <span>
+        <Alert tone="warning" compact className="mt-3">
+          <ul className="space-y-1">
+            {file.warnings.map((warning, index) => (
+              <li key={index}>
                 {warningText(warning)}
                 {warning.row !== null ? ` (fila ${warning.row + 1})` : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </Alert>
       )}
     </div>
   );
@@ -581,15 +731,6 @@ function Hint({
         <div className="text-sm font-bold text-slate-800">{title}</div>
         <div className="text-xs text-slate-500 mt-0.5">{text}</div>
       </div>
-    </div>
-  );
-}
-
-function ErrorAlert({ message }: { message: string }) {
-  return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center gap-2">
-      <AlertTriangle size={16} />
-      {message}
     </div>
   );
 }

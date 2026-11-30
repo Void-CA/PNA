@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -12,6 +13,7 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  ChevronRight,
   ClipboardList,
   ShieldAlert,
   TrendingUp,
@@ -28,7 +30,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table';
+import { StatCard } from '@/shared/components/StatCard';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
+import {
+  classOverviewPath,
+  evaluationPath,
+  evaluationsPath,
+  importsPath,
+  studentPath,
+  studentsPath,
+} from '@/features/classes/lib/paths';
 import {
   ATTENDANCE_MIN_PCT,
   academicRiskClass,
@@ -49,6 +60,7 @@ import type { CourseAnalysis } from '@/features/classes/domain/course';
 import type { PartialAnalysis, StudentPartialSummary } from '@/features/classes/domain/gradebook';
 
 interface ClassOverviewProps {
+  classId: string;
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
 }
@@ -84,12 +96,12 @@ const RISK_ORDER: Record<AcademicRisk, number> = {
   on_track: 4,
 };
 
-export function ClassOverview({ course, partial }: ClassOverviewProps) {
+export function ClassOverview({ classId, course, partial }: ClassOverviewProps) {
   const analysis = partial === 1 ? course.partial1 : partial === 2 ? course.partial2 : null;
   const attendance = partial === 1 ? course.attendance1 : partial === 2 ? course.attendance2 : null;
 
   if (partial === 'final') {
-    return <FinalOverview course={course} />;
+    return <FinalOverview classId={classId} course={course} />;
   }
 
   if (!analysis) {
@@ -101,20 +113,31 @@ export function ClassOverview({ course, partial }: ClassOverviewProps) {
     );
   }
 
-  return <PartialOverview course={course} analysis={analysis} attendance={attendance} ordinal={partial} />;
+  return (
+    <PartialOverview
+      classId={classId}
+      course={course}
+      analysis={analysis}
+      attendance={attendance}
+      ordinal={partial}
+    />
+  );
 }
 
 function PartialOverview({
+  classId,
   course,
   analysis,
   attendance,
   ordinal,
 }: {
+  classId: string;
   course: CourseAnalysis;
   analysis: PartialAnalysis;
   attendance: AttendanceAnalysis | null;
   ordinal: 1 | 2;
 }) {
+  const navigate = useNavigate();
   const applied = analysis.evaluations.filter((evaluation) => evaluation.applied).length;
   const distribution = useMemo(
     () =>
@@ -147,11 +170,36 @@ function PartialOverview({
 
   const riskData = useMemo(
     () => [
-      { name: 'Al día', value: risks.on_track, color: RISK_COLORS.on_track },
-      { name: 'Atención', value: risks.attention, color: RISK_COLORS.attention },
-      { name: 'En riesgo', value: risks.at_risk, color: RISK_COLORS.at_risk },
-      { name: 'Riesgo alto', value: risks.high_risk, color: RISK_COLORS.high_risk },
-      { name: 'En curso', value: risks.no_data, color: RISK_COLORS.no_data },
+      {
+        name: 'Al día',
+        value: risks.on_track,
+        color: RISK_COLORS.on_track,
+        risk: 'on_track' as AcademicRisk,
+      },
+      {
+        name: 'Atención',
+        value: risks.attention,
+        color: RISK_COLORS.attention,
+        risk: 'attention' as AcademicRisk,
+      },
+      {
+        name: 'En riesgo',
+        value: risks.at_risk,
+        color: RISK_COLORS.at_risk,
+        risk: 'at_risk' as AcademicRisk,
+      },
+      {
+        name: 'Riesgo alto',
+        value: risks.high_risk,
+        color: RISK_COLORS.high_risk,
+        risk: 'high_risk' as AcademicRisk,
+      },
+      {
+        name: 'En curso',
+        value: risks.no_data,
+        color: RISK_COLORS.no_data,
+        risk: 'no_data' as AcademicRisk,
+      },
     ],
     [risks],
   );
@@ -164,6 +212,7 @@ function PartialOverview({
           const maximo = evaluation.max_score ?? 0;
           const promedio = evaluation.average ?? 0;
           return {
+            id: evaluation.id,
             name: shortName(evaluation.name),
             promedio,
             faltante: Math.max(0, maximo - promedio),
@@ -172,6 +221,11 @@ function PartialOverview({
         }),
     [analysis],
   );
+
+  const openEvaluation = (entry: unknown) => {
+    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
+    if (id) navigate(evaluationPath(classId, id, { partial: ordinal }));
+  };
 
   const academicRiskCount =
     risks.attention + risks.at_risk + risks.high_risk;
@@ -228,28 +282,31 @@ function PartialOverview({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard
+        <StatCard
           icon={Users}
           label="Estudiantes"
           value={String(analysis.class.student_count)}
           hint={`${applied} de ${analysis.class.evaluation_count} evaluaciones`}
           tone="indigo"
+          to={studentsPath(classId, { partial: ordinal })}
         />
-        <KpiCard
+        <StatCard
           icon={TrendingUp}
           label="Promedio NP"
           value={fmtNumber(analysis.class.overall_average, 1)}
           hint={`sobre ${fmtScore(analysis.class.declared_total)} pts`}
           tone="blue"
+          to={evaluationsPath(classId, { partial: ordinal })}
         />
-        <KpiCard
+        <StatCard
           icon={AlertTriangle}
           label="Riesgo académico"
           value={String(academicRiskCount)}
           hint={`${risks.attention} atención · ${risks.at_risk + risks.high_risk} en riesgo`}
           tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
+          to={studentsPath(classId, { partial: ordinal, risk: 'risk' })}
         />
-        <KpiCard
+        <StatCard
           icon={ShieldAlert}
           label="Sin derecho a examen"
           value={attendance ? String(attendanceRiskCount) : '—'}
@@ -259,6 +316,14 @@ function PartialOverview({
               : 'sin datos de asistencia'
           }
           tone={attendanceRiskCount > 0 ? 'rose' : 'teal'}
+          to={
+            attendance
+              ? studentsPath(classId, {
+                  partial: ordinal,
+                  attendance: 'lost',
+                })
+              : undefined
+          }
         />
       </div>
 
@@ -268,10 +333,17 @@ function PartialOverview({
             <CardTitle>Distribución del parcial</CardTitle>
             <p className="text-xs text-slate-500">
               Porcentaje de avance de cada estudiante sobre los puntos evaluados.
+              Haz clic en un rango para ver esos estudiantes.
             </p>
           </CardHeader>
           <CardContent>
-            <Histogram data={distribution} color="#4f46e5" />
+            <Histogram
+              data={distribution}
+              color="#4f46e5"
+              onSelect={(range) =>
+                navigate(studentsPath(classId, { partial: ordinal, range }))
+              }
+            />
           </CardContent>
         </Card>
 
@@ -285,11 +357,24 @@ function PartialOverview({
             <p className="text-xs text-slate-500">
               {ordinal === 1
                 ? 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado. No es el resultado final del curso.'
-                : 'Bandas 70 / 60 / 50 sobre la nota final (NP1 + NP2) / 2.'}
+                : 'Bandas 70 / 60 / 50 sobre la nota final (NP1 + NP2) / 2.'}{' '}
+              Haz clic en una banda para filtrar estudiantes.
             </p>
           </CardHeader>
           <CardContent>
-            <StatusChart data={riskData} />
+            <StatusChart
+              data={riskData}
+              onSelect={(datum) => {
+                if (datum.risk) {
+                  navigate(
+                    studentsPath(classId, {
+                      partial: ordinal,
+                      risk: datum.risk,
+                    }),
+                  );
+                }
+              }}
+            />
           </CardContent>
         </Card>
       </div>
@@ -299,7 +384,8 @@ function PartialOverview({
           <CardTitle>Promedio y faltante por evaluación</CardTitle>
           <p className="text-xs text-slate-500">
             La barra completa equivale al máximo de la evaluación; la parte clara es
-            lo que falta para alcanzarlo.
+            lo que falta para alcanzarlo. Haz clic en una evaluación para abrir su
+            detalle.
           </p>
         </CardHeader>
         <CardContent>
@@ -316,6 +402,8 @@ function PartialOverview({
                   name="Promedio"
                   stackId="evaluacion"
                   fill="#6366f1"
+                  cursor="pointer"
+                  onClick={openEvaluation}
                 />
                 <Bar
                   dataKey="faltante"
@@ -323,6 +411,8 @@ function PartialOverview({
                   stackId="evaluacion"
                   fill="#c4b5fd"
                   radius={[4, 4, 0, 0]}
+                  cursor="pointer"
+                  onClick={openEvaluation}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -334,18 +424,30 @@ function PartialOverview({
         title="Atención académica y de asistencia"
         items={attention}
         emptyText="Sin estudiantes en riesgo académico o de asistencia."
+        onOpen={(carnet) =>
+          navigate(studentPath(classId, carnet, { partial: ordinal }))
+        }
       />
 
-      <div className="text-xs text-slate-400">
-        Parcial {partialNumber(course, analysis)} · máximo evaluado{' '}
-        {fmtScore(analysis.class.declared_total)} puntos · promedio de clase{' '}
-        {fmtNumber(analysis.class.overall_average, 1)}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <span>
+          Parcial {partialNumber(course, analysis)} · máximo evaluado{' '}
+          {fmtScore(analysis.class.declared_total)} puntos · promedio de clase{' '}
+          {fmtNumber(analysis.class.overall_average, 1)}
+        </span>
+        <Link
+          to={importsPath(classId, { partial: ordinal })}
+          className="font-semibold text-indigo-600 hover:text-indigo-700"
+        >
+          Ver datos de origen
+        </Link>
       </div>
     </div>
   );
 }
 
-function FinalOverview({ course }: { course: CourseAnalysis }) {
+function FinalOverview({ classId, course }: { classId: string; course: CourseAnalysis }) {
+  const navigate = useNavigate();
   const distribution = useMemo(
     () =>
       bucketize(
@@ -363,16 +465,19 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         name: 'Aprobados',
         value: course.class.approved_count,
         color: OUTCOME_COLORS.approved,
+        range: 'pass',
       },
       {
         name: 'Reprobados',
         value: course.class.failed_count,
         color: OUTCOME_COLORS.failed,
+        range: 'fail',
       },
       {
         name: 'En curso',
         value: course.class.in_progress_count,
         color: OUTCOME_COLORS.in_progress,
+        range: 'none',
       },
     ],
     [course],
@@ -382,14 +487,17 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
     {
       name: 'Parcial 1',
       promedio: course.partial1?.class.overall_average ?? 0,
+      partial: 1 as const,
     },
     {
       name: 'Parcial 2',
       promedio: course.partial2?.class.overall_average ?? 0,
+      partial: 2 as const,
     },
     {
       name: 'Final',
       promedio: course.class.average_final ?? 0,
+      partial: 'final' as const,
     },
   ];
 
@@ -466,28 +574,35 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard
+        <StatCard
           icon={Users}
           label="Estudiantes"
           value={String(course.class.student_count)}
           hint={`${course.class.partial1_students} en P1 · ${course.class.partial2_students} en P2`}
           tone="indigo"
+          to={studentsPath(classId, { partial: 'final' })}
         />
-        <KpiCard
+        <StatCard
           icon={TrendingUp}
           label="Promedio final"
           value={fmtNumber(course.class.average_final, 1)}
           hint="NP1 + NP2 / 2"
           tone="blue"
+          to={studentsPath(classId, {
+            partial: 'final',
+            sort: 'final',
+            dir: 'desc',
+          })}
         />
-        <KpiCard
+        <StatCard
           icon={AlertTriangle}
           label="Riesgo académico"
           value={String(academicRiskCount)}
           hint={`${course.class.approved_count} aprobados · ${course.class.in_progress_count} en curso`}
           tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
+          to={studentsPath(classId, { partial: 'final', risk: 'risk' })}
         />
-        <KpiCard
+        <StatCard
           icon={ShieldAlert}
           label="Sin derecho a examen"
           value={hasAttendance ? String(attendanceRiskCount) : '—'}
@@ -497,6 +612,14 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
               : 'sin datos de asistencia'
           }
           tone={attendanceRiskCount > 0 ? 'rose' : 'teal'}
+          to={
+            hasAttendance
+              ? studentsPath(classId, {
+                  partial: 'final',
+                  attendance: 'lost',
+                })
+              : undefined
+          }
         />
       </div>
 
@@ -504,10 +627,18 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Distribución de la nota final</CardTitle>
-            <p className="text-xs text-slate-500">Rangos de 0 a 100 puntos.</p>
+            <p className="text-xs text-slate-500">
+              Rangos de 0 a 100 puntos. Haz clic en un rango para ver esos estudiantes.
+            </p>
           </CardHeader>
           <CardContent>
-            <Histogram data={distribution} color="#0ea5e9" />
+            <Histogram
+              data={distribution}
+              color="#0ea5e9"
+              onSelect={(range) =>
+                navigate(studentsPath(classId, { partial: 'final', range }))
+              }
+            />
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">
@@ -515,10 +646,23 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
             <CardTitle>Resultado del curso</CardTitle>
             <p className="text-xs text-slate-500">
               Aprobado si la nota final llega a 70. La asistencia se evalúa aparte.
+              Haz clic en un resultado para filtrar estudiantes.
             </p>
           </CardHeader>
           <CardContent>
-            <StatusChart data={outcomeData} />
+            <StatusChart
+              data={outcomeData}
+              onSelect={(datum) => {
+                if (datum.range) {
+                  navigate(
+                    studentsPath(classId, {
+                      partial: 'final',
+                      range: datum.range,
+                    }),
+                  );
+                }
+              }}
+            />
           </CardContent>
         </Card>
       </div>
@@ -527,7 +671,8 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         <CardHeader>
           <CardTitle>Comparativa de parciales</CardTitle>
           <p className="text-xs text-slate-500">
-            La nota final se calcula como el promedio de NP1 y NP2.
+            La nota final se calcula como el promedio de NP1 y NP2. Haz clic en un
+            parcial para abrir su resumen.
           </p>
         </CardHeader>
         <CardContent>
@@ -538,7 +683,20 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="promedio" fill="#4f46e5" radius={[6, 6, 0, 0]}>
+                <Bar
+                  dataKey="promedio"
+                  fill="#4f46e5"
+                  radius={[6, 6, 0, 0]}
+                  cursor="pointer"
+                  onClick={(entry) => {
+                    const partial = (
+                      entry as { payload?: { partial?: 1 | 2 | 'final' } }
+                    ).payload?.partial;
+                    if (partial) {
+                      navigate(classOverviewPath(classId, { partial }));
+                    }
+                  }}
+                >
                   {comparison.map((entry, index) => (
                     <Cell
                       key={entry.name}
@@ -556,7 +714,19 @@ function FinalOverview({ course }: { course: CourseAnalysis }) {
         title="Prioridad de atención"
         items={attention}
         emptyText="Sin estudiantes en riesgo académico o de asistencia."
+        onOpen={(carnet) =>
+          navigate(studentPath(classId, carnet, { partial: 'final' }))
+        }
       />
+
+      <div className="flex justify-end text-xs">
+        <Link
+          to={importsPath(classId, { partial: 'final' })}
+          className="font-semibold text-indigo-600 hover:text-indigo-700"
+        >
+          Ver datos de origen
+        </Link>
+      </div>
     </div>
   );
 }
@@ -565,10 +735,12 @@ function AttentionList({
   title,
   items,
   emptyText,
+  onOpen,
 }: {
   title: string;
   items: AttentionItem[];
   emptyText: string;
+  onOpen: (carnet: string) => void;
 }) {
   return (
     <Card>
@@ -587,11 +759,25 @@ function AttentionList({
                 <TableHead>Estudiante</TableHead>
                 <TableHead>Riesgo académico</TableHead>
                 <TableHead>Asistencia</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((student) => (
-                <TableRow key={student.carnet}>
+                <TableRow
+                  key={student.carnet}
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`Abrir ficha de ${student.name}`}
+                  onClick={() => onOpen(student.carnet)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onOpen(student.carnet);
+                    }
+                  }}
+                  className="group cursor-pointer hover:bg-indigo-50/40"
+                >
                   <TableCell>
                     <div className="text-sm font-semibold text-slate-800">
                       {student.name}
@@ -626,6 +812,12 @@ function AttentionList({
                       </span>
                     </div>
                   </TableCell>
+                  <TableCell className="text-right">
+                    <ChevronRight
+                      size={15}
+                      className="ml-auto text-slate-300 transition-colors group-hover:text-indigo-500"
+                    />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -637,6 +829,7 @@ function AttentionList({
 }
 
 interface EvaluationChartDatum {
+  id: string;
   name: string;
   promedio: number;
   faltante: number;
@@ -670,7 +863,15 @@ function EvaluationTooltip({
   );
 }
 
-function Histogram({ data, color }: { data: { label: string; count: number }[]; color: string }) {
+function Histogram({
+  data,
+  color,
+  onSelect,
+}: {
+  data: { label: string; count: number; range: string }[];
+  color: string;
+  onSelect?: (range: string) => void;
+}) {
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -679,7 +880,18 @@ function Histogram({ data, color }: { data: { label: string; count: number }[]; 
           <XAxis dataKey="label" tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
           <Tooltip />
-          <Bar dataKey="count" fill={color} radius={[4, 4, 0, 0]} />
+          <Bar
+            dataKey="count"
+            fill={color}
+            radius={[4, 4, 0, 0]}
+            cursor={onSelect ? 'pointer' : undefined}
+            onClick={(entry) => {
+              const range = (
+                entry as { payload?: { range?: string } }
+              ).payload?.range;
+              if (range) onSelect?.(range);
+            }}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -688,8 +900,16 @@ function Histogram({ data, color }: { data: { label: string; count: number }[]; 
 
 function StatusChart({
   data,
+  onSelect,
 }: {
-  data: { name: string; value: number; color: string }[];
+  data: {
+    name: string;
+    value: number;
+    color: string;
+    risk?: string;
+    range?: string;
+  }[];
+  onSelect?: (datum: { risk?: string; range?: string }) => void;
 }) {
   return (
     <div className="h-64 w-full">
@@ -705,7 +925,17 @@ function StatusChart({
             tickLine={false}
           />
           <Tooltip />
-          <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+          <Bar
+            dataKey="value"
+            radius={[0, 4, 4, 0]}
+            cursor={onSelect ? 'pointer' : undefined}
+            onClick={(entry) => {
+              const payload = (
+                entry as { payload?: { risk?: string; range?: string } }
+              ).payload;
+              if (payload) onSelect?.(payload);
+            }}
+          >
             {data.map((entry) => (
               <Cell key={entry.name} fill={entry.color} />
             ))}
@@ -716,47 +946,10 @@ function StatusChart({
   );
 }
 
-function KpiCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: string;
-  hint?: string;
-  tone: 'indigo' | 'blue' | 'emerald' | 'amber' | 'rose' | 'teal';
-}) {
-  const tones: Record<typeof tone, string> = {
-    indigo: 'bg-indigo-50 text-indigo-600',
-    blue: 'bg-blue-50 text-blue-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
-    rose: 'bg-rose-50 text-rose-600',
-    teal: 'bg-teal-50 text-teal-600',
-  };
-
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            {label}
-          </div>
-          <div className={`h-7 w-7 rounded-lg flex items-center justify-center ${tones[tone]}`}>
-            <Icon size={14} />
-          </div>
-        </div>
-        <div className="text-2xl font-black text-slate-900 mt-1">{value}</div>
-        {hint && <div className="text-[11px] text-slate-400 mt-0.5">{hint}</div>}
-      </CardContent>
-    </Card>
-  );
-}
-
-function bucketize(values: number[], max: number): { label: string; count: number }[] {
+function bucketize(
+  values: number[],
+  max: number,
+): { label: string; count: number; range: string }[] {
   const ranges = [
     { label: '0-50', min: 0, max: 50 },
     { label: '50-60', min: 50, max: 60 },
@@ -770,6 +963,7 @@ function bucketize(values: number[], max: number): { label: string; count: numbe
   return ranges.map((range) => ({
     label: range.label,
     count: percentages.filter((value) => value >= range.min && value < range.max).length,
+    range: range.label,
   }));
 }
 

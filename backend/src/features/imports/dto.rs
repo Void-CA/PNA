@@ -2,15 +2,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::{ClassMetadata, CourseAnalysis, ParseWarning};
 
+/// Importación ya guardada para la misma clase (periodo, asignatura y grupo).
 #[derive(Debug, Clone, Serialize)]
-pub struct DuplicateInfo {
+pub struct ExistingImportInfo {
     pub import_id: i64,
     pub class_group_id: i64,
-    pub period: String,
-    pub course_name: String,
-    pub group_label: String,
     pub partial_ordinal: i64,
+    pub kind: String,
+    pub file_name: String,
     pub imported_at: i64,
+    pub student_count: i64,
+    /// Evaluaciones para notas; sesiones para asistencia.
+    pub item_count: i64,
+    /// true si el archivo o sus datos coinciden exactamente con los ya guardados.
+    pub identical: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -18,6 +23,7 @@ pub struct FileImportPreview {
     pub path: String,
     pub file_name: String,
     pub file_hash: String,
+    pub content_hash: String,
     pub size_bytes: i64,
     pub kind: String,
     pub metadata: ClassMetadata,
@@ -25,7 +31,7 @@ pub struct FileImportPreview {
     pub evaluation_count: usize,
     pub session_count: usize,
     pub suggested_partial: Option<i64>,
-    pub duplicate: Option<DuplicateInfo>,
+    pub existing_imports: Vec<ExistingImportInfo>,
     pub warnings: Vec<ParseWarning>,
 }
 

@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMemo } from 'react';
 import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import {
+  ArrowUpRight,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 
+import { Alert } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -47,6 +55,10 @@ import {
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import { allowedAbsences, formatDelta, percentileOf } from '@/shared/lib/metrics';
+import {
+  evaluationPath,
+  studentsPath,
+} from '@/features/classes/lib/paths';
 import type { AttendanceAnalysis, AttendanceStudentSummary } from '@/features/classes/domain/attendance';
 import type { CourseAnalysis } from '@/features/classes/domain/course';
 import type { PartialAnalysis, StudentPartialSummary } from '@/features/classes/domain/gradebook';
@@ -58,10 +70,29 @@ export function StudentPage() {
   const { course, classId, selectedPartial } = useClassData();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
-  const [tab, setTab] = useState<StudentTab>('summary');
   const query = location.search;
   const decodedCarnet = decodeURIComponent(carnet);
+
+  const tabParam = searchParams.get('tab');
+  const tab: StudentTab =
+    tabParam === 'grades' || tabParam === 'attendance' ? tabParam : 'summary';
+
+  const tabLink = (value: StudentTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === 'summary') next.delete('tab');
+    else next.set('tab', value);
+    const search = next.toString();
+    return `${location.pathname}${search ? `?${search}` : ''}`;
+  };
+
+  const setTab = (value: StudentTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === 'summary') next.delete('tab');
+    else next.set('tab', value);
+    setSearchParams(next, { replace: true });
+  };
 
   const student = course?.students.find((item) => item.carnet === decodedCarnet) ?? null;
   const partial1 = course?.partial1?.students.find((item) => item.carnet === decodedCarnet) ?? null;
@@ -215,15 +246,33 @@ export function StudentPage() {
 
         <TabsContent value="summary" className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard icon={TrendingUp} label="Nota final" value={fmtScore(student.final_grade)} />
-            <StatCard icon={Users} label="Parcial 1" value={fmtScore(student.np1)} tone="blue" />
-            <StatCard icon={Users} label="Parcial 2" value={fmtScore(student.np2)} tone="indigo" />
+            <StatCard
+              icon={TrendingUp}
+              label="Nota final"
+              value={fmtScore(student.final_grade)}
+              to={tabLink('grades')}
+            />
+            <StatCard
+              icon={Users}
+              label="Parcial 1"
+              value={fmtScore(student.np1)}
+              tone="blue"
+              to={tabLink('grades')}
+            />
+            <StatCard
+              icon={Users}
+              label="Parcial 2"
+              value={fmtScore(student.np2)}
+              tone="indigo"
+              to={tabLink('grades')}
+            />
             <StatCard
               icon={CalendarCheck}
               label="Derecho a examen"
               value={knownRights.length > 0 ? `${preservedRights}/${knownRights.length}` : '—'}
               hint={`parciales con ≥${ATTENDANCE_MIN_PCT}%`}
               tone={rightsTone}
+              to={tabLink('attendance')}
             />
           </div>
 
@@ -355,10 +404,20 @@ export function StudentPage() {
                     <InsightRow
                       label="Rank en la clase"
                       value={rank ? `${rank} de ${finals.length}` : '—'}
+                      to={studentsPath(classId, {
+                        partial: selectedPartial,
+                        sort: 'final',
+                        dir: 'desc',
+                      })}
                     />
                     <InsightRow
                       label="Percentil final"
                       value={percentile === null ? '—' : `${percentile.toFixed(0)}%`}
+                      to={studentsPath(classId, {
+                        partial: selectedPartial,
+                        sort: 'final',
+                        dir: 'desc',
+                      })}
                     />
                     <InsightRow
                       label="Cambio P1 → P2"
@@ -372,6 +431,13 @@ export function StudentPage() {
                           ? `${evaluationStats.best.name} (${evaluationStats.best.pct.toFixed(0)}%)`
                           : '—'
                       }
+                      to={
+                        evaluationStats?.best
+                          ? evaluationPath(classId, evaluationStats.best.id, {
+                              partial: evaluationStats.best.partial,
+                            })
+                          : undefined
+                      }
                     />
                     <InsightRow
                       label="Evaluación más baja"
@@ -379,6 +445,13 @@ export function StudentPage() {
                         evaluationStats?.worst
                           ? `${evaluationStats.worst.name} (${evaluationStats.worst.pct.toFixed(0)}%)`
                           : '—'
+                      }
+                      to={
+                        evaluationStats?.worst
+                          ? evaluationPath(classId, evaluationStats.worst.id, {
+                              partial: evaluationStats.worst.partial,
+                            })
+                          : undefined
                       }
                     />
                     <InsightRow
@@ -396,11 +469,15 @@ export function StudentPage() {
         <TabsContent value="grades" className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
             <StudentGradesCard
+              classId={classId}
+              ordinal={1}
               title="Parcial 1"
               partial={course.partial1}
               student={partial1}
             />
             <StudentGradesCard
+              classId={classId}
+              ordinal={2}
               title="Parcial 2"
               partial={course.partial2}
               student={partial2}
@@ -440,6 +517,13 @@ export function StudentPage() {
                         ? `${evaluationStats.best.name} (${evaluationStats.best.pct.toFixed(0)}%)`
                         : '—'
                     }
+                    to={
+                      evaluationStats?.best
+                        ? evaluationPath(classId, evaluationStats.best.id, {
+                            partial: evaluationStats.best.partial,
+                          })
+                        : undefined
+                    }
                   />
                   <InsightRow
                     label="Evaluación más baja"
@@ -447,6 +531,13 @@ export function StudentPage() {
                       evaluationStats?.worst
                         ? `${evaluationStats.worst.name} (${evaluationStats.worst.pct.toFixed(0)}%)`
                         : '—'
+                    }
+                    to={
+                      evaluationStats?.worst
+                        ? evaluationPath(classId, evaluationStats.worst.id, {
+                            partial: evaluationStats.worst.partial,
+                          })
+                        : undefined
                     }
                   />
                 </div>
@@ -468,11 +559,11 @@ export function StudentPage() {
               student={attendance2}
             />
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+          <Alert tone="info" compact>
             El derecho a examen se evalúa por separado del riesgo académico. La asistencia
             mínima es {ATTENDANCE_MIN_PCT}% en cada parcial; las ausencias justificadas no
             cuentan como presentes.
-          </div>
+          </Alert>
         </TabsContent>
       </Tabs>
     </div>
@@ -554,7 +645,12 @@ function buildProgress(course: CourseAnalysis, carnet: string): StudentProgressP
 }
 
 function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
-  const items: { name: string; pct: number }[] = [];
+  const items: {
+    id: string;
+    name: string;
+    pct: number;
+    partial: 1 | 2;
+  }[] = [];
   let missing = 0;
 
   for (const [ordinal, partial] of [
@@ -574,17 +670,19 @@ function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
       }
       const denominator = max && max > 0 ? max : 100;
       items.push({
+        id: evaluation.id,
         name: `P${ordinal} · ${evaluation.name}`,
         pct: (score / denominator) * 100,
+        partial: ordinal,
       });
     });
   }
 
-  const best = items.reduce<{ name: string; pct: number } | null>(
+  const best = items.reduce<(typeof items)[number] | null>(
     (current, item) => (!current || item.pct > current.pct ? item : current),
     null,
   );
-  const worst = items.reduce<{ name: string; pct: number } | null>(
+  const worst = items.reduce<(typeof items)[number] | null>(
     (current, item) => (!current || item.pct < current.pct ? item : current),
     null,
   );
@@ -641,10 +739,14 @@ function buildGoal(student: CourseAnalysis['students'][number]) {
 }
 
 function StudentGradesCard({
+  classId,
+  ordinal,
   title,
   partial,
   student,
 }: {
+  classId: string;
+  ordinal: 1 | 2;
   title: string;
   partial: PartialAnalysis | null;
   student: StudentPartialSummary | null;
@@ -682,7 +784,11 @@ function StudentGradesCard({
             const max = evaluation.max_score;
             const applied = evaluation.applied;
             return (
-              <div key={evaluation.id} className="flex items-center justify-between gap-2 px-[var(--card-pad)] py-2">
+              <Link
+                key={evaluation.id}
+                to={evaluationPath(classId, evaluation.id, { partial: ordinal })}
+                className="flex items-center justify-between gap-2 px-[var(--card-pad)] py-2 transition-colors hover:bg-indigo-50/50 focus:outline-none focus-visible:bg-indigo-50/70"
+              >
                 <div className="min-w-0">
                   <div className={`truncate text-sm ${applied ? 'text-slate-700' : 'text-slate-400'}`}>
                     {evaluation.name}
@@ -691,16 +797,19 @@ function StudentGradesCard({
                     Prom. {fmtNumber(evaluation.average, 1)}
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className={`text-sm font-bold ${applied ? 'text-slate-800' : 'text-slate-400'}`}>
-                    {gradeValueText(grade)}
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="text-right">
+                    <div className={`text-sm font-bold ${applied ? 'text-slate-800' : 'text-slate-400'}`}>
+                      {gradeValueText(grade)}
+                    </div>
+                    {max !== null && applied && (
+                      <div className="text-[10px] text-slate-400">/ {fmtScore(max)}</div>
+                    )}
+                    {!applied && <div className="text-[10px] text-amber-600">Pendiente</div>}
                   </div>
-                  {max !== null && applied && (
-                    <div className="text-[10px] text-slate-400">/ {fmtScore(max)}</div>
-                  )}
-                  {!applied && <div className="text-[10px] text-amber-600">Pendiente</div>}
+                  <ChevronRight size={14} className="text-slate-300" />
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
@@ -813,27 +922,46 @@ function InsightRow({
   label,
   value,
   tone,
+  to,
 }: {
   label: string;
   value: string;
   tone?: 'emerald' | 'rose' | 'amber';
+  to?: string;
 }) {
+  const valueClass = `text-right text-xs font-semibold ${
+    tone === 'emerald'
+      ? 'text-emerald-700'
+      : tone === 'rose'
+        ? 'text-rose-700'
+        : tone === 'amber'
+          ? 'text-amber-700'
+          : 'text-slate-800'
+  }`;
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="group -mx-1 flex items-start justify-between gap-3 rounded-md px-1 py-0.5 transition-colors hover:bg-indigo-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      >
+        <span className="text-xs text-slate-500">{label}</span>
+        <span className={`inline-flex items-center gap-1 ${valueClass}`}>
+          {value}
+          <ArrowUpRight
+            size={11}
+            aria-hidden
+            className="text-slate-300 transition-colors group-hover:text-indigo-500"
+          />
+        </span>
+      </Link>
+    );
+  }
+
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-xs text-slate-500">{label}</span>
-      <span
-        className={`text-right text-xs font-semibold ${
-          tone === 'emerald'
-            ? 'text-emerald-700'
-            : tone === 'rose'
-              ? 'text-rose-700'
-              : tone === 'amber'
-                ? 'text-amber-700'
-                : 'text-slate-800'
-        }`}
-      >
-        {value}
-      </span>
+      <span className={valueClass}>{value}</span>
     </div>
   );
 }

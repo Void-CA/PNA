@@ -12,7 +12,7 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Detección automática de periodo, asignatura, grupo, estudiantes y tipo de archivo.
 - Dos parciales por clase y cálculo de la nota final `(NP1 + NP2) / 2`.
 - Chequeo rápido sin guardar o guardado en la biblioteca local.
-- Detección de archivos ya importados por huella SHA-256; los duplicados se omiten por defecto y pueden actualizarse o quitarse del lote.
+- Detección de archivos idénticos y versiones actualizadas por huella SHA-256 y por contenido: las versiones nuevas reemplazan los datos del parcial y los archivos idénticos se omiten por defecto.
 - Asistencias editables: vista por sesiones con lista de ausentes, marcado masivo y matriz completa opcional.
 - Riesgo académico y derecho a examen separados: bandas 70/60/50 y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.

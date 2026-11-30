@@ -234,6 +234,7 @@ pub struct ImportRow {
     pub id: i64,
     pub file_name: String,
     pub file_hash: String,
+    pub content_hash: Option<String>,
     pub size_bytes: i64,
     pub kind: String,
     pub period_code: String,

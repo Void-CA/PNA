@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useDensity } from '@/shared/context/DensityContext';
-import { ArrowUpDown, RotateCcw, Search } from 'lucide-react';
+import { ArrowUpDown, RotateCcw, Search, X } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
 import {
@@ -22,6 +23,7 @@ import {
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
   courseOutcomeLabel,
+  isAcademicRisk,
   worstAttendanceRight,
   type AcademicRisk,
   type AttendanceRight,
@@ -36,16 +38,57 @@ interface StudentsPanelProps {
 }
 
 type SortKey = 'name' | 'np1' | 'np2' | 'final' | 'risk' | 'attendance';
-type RiskFilter = AcademicRisk | 'all';
+type RiskFilter = AcademicRisk | 'risk' | 'all';
 type AttendanceFilter = AttendanceRight | 'all';
+type DeltaFilter = 'up' | 'same' | 'down';
 
 interface StudentRow extends CourseStudentSummary {
   academicRisk: AcademicRisk;
   selectedPct: number | null;
+  rangePct: number | null;
   attendanceRight: AttendanceRight;
   attendanceLabel: string;
   attendanceSort: number | null;
 }
+
+const SORT_KEYS: SortKey[] = ['name', 'np1', 'np2', 'final', 'risk', 'attendance'];
+const RISK_FILTERS: RiskFilter[] = [
+  'all',
+  'on_track',
+  'attention',
+  'at_risk',
+  'high_risk',
+  'no_data',
+  'risk',
+];
+const ATTENDANCE_FILTERS: AttendanceFilter[] = [
+  'all',
+  'preserved',
+  'lost',
+  'no_data',
+];
+const DELTA_FILTERS: DeltaFilter[] = ['up', 'same', 'down'];
+
+const DELTA_LABELS: Record<DeltaFilter, string> = {
+  up: 'Mejoraron P1 → P2',
+  same: 'Se mantuvieron en P1 → P2',
+  down: 'Bajaron en P1 → P2',
+};
+
+const RANGE_GROUPS: Record<
+  string,
+  { label: string; min: number; max: number } | null
+> = {
+  '0-50': { label: '0–50%', min: 0, max: 50 },
+  '50-60': { label: '50–60%', min: 50, max: 60 },
+  '60-70': { label: '60–70%', min: 60, max: 70 },
+  '70-80': { label: '70–80%', min: 70, max: 80 },
+  '80-90': { label: '80–90%', min: 80, max: 90 },
+  '90-100': { label: '90–100%', min: 90, max: 100.0001 },
+  pass: { label: '≥70', min: 70, max: 100.0001 },
+  fail: { label: '<70', min: 0, max: 70 },
+  none: null,
+};
 
 const RISK_ORDER: Record<AcademicRisk, number> = {
   high_risk: 0,
@@ -55,16 +98,55 @@ const RISK_ORDER: Record<AcademicRisk, number> = {
   on_track: 4,
 };
 
+function isOneOf<T extends string>(
+  options: readonly T[],
+  value: string | null,
+): value is T {
+  return value !== null && (options as readonly string[]).includes(value);
+}
+
 export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps) {
   const { density } = useDensity();
   const compact = density === 'compact';
   const [search, setSearch] = useState('');
-  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
-  const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>('all');
-  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({
-    key: 'final',
-    direction: 'desc',
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const riskParam = searchParams.get('risk');
+  const riskFilter: RiskFilter = isOneOf(RISK_FILTERS, riskParam)
+    ? riskParam
+    : 'all';
+  const attendanceParam = searchParams.get('attendance');
+  const attendanceFilter: AttendanceFilter = isOneOf(
+    ATTENDANCE_FILTERS,
+    attendanceParam,
+  )
+    ? attendanceParam
+    : 'all';
+  const sortParam = searchParams.get('sort');
+  const sort: { key: SortKey; direction: 'asc' | 'desc' } = {
+    key: isOneOf(SORT_KEYS, sortParam) ? sortParam : 'final',
+    direction: searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
+  };
+  const rangeKeyParam = searchParams.get('range');
+  const rangeKey =
+    rangeKeyParam &&
+    Object.prototype.hasOwnProperty.call(RANGE_GROUPS, rangeKeyParam)
+      ? rangeKeyParam
+      : null;
+  const range = rangeKey ? RANGE_GROUPS[rangeKey] : null;
+  const deltaParam = searchParams.get('delta');
+  const deltaFilter: DeltaFilter | null = isOneOf(DELTA_FILTERS, deltaParam)
+    ? deltaParam
+    : null;
+
+  const updateParams = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === 'all') next.delete(key);
+      else next.set(key, value);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const partialAnalysis =
     partial === 1 ? course.partial1 : partial === 2 ? course.partial2 : null;
@@ -106,6 +188,12 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
         student.final_grade,
       );
 
+      const declaredTotal = partialAnalysis?.class.declared_total ?? 0;
+      const rangePct =
+        partialStudent && declaredTotal > 0
+          ? (partialStudent.np / declaredTotal) * 100
+          : null;
+
       const first = p1Pct.get(student.carnet) ?? null;
       const second = p2Pct.get(student.carnet) ?? null;
       const selectedPct =
@@ -138,6 +226,7 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
         ...student,
         academicRisk,
         selectedPct,
+        rangePct,
         attendanceRight,
         attendanceLabel,
         attendanceSort,
@@ -153,11 +242,48 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
         student.name.toLowerCase().includes(term) ||
         student.carnet.toLowerCase().includes(term);
       const matchesRisk =
-        riskFilter === 'all' || student.academicRisk === riskFilter;
+        riskFilter === 'all' ||
+        (riskFilter === 'risk'
+          ? isAcademicRisk(student.academicRisk)
+          : student.academicRisk === riskFilter);
       const matchesAttendance =
         attendanceFilter === 'all' ||
         student.attendanceRight === attendanceFilter;
-      return matchesSearch && matchesRisk && matchesAttendance;
+
+      const rangeValue =
+        partial === 'final' ? student.final_grade : student.rangePct;
+      let matchesRange = true;
+      if (rangeKey === 'none') {
+        matchesRange = rangeValue === null;
+      } else if (range) {
+        matchesRange =
+          rangeValue !== null &&
+          rangeValue >= range.min &&
+          rangeValue < range.max;
+      }
+
+      let matchesDelta = true;
+      if (deltaFilter) {
+        const delta =
+          student.np1 !== null && student.np2 !== null
+            ? student.np2 - student.np1
+            : null;
+        matchesDelta =
+          delta !== null &&
+          (deltaFilter === 'up'
+            ? delta > 0
+            : deltaFilter === 'same'
+              ? delta === 0
+              : delta < 0);
+      }
+
+      return (
+        matchesSearch &&
+        matchesRisk &&
+        matchesAttendance &&
+        matchesRange &&
+        matchesDelta
+      );
     });
 
     return [...result].sort((a, b) => {
@@ -178,7 +304,7 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
           return ((a.final_grade ?? -1) - (b.final_grade ?? -1)) * direction;
       }
     });
-  }, [rows, search, riskFilter, attendanceFilter, sort]);
+  }, [rows, search, riskFilter, attendanceFilter, sort.key, sort.direction, rangeKey, range, deltaFilter, partial]);
 
   const showNeeded =
     !compact &&
@@ -187,20 +313,32 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
   const hasFilters =
     search.trim().length > 0 ||
     riskFilter !== 'all' ||
-    attendanceFilter !== 'all';
+    attendanceFilter !== 'all' ||
+    rangeKey !== null ||
+    deltaFilter !== null;
+
+  const rangeChipLabel =
+    rangeKey === 'none'
+      ? 'Sin nota final'
+      : rangeKey === 'pass'
+        ? 'Nota final ≥70'
+        : rangeKey === 'fail'
+          ? 'Nota final <70'
+          : `${partial === 'final' ? 'Nota final' : 'Avance'} ${range?.label ?? ''}`;
 
   const handleSort = (key: SortKey) => {
-    setSort((current) => ({
-      key,
-      direction:
-        current.key === key && current.direction === 'desc' ? 'asc' : 'desc',
-    }));
+    const direction =
+      sort.key === key && sort.direction === 'desc' ? 'asc' : 'desc';
+    updateParams({ sort: key, dir: direction });
   };
 
   const resetFilters = () => {
     setSearch('');
-    setRiskFilter('all');
-    setAttendanceFilter('all');
+    const next = new URLSearchParams(searchParams);
+    ['risk', 'attendance', 'sort', 'dir', 'range', 'delta'].forEach((key) =>
+      next.delete(key),
+    );
+    setSearchParams(next, { replace: true });
   };
 
   return (
@@ -219,11 +357,14 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
           </div>
           <select
             value={riskFilter}
-            onChange={(event) => setRiskFilter(event.target.value as RiskFilter)}
+            onChange={(event) =>
+              updateParams({ risk: event.target.value as RiskFilter })
+            }
             aria-label="Filtrar por riesgo académico"
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Riesgo: todos</option>
+            <option value="risk">En riesgo (cualquiera)</option>
             <option value="on_track">Al día</option>
             <option value="attention">Atención</option>
             <option value="at_risk">En riesgo</option>
@@ -233,7 +374,9 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
           <select
             value={attendanceFilter}
             onChange={(event) =>
-              setAttendanceFilter(event.target.value as AttendanceFilter)
+              updateParams({
+                attendance: event.target.value as AttendanceFilter,
+              })
             }
             aria-label="Filtrar por derecho a examen"
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -273,6 +416,23 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
           {rows.filter((student) => student.attendanceRight === 'lost').length}
         </span>
       </div>
+
+      {(rangeKey !== null || deltaFilter !== null) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {rangeKey !== null && (
+            <FilterChip
+              label={rangeChipLabel}
+              onClear={() => updateParams({ range: null })}
+            />
+          )}
+          {deltaFilter !== null && (
+            <FilterChip
+              label={DELTA_LABELS[deltaFilter]}
+              onClear={() => updateParams({ delta: null })}
+            />
+          )}
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <Table>
@@ -417,6 +577,28 @@ function StudentRowView({
         </Badge>
       </TableCell>
     </TableRow>
+  );
+}
+
+function FilterChip({
+  label,
+  onClear,
+}: {
+  label: string;
+  onClear: () => void;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+      {label}
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label={`Quitar filtro ${label}`}
+        className="rounded-full p-0.5 transition-colors hover:bg-indigo-100"
+      >
+        <X size={11} />
+      </button>
+    </span>
   );
 }
 
