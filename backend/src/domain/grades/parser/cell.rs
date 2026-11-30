@@ -3,12 +3,12 @@ use crate::domain::grades::model::GradeValue;
 /// Interpreta una celda de nota del sistema académico.
 pub fn parse_cell(cell: Option<&str>) -> GradeValue {
     let Some(raw) = cell else {
-        return GradeValue::Absent;
+        return GradeValue::NotRecorded;
     };
 
     let value = raw.trim();
     if value.is_empty() {
-        return GradeValue::Absent;
+        return GradeValue::NotRecorded;
     }
 
     let upper = value.to_uppercase();

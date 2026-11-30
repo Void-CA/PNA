@@ -1,8 +1,6 @@
-import { Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { Alert } from '@/shared/ui/alert';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
-import type { PartialInfo } from '@/features/classes/contracts/class';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
 import { EmptyParcialAttendance, NoAttendanceData } from './AttendanceEmpty';
@@ -11,44 +9,40 @@ import { AttendanceKpiGrid } from './AttendanceKpiGrid';
 import { MatrixView } from './MatrixView';
 import { SessionListCard } from './SessionListCard';
 import { EmptySessionCard, SessionRosterCard } from './SessionRosterCard';
-import { useAttendanceActions } from './useAttendanceActions';
-import { useAttendanceSheet } from './useAttendanceSheet';
 import { useAttendanceView } from './useAttendanceView';
 
 interface AttendancePanelProps {
   classId: string;
   course: CourseAnalysis;
   partial: PartialSelection;
-  partials: PartialInfo[];
-  editable: boolean;
-  onChanged?: () => void;
 }
 
 export function AttendancePanel({
   classId,
   course,
   partial,
-  partials,
-  editable,
-  onChanged,
 }: AttendancePanelProps) {
-  const sheetState = useAttendanceSheet({
-    course,
-    partial,
-    partials,
-    editable,
-    onChanged,
-  });
-  const viewState = useAttendanceView(sheetState.unified, sheetState.ordinal);
-  const actions = useAttendanceActions({
-    partialId: sheetState.partialId,
-    canEdit: sheetState.canEdit,
-    selectedSessionId: viewState.selectedSession?.id ?? null,
-    newDate: sheetState.newDate,
-    run: sheetState.run,
-  });
+  const firstAvailable: 1 | 2 =
+    partial === 2
+      ? 2
+      : partial === 1
+        ? 1
+        : course.attendance1
+          ? 1
+          : 2;
+  const [viewOrdinal, setViewOrdinal] = useState<1 | 2>(firstAvailable);
 
-  if (!course.attendance1 && !course.attendance2 && !sheetState.sheet) {
+  useEffect(() => {
+    if (partial !== 'final') {
+      setViewOrdinal(partial);
+    }
+  }, [partial]);
+
+  const ordinal: 1 | 2 = partial === 'final' ? viewOrdinal : partial;
+  const analysis = ordinal === 1 ? course.attendance1 : course.attendance2;
+  const viewState = useAttendanceView(analysis, ordinal);
+
+  if (!course.attendance1 && !course.attendance2) {
     return <NoAttendanceData />;
   }
 
@@ -60,56 +54,39 @@ export function AttendancePanel({
     <div className="space-y-6">
       <AttendanceHeader
         partial={partial}
-        ordinal={sheetState.ordinal}
-        onOrdinalChange={sheetState.setViewOrdinal}
+        ordinal={ordinal}
+        onOrdinalChange={setViewOrdinal}
         view={viewState.view}
         onViewChange={viewState.setView}
-        canEdit={sheetState.canEdit}
-        newDate={sheetState.newDate}
-        onNewDateChange={sheetState.setNewDate}
-        onAddSession={actions.addSession}
-        saving={sheetState.saving}
-        sessionCount={sheetState.unified.sessions.length}
-        studentCount={sheetState.unified.students.length}
+        sessionCount={analysis?.sessions.length ?? 0}
+        studentCount={analysis?.students.length ?? 0}
         heldSessions={viewState.heldSessions}
       />
-
-      {sheetState.error && <Alert tone="error">{sheetState.error}</Alert>}
 
       <AttendanceKpiGrid
         classId={classId}
-        ordinal={sheetState.ordinal}
+        ordinal={ordinal}
         overallPct={viewState.overallPct}
         heldSessions={viewState.heldSessions}
-        sessionCount={sheetState.unified.sessions.length}
-        studentCount={sheetState.unified.students.length}
+        sessionCount={analysis?.sessions.length ?? 0}
+        studentCount={analysis?.students.length ?? 0}
         withoutRight={withoutRight}
       />
 
-      {sheetState.loading && (
-        <div className="text-xs text-slate-500 flex items-center gap-2">
-          <Loader2 size={13} className="animate-spin" /> Cargando hoja editable...
-        </div>
-      )}
-
-      {!sheetState.analysis && !sheetState.sheet ? (
-        <EmptyParcialAttendance ordinal={sheetState.ordinal} />
+      {!analysis ? (
+        <EmptyParcialAttendance ordinal={ordinal} />
       ) : viewState.view === 'matrix' ? (
         <MatrixView
           classId={classId}
-          partial={sheetState.ordinal}
-          sessions={sheetState.unified.sessions}
+          partial={ordinal}
+          sessions={viewState.unifiedSessions}
           sessionStats={viewState.sessionStats}
           students={viewState.studentStats}
-          canEdit={sheetState.canEdit}
-          saving={sheetState.saving}
-          onCycle={actions.cycle}
-          onRemoveSession={actions.removeSession}
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-3">
           <SessionListCard
-            sessions={sheetState.unified.sessions}
+            sessions={viewState.unifiedSessions}
             sessionStats={viewState.sessionStats}
             selectedSessionIndex={viewState.selectedSessionIndex}
             selectorView={viewState.selectorView}
@@ -127,20 +104,16 @@ export function AttendancePanel({
             {viewState.selectedSession ? (
               <SessionRosterCard
                 classId={classId}
-                partial={sheetState.ordinal}
+                partial={ordinal}
                 selectedSession={viewState.selectedSession}
-                sessionsCount={sheetState.unified.sessions.length}
+                sessionsCount={viewState.unifiedSessions.length}
                 selectedSessionIndex={viewState.selectedSessionIndex}
-                canEdit={sheetState.canEdit}
-                saving={sheetState.saving}
                 absentees={viewState.absentees}
                 selectedStudents={viewState.selectedStudents}
                 visibleStudents={viewState.visibleStudents}
                 studentFilter={viewState.studentFilter}
                 highlight={viewState.highlight}
                 onSelectSession={viewState.selectSession}
-                onRemoveSession={actions.removeSession}
-                onSetState={actions.setStudentState}
                 onFilterChange={viewState.setStudentFilter}
                 onHighlight={viewState.setHighlight}
               />

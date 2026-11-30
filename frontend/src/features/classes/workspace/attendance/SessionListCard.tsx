@@ -49,7 +49,7 @@ export function SessionListCard({
           <div>
             <CardTitle>Sesiones</CardTitle>
             <p className="text-xs text-slate-500">
-              Elige una sesión para pasar lista o revisar ausentes.
+              Elige una sesión para revisar la asistencia o los ausentes.
             </p>
           </div>
           <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
@@ -106,7 +106,7 @@ export function SessionListCard({
               const selected = index === selectedSessionIndex;
               return (
                 <button
-                  key={session.id ?? `${session.position}-${session.label}`}
+                  key={`${session.position}-${session.label}`}
                   onClick={() => onSelect(index)}
                   aria-pressed={selected}
                   className={`w-full rounded-xl border p-3 text-left transition-colors ${

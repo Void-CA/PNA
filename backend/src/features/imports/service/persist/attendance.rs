@@ -22,6 +22,24 @@ pub(super) async fn persist_attendance(
         .attendance()
         .ok_or_else(|| AppError::new("parse_error", "Archivo de asistencia inválido"))?;
 
+    // La asistencia es de solo lectura: al reimportar, el archivo es la fuente
+    // de verdad y reemplaza por completo las sesiones y marcas del parcial.
+    sqlx::query(
+        "DELETE FROM attendance_records WHERE session_id IN \
+         (SELECT id FROM attendance_sessions WHERE partial_id = ?)",
+    )
+    .bind(partial_id)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query("DELETE FROM attendance_sessions WHERE partial_id = ?")
+        .bind(partial_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("UPDATE partial_results SET official_attendance_pct = NULL WHERE partial_id = ?")
+        .bind(partial_id)
+        .execute(&mut *conn)
+        .await?;
+
     let mut session_ids = Vec::new();
     for session in &attendance.sessions {
         let session_date = session

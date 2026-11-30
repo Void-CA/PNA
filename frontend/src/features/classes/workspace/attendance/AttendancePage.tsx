@@ -2,8 +2,7 @@ import { AttendancePanel } from '@/features/classes/workspace/attendance/Attenda
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 
 export function AttendancePage() {
-  const { classId, course, selectedPartial, detail, isQuick, reload } =
-    useClassData();
+  const { classId, course, selectedPartial } = useClassData();
   if (!course) return null;
 
   return (
@@ -11,11 +10,6 @@ export function AttendancePage() {
       classId={classId}
       course={course}
       partial={selectedPartial}
-      partials={detail?.partials ?? []}
-      editable={!isQuick}
-      onChanged={() => {
-        void reload(true);
-      }}
     />
   );
 }

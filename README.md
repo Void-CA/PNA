@@ -13,10 +13,10 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Dos parciales por clase y cálculo de la nota final `(NP1 + NP2) / 2`.
 - Chequeo rápido sin guardar o guardado en la biblioteca local.
 - Detección de archivos idénticos y versiones actualizadas por huella SHA-256 y por contenido: las versiones nuevas reemplazan los datos del parcial y los archivos idénticos se omiten por defecto.
-- Asistencias editables: vista por sesiones con lista de ausentes, marcado masivo y matriz completa opcional.
+- Asistencias de solo lectura: vista por sesiones con lista de ausentes, matriz completa opcional y datos que se actualizan al reimportar.
 - Riesgo académico y derecho a examen separados: bandas 70/60/50 y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
-- Análisis exploratorio separado (correlaciones y dificultad por evaluación).
+- Análisis por evaluación: concentración de la pérdida, dificultad y alineación con el rendimiento restante (DG01/DG02).
 - Densidad cómoda/compacta y ventana adaptada al monitor.
 - Base SQLite local con respaldo consistente (`VACUUM INTO`).
 
@@ -63,7 +63,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **NP parcial**: suma de los puntos obtenidos en las evaluaciones del parcial. El NP oficial del archivo es la fuente de verdad para la nota final.
 - **Nota final**: `round((NP1 + NP2) / 2)`.
 - **Aprobación**: nota final ≥ 70.
-- **Puntos necesarios en P2**: `140 − NP1`. Si supera 100, el estudiante ya no puede aprobar.
+- **Puntos necesarios en P2**: `139 − NP1`. Si supera 100, el estudiante ya no puede aprobar. El umbral es 139 porque `round((NP1 + NP2) / 2) ≥ 70` admite un promedio de 69.5.
 - **Riesgo académico**: en el parcial 1 se calcula con `NP1 / máximo evaluado × 100`; desde el parcial 2 se usa la nota final. Bandas: ≥70 al día, 60–69 atención, 50–59 en riesgo, <50 riesgo alto.
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
 
@@ -83,4 +83,4 @@ pnpm backend:test
 pnpm frontend:test
 ```
 
-Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente y la edición de asistencias. Las pruebas del frontend cubren las reglas de riesgo/asistencia y el cálculo de la hoja de asistencia.
+Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente, el reemplazo de asistencias y la identidad de estudiantes con cambio de carrera. Las pruebas del frontend cubren las reglas de riesgo/asistencia y el cálculo de asistencia.

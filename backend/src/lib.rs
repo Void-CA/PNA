@@ -42,12 +42,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             features::imports::commands::preview_import,
             features::imports::commands::commit_import,
-            features::attendance::commands::get_attendance_sheet,
-            features::attendance::commands::set_attendance,
-            features::attendance::commands::bulk_set_attendance,
-            features::attendance::commands::create_attendance_session,
-            features::attendance::commands::update_attendance_session,
-            features::attendance::commands::delete_attendance_session,
             features::classes::commands::list_classes,
             features::classes::commands::get_class,
             features::classes::commands::delete_class,

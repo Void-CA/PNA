@@ -40,6 +40,7 @@ pub(super) fn grade_to_columns(
         ),
         GradeValue::Withdrawn => ("withdrawn".to_string(), None, None, None, None),
         GradeValue::Absent => ("absent".to_string(), None, None, None, None),
+        GradeValue::NotRecorded => ("not_recorded".to_string(), None, None, None, None),
         GradeValue::Label(label) => ("label".to_string(), None, None, None, Some(label.clone())),
     }
 }

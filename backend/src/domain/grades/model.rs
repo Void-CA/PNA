@@ -10,6 +10,9 @@ pub enum GradeValue {
     Fraction { obtained: f64, total: f64 },
     Withdrawn,
     Absent,
+    /// La celda está vacía: no sabemos si el estudiante no se presentó o si la
+    /// evaluación todavía no se calificó.
+    NotRecorded,
     Label(String),
 }
 
@@ -19,7 +22,10 @@ impl GradeValue {
         match self {
             GradeValue::Numeric(value) => Some(*value),
             GradeValue::Fraction { obtained, .. } => Some(*obtained),
-            GradeValue::Withdrawn | GradeValue::Absent | GradeValue::Label(_) => None,
+            GradeValue::Withdrawn
+            | GradeValue::Absent
+            | GradeValue::NotRecorded
+            | GradeValue::Label(_) => None,
         }
     }
 

@@ -116,7 +116,7 @@ pub async fn load_gradebook(
                     grades
                         .get(&(enrollment.enrollment_id, evaluation_id))
                         .cloned()
-                        .unwrap_or(GradeValue::Absent)
+                        .unwrap_or(GradeValue::NotRecorded)
                 })
                 .collect::<Vec<_>>();
 
@@ -131,7 +131,7 @@ pub async fn load_gradebook(
                     AggregateKind::Final => result.and_then(|value| value.final_grade),
                     AggregateKind::Other => None,
                 })
-                .map(|value| value.map(GradeValue::Numeric).unwrap_or(GradeValue::Absent))
+                .map(|value| value.map(GradeValue::Numeric).unwrap_or(GradeValue::NotRecorded))
                 .collect::<Vec<_>>();
 
             GradeRecord {
@@ -174,6 +174,7 @@ fn grade_from_row(row: &sqlx::sqlite::SqliteRow) -> AppResult<GradeValue> {
             total: row.try_get::<Option<f64>, _>("total")?.unwrap_or(0.0),
         },
         "withdrawn" => GradeValue::Withdrawn,
+        "not_recorded" => GradeValue::NotRecorded,
         "label" => GradeValue::Label(
             row.try_get::<Option<String>, _>("label")?
                 .unwrap_or_default(),

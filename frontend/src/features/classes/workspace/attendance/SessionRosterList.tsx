@@ -1,46 +1,28 @@
 import { Link } from 'react-router-dom';
 
-import { Badge } from '@/shared/ui/badge';
 import { fmtPercent } from '@/shared/lib/format';
 import { attendanceSymbol } from '@/features/classes/lib/format';
 import { studentPath } from '@/features/classes/lib/paths';
-import type { AttendanceState } from '@/features/classes/contracts/attendance';
-import type {
-  StudentFilter,
-  UnifiedSession,
-  UnifiedStudent,
-} from './attendanceStats';
-import { StateButton } from './AttendanceUi';
-import type { SelectedStudent } from './sessionRosterTypes';
+import type { StudentFilter } from './attendanceStats';
+import { stateClass } from './attendanceStats';import type { SelectedStudent } from './sessionRosterTypes';
 
 export function SessionRosterList({
   classId,
   partial,
-  selectedSession,
-  canEdit,
-  saving,
   absentees,
   selectedStudents,
   visibleStudents,
   studentFilter,
   highlight,
-  onSetState,
   onFilterChange,
 }: {
   classId: string;
   partial: 1 | 2;
-  selectedSession: UnifiedSession;
-  canEdit: boolean;
-  saving: boolean;
   absentees: SelectedStudent[];
   selectedStudents: SelectedStudent[];
   visibleStudents: SelectedStudent[];
   studentFilter: StudentFilter;
   highlight: string | null;
-  onSetState: (
-    student: UnifiedStudent & { state: AttendanceState },
-    state: 'present' | 'absent' | 'justified' | 'not_recorded',
-  ) => void;
   onFilterChange: (filter: StudentFilter) => void;
 }) {
   return (
@@ -93,52 +75,12 @@ export function SessionRosterList({
                   {student.carnet} · {fmtPercent(student.pct, 0)} del parcial
                 </div>
               </div>
-              {canEdit && selectedSession.id && student.enrollmentId ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <StateButton
-                    active={student.state === 'present'}
-                    onClick={() => onSetState(student, 'present')}
-                    disabled={saving}
-                    label="Presente"
-                    tone="emerald"
-                  >
-                    ✓
-                  </StateButton>
-                  <StateButton
-                    active={student.state === 'absent'}
-                    onClick={() => onSetState(student, 'absent')}
-                    disabled={saving}
-                    label="Ausente"
-                    tone="rose"
-                  >
-                    ✕
-                  </StateButton>
-                  <StateButton
-                    active={student.state === 'justified'}
-                    onClick={() => onSetState(student, 'justified')}
-                    disabled={saving}
-                    label="Justificado"
-                    tone="amber"
-                  >
-                    J
-                  </StateButton>
-                  <StateButton
-                    active={
-                      student.state === 'not_recorded' || student.state === undefined
-                    }
-                    onClick={() => onSetState(student, 'not_recorded')}
-                    disabled={saving}
-                    label="Sin registrar"
-                    tone="slate"
-                  >
-                    —
-                  </StateButton>
-                </div>
-              ) : (
-                <Badge variant="secondary" className="shrink-0 font-mono">
-                  {attendanceSymbol(student.state) || '—'}
-                </Badge>
-              )}
+              <span
+                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-md text-sm font-bold sm:self-auto ${stateClass(student.state)}`}
+                title={attendanceSymbol(student.state) || 'Sin registrar'}
+              >
+                {attendanceSymbol(student.state) || '—'}
+              </span>
             </div>
           ))}
         </div>

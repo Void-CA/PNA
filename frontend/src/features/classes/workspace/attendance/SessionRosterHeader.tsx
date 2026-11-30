@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/shared/ui/button';
 import { CardHeader, CardTitle } from '@/shared/ui/card';
@@ -8,18 +8,12 @@ export function SessionRosterHeader({
   selectedSession,
   sessionsCount,
   selectedSessionIndex,
-  canEdit,
-  saving,
   onSelectSession,
-  onRemoveSession,
 }: {
   selectedSession: UnifiedSession;
   sessionsCount: number;
   selectedSessionIndex: number;
-  canEdit: boolean;
-  saving: boolean;
   onSelectSession: (index: number) => void;
-  onRemoveSession: (session: UnifiedSession) => void;
 }) {
   return (
     <CardHeader>
@@ -57,17 +51,6 @@ export function SessionRosterHeader({
               <ChevronRight size={15} />
             </Button>
           </div>
-          {canEdit && selectedSession.id && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onRemoveSession(selectedSession)}
-              disabled={saving}
-              className="gap-1 text-rose-700 hover:text-rose-800"
-            >
-              <Trash2 size={13} /> Eliminar
-            </Button>
-          )}
         </div>
       </div>
     </CardHeader>

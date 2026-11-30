@@ -1,11 +1,9 @@
 import { Clock3 } from 'lucide-react';
 
 import { Card, CardContent } from '@/shared/ui/card';
-import type { AttendanceState } from '@/features/classes/contracts/attendance';
 import type {
   StudentFilter,
   UnifiedSession,
-  UnifiedStudent,
 } from './attendanceStats';
 import { SessionRosterFilters } from './SessionRosterFilters';
 import { SessionRosterHeader } from './SessionRosterHeader';
@@ -18,19 +16,12 @@ interface SessionRosterCardProps {
   selectedSession: UnifiedSession;
   sessionsCount: number;
   selectedSessionIndex: number;
-  canEdit: boolean;
-  saving: boolean;
   absentees: SelectedStudent[];
   selectedStudents: SelectedStudent[];
   visibleStudents: SelectedStudent[];
   studentFilter: StudentFilter;
   highlight: string | null;
   onSelectSession: (index: number) => void;
-  onRemoveSession: (session: UnifiedSession) => void;
-  onSetState: (
-    student: UnifiedStudent & { state: AttendanceState },
-    state: 'present' | 'absent' | 'justified' | 'not_recorded',
-  ) => void;
   onFilterChange: (filter: StudentFilter) => void;
   onHighlight: (carnet: string) => void;
 }
@@ -41,16 +32,12 @@ export function SessionRosterCard({
   selectedSession,
   sessionsCount,
   selectedSessionIndex,
-  canEdit,
-  saving,
   absentees,
   selectedStudents,
   visibleStudents,
   studentFilter,
   highlight,
   onSelectSession,
-  onRemoveSession,
-  onSetState,
   onFilterChange,
   onHighlight,
 }: SessionRosterCardProps) {
@@ -60,10 +47,7 @@ export function SessionRosterCard({
         selectedSession={selectedSession}
         sessionsCount={sessionsCount}
         selectedSessionIndex={selectedSessionIndex}
-        canEdit={canEdit}
-        saving={saving}
         onSelectSession={onSelectSession}
-        onRemoveSession={onRemoveSession}
       />
       <CardContent className="space-y-4">
         <SessionRosterFilters
@@ -78,15 +62,11 @@ export function SessionRosterCard({
         <SessionRosterList
           classId={classId}
           partial={partial}
-          selectedSession={selectedSession}
-          canEdit={canEdit}
-          saving={saving}
           absentees={absentees}
           selectedStudents={selectedStudents}
           visibleStudents={visibleStudents}
           studentFilter={studentFilter}
           highlight={highlight}
-          onSetState={onSetState}
           onFilterChange={onFilterChange}
         />
       </CardContent>
@@ -103,7 +83,7 @@ export function EmptySessionCard() {
           Selecciona una sesión
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          Aquí podrás pasar lista y revisar los ausentes.
+          Aquí podrás revisar la asistencia importada y los ausentes.
         </p>
       </CardContent>
     </Card>

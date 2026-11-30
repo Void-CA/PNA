@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2';
 
@@ -30,75 +28,6 @@ export function FilterButton({
       }`}
     >
       {label} <span className="opacity-60">{count}</span>
-    </button>
-  );
-}
-
-export function StateButton({
-  active,
-  onClick,
-  disabled,
-  label,
-  tone,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  disabled: boolean;
-  label: string;
-  tone: 'emerald' | 'rose' | 'amber' | 'slate';
-  children: ReactNode;
-}) {
-  const tones = {
-    emerald: active
-      ? 'bg-emerald-600 text-white border-emerald-600'
-      : 'border-slate-200 text-emerald-700 hover:bg-emerald-50',
-    rose: active
-      ? 'bg-rose-600 text-white border-rose-600'
-      : 'border-slate-200 text-rose-700 hover:bg-rose-50',
-    amber: active
-      ? 'bg-amber-500 text-white border-amber-500'
-      : 'border-slate-200 text-amber-700 hover:bg-amber-50',
-    slate: active
-      ? 'bg-slate-700 text-white border-slate-700'
-      : 'border-slate-200 text-slate-500 hover:bg-slate-50',
-  };
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      className={`h-7 w-7 rounded-md border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function IconButton({
-  title,
-  onClick,
-  children,
-  danger = false,
-}: {
-  title: string;
-  onClick: () => void;
-  children: ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      title={title}
-      onClick={onClick}
-      className={`h-5 w-5 rounded flex items-center justify-center ${
-        danger
-          ? 'text-rose-500 hover:bg-rose-50 hover:text-rose-700'
-          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
-      }`}
-    >
-      {children}
     </button>
   );
 }

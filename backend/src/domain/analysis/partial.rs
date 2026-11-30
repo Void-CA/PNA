@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::grades::model::{GradeValue, ParseWarning, ParsedGradebook};
+use crate::domain::grades::model::{
+    GradeValue, MaxScoreSource, ParseWarning, ParsedGradebook,
+};
 use crate::domain::grades::rules::{
     AcademicStatus, mathematically_possible, partial_status, points_needed_in_p2,
 };
@@ -14,6 +16,7 @@ pub struct EvaluationSummary {
     pub name: String,
     pub position: usize,
     pub max_score: Option<f64>,
+    pub max_score_source: MaxScoreSource,
     pub weight_percent: Option<f64>,
     pub average: Option<f64>,
     pub std_dev: Option<f64>,
@@ -142,6 +145,7 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                     name: evaluation.name.clone(),
                     position,
                     max_score: evaluation.max_score,
+                    max_score_source: evaluation.max_score_source,
                     weight_percent: evaluation.weight_percent,
                     average: mean(&scores),
                     std_dev: sample_std_dev(&scores),

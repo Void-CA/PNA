@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { fmtPercent } from '@/shared/lib/format';
@@ -12,9 +11,7 @@ import {
   type SessionStat,
   type StudentStat,
   type UnifiedSession,
-  type UnifiedStudent,
 } from './attendanceStats';
-import { IconButton } from './AttendanceUi';
 
 export function MatrixView({
   classId,
@@ -22,34 +19,20 @@ export function MatrixView({
   sessions,
   sessionStats,
   students,
-  canEdit,
-  saving,
-  onCycle,
-  onRemoveSession,
 }: {
   classId: string;
   partial: 1 | 2;
   sessions: UnifiedSession[];
   sessionStats: SessionStat[];
   students: StudentStat[];
-  canEdit: boolean;
-  saving: boolean;
-  onCycle: (
-    session: UnifiedSession,
-    student: UnifiedStudent,
-    index: number,
-  ) => void;
-  onRemoveSession: (session: UnifiedSession) => void;
 }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Matriz de asistencia</CardTitle>
         <p className="text-xs text-slate-500">
-          {canEdit
-            ? 'Haz clic en una celda para cambiar: presente → ausente → justificado → sin registrar.'
-            : 'Vista de solo lectura para el chequeo rápido.'}{' '}
-          ✓ presente · ✕ ausente · J justificado · — sin registrar
+          Vista de solo lectura de las asistencias importadas. ✓ presente · ✕
+          ausente · J justificado · — sin registrar
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -64,7 +47,7 @@ export function MatrixView({
                   const stats = sessionStats[index];
                   return (
                     <th
-                      key={session.id ?? `${session.position}-${session.label}`}
+                      key={`${session.position}-${session.label}`}
                       className="px-2 py-1.5 text-center font-semibold text-slate-500 border-b border-slate-200 min-w-[86px] align-top"
                     >
                       <div className="whitespace-nowrap text-slate-700">
@@ -80,17 +63,6 @@ export function MatrixView({
                         <span className="text-slate-300"> / </span>
                         <span className="text-amber-700">{stats.justified}</span>
                       </div>
-                      {canEdit && session.id && (
-                        <div className="flex items-center justify-center gap-0.5 mt-1">
-                          <IconButton
-                            title="Eliminar sesión"
-                            onClick={() => onRemoveSession(session)}
-                            danger
-                          >
-                            <Trash2 size={11} />
-                          </IconButton>
-                        </div>
-                      )}
                     </th>
                   );
                 })}
@@ -115,27 +87,16 @@ export function MatrixView({
                   </td>
                   {sessions.map((session, index) => {
                     const state = student.states[index] ?? 'not_recorded';
-                    const editableCell =
-                      canEdit && !!session.id && !!student.enrollmentId && !saving;
                     return (
                       <td
-                        key={session.id ?? `${session.position}-${session.label}`}
+                        key={`${session.position}-${session.label}`}
                         className="px-1 py-1 text-center border-b border-slate-100"
                       >
-                        <button
-                          disabled={!editableCell}
-                          onClick={() => onCycle(session, student, index)}
-                          title={
-                            editableCell
-                              ? 'Cambiar estado de asistencia'
-                              : 'Solo lectura'
-                          }
-                          className={`h-7 w-7 rounded-md font-bold text-sm transition-colors ${
-                            stateClass(state)
-                          } ${editableCell ? 'hover:ring-2 hover:ring-indigo-300 cursor-pointer' : 'cursor-default'}`}
+                        <span
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-sm font-bold ${stateClass(state)}`}
                         >
                           {attendanceSymbol(state) || '—'}
-                        </button>
+                        </span>
                       </td>
                     );
                   })}

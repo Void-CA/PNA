@@ -86,8 +86,9 @@ export function HelpSection() {
                 Se conserva con <strong>80% o más</strong> de asistencia en cada parcial.
               </Info>
               <p className="text-xs text-slate-500">
-                En la pestaña Asistencia puedes pasar lista por sesión, revisar la lista
-                de ausentes y usar la matriz completa solo si la necesitas.
+                En la pestaña Asistencia puedes revisar la lista de ausentes por sesión y
+                usar la matriz completa. Los datos son de solo lectura: se actualizan al
+                reimportar el archivo.
               </p>
             </CardContent>
           </Card>
@@ -165,11 +166,11 @@ export function HelpSection() {
             />
             <Faq
               question="¿Puedo importar solo notas o solo asistencia?"
-              answer="Sí. La clase se crea igual y puedes agregar el otro archivo después. También puedes crear sesiones de asistencia manualmente."
+              answer="Sí. La clase se crea igual y puedes agregar el otro archivo después. La asistencia es de solo lectura: se reemplaza al reimportar su archivo."
             />
             <Faq
               question="¿Qué pasa si reimporto un parcial?"
-              answer="La versión nueva reemplaza las notas de ese parcial. La asistencia se fusiona por fecha: se actualizan las marcas del archivo y se conservan las sesiones creadas a mano. PNA conserva solo la versión vigente."
+              answer="La versión nueva reemplaza las notas y la asistencia de ese parcial. PNA conserva solo la versión vigente de cada archivo."
             />
           </CardContent>
         </Card>

@@ -1,9 +1,6 @@
 import type { AttendanceAnalysis, AttendanceState } from '@/features/classes/contracts/attendance';
 
-import type { AttendanceSheet } from './contracts';
-
 export interface UnifiedSession {
-  id: number | null;
   label: string;
   date: string | null;
   position: number;
@@ -11,7 +8,6 @@ export interface UnifiedSession {
 }
 
 export interface UnifiedStudent {
-  enrollmentId: number | null;
   carnet: string;
   name: string;
   states: AttendanceState[];
@@ -53,36 +49,15 @@ export type StudentFilter = 'all' | 'absent' | 'unrecorded' | 'justified';
 
 export function unify(
   analysis: AttendanceAnalysis | null,
-  sheet: AttendanceSheet | null,
 ): { sessions: UnifiedSession[]; students: UnifiedStudent[] } {
-  if (sheet) {
-    return {
-      sessions: sheet.sessions.map((session) => ({
-        id: session.id,
-        label: session.label,
-        date: session.date,
-        position: session.position,
-        held: session.held,
-      })),
-      students: sheet.students.map((student) => ({
-        enrollmentId: student.enrollment_id,
-        carnet: student.carnet,
-        name: student.name,
-        states: student.states,
-      })),
-    };
-  }
-
   return {
     sessions: (analysis?.sessions ?? []).map((session, index) => ({
-      id: null,
       label: session.label,
       date: session.date,
       position: index,
       held: session.held,
     })),
     students: (analysis?.students ?? []).map((student) => ({
-      enrollmentId: null,
       carnet: student.carnet,
       name: student.name,
       states: student.states,
@@ -146,13 +121,6 @@ export function computeStudentStats(students: UnifiedStudent[]): StudentStat[] {
   });
 }
 
-export function nextState(state: AttendanceState | undefined): string {
-  if (state === 'present') return 'absent';
-  if (state === 'absent') return 'justified';
-  if (state === 'justified') return 'not_recorded';
-  return 'present';
-}
-
 export function stateClass(state: AttendanceState): string {
   if (state === 'present') return 'bg-emerald-50 text-emerald-700';
   if (state === 'absent') return 'bg-rose-50 text-rose-700';
@@ -206,22 +174,11 @@ export function buildCalendarCells(month: string): (CalendarCell | null)[] {
 }
 
 export function formatMonthLabel(month: string): string {
+  if (!/^\d{4}-\d{2}$/.test(month)) return month;
   const [year, monthNumber] = month.split('-').map(Number);
   if (!year || !monthNumber) return month;
   return new Date(year, monthNumber - 1, 1).toLocaleDateString('es-NI', {
     month: 'long',
     year: 'numeric',
   });
-}
-
-export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function sessionLabel(date: string): string {
-  const parsed = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return parsed
-    .toLocaleDateString('es-NI', { month: 'short', day: '2-digit' })
-    .replace('.', '');
 }

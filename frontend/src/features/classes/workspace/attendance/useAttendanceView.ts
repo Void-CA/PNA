@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { AttendanceState } from '@/features/classes/contracts/attendance';
+import type {
+  AttendanceAnalysis,
+  AttendanceState,
+} from '@/features/classes/contracts/attendance';
 import {
   buildCalendarCells,
   computeSessionStats,
@@ -8,19 +11,16 @@ import {
   dateKeyOf,
   monthKeyOf,
   parseSessionDate,
+  unify,
   type DatedSessionEntry,
   type StudentFilter,
 } from './attendanceStats';
-import type { UnifiedSession, UnifiedStudent } from './attendanceStats';
 
 export type SessionView = 'sessions' | 'matrix';
 export type SessionSelectorView = 'list' | 'calendar';
 
 export function useAttendanceView(
-  unified: {
-    sessions: UnifiedSession[];
-    students: UnifiedStudent[];
-  },
+  analysis: AttendanceAnalysis | null,
   ordinal: 1 | 2,
 ) {
   const [view, setView] = useState<SessionView>('sessions');
@@ -30,6 +30,8 @@ export function useAttendanceView(
   const [selectedSessionIndex, setSelectedSessionIndex] = useState(0);
   const [studentFilter, setStudentFilter] = useState<StudentFilter>('absent');
   const [highlight, setHighlight] = useState<string | null>(null);
+
+  const unified = useMemo(() => unify(analysis), [analysis]);
 
   useEffect(() => {
     setSelectedSessionIndex(0);
@@ -162,6 +164,7 @@ export function useAttendanceView(
     setHighlight,
     sessionStats,
     studentStats,
+    unifiedSessions: unified.sessions,
     overallPct,
     heldSessions,
     selectedSession,

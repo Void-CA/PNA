@@ -6,21 +6,18 @@ import { partialLabel } from '@/features/classes/lib/format';
 import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
 import { AttendanceScatterCard } from './AttendanceScatterCard';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
-import { EvaluationCorrelationCard } from './EvaluationCorrelationCard';
-import { EvaluationDifficultyTable } from './EvaluationDifficultyTable';
+import { EvaluationAnalyticsTable } from './EvaluationAnalyticsTable';
 import { NoPartialData, NotEnoughData } from './AnalysisEmpty';
 import { useAnalysisData } from './useAnalysisData';
 
 export function AnalysisPage() {
-  const { course, classId, selectedPartial } = useClassData();
+  const { course, classId, selectedPartial, detail } = useClassData();
   const navigate = useNavigate();
   const {
     ordinal,
     partial,
     attendancePairs,
     attendanceCorrelation,
-    evalRows,
-    correlations,
     deltaStats,
   } = useAnalysisData(course, selectedPartial);
 
@@ -34,9 +31,15 @@ export function AnalysisPage() {
     if (carnet) navigate(studentPath(classId, carnet, { partial: ordinal }));
   };
 
-  const openEvaluation = (entry: unknown) => {
-    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
-    if (id) navigate(evaluationPath(classId, id, { partial: ordinal }));
+  const analytics =
+    detail?.analytics == null
+      ? null
+      : ordinal === 1
+        ? detail.analytics.partial1
+        : detail.analytics.partial2;
+
+  const openEvaluation = (id: string) => {
+    navigate(evaluationPath(classId, id, { partial: ordinal }));
   };
 
   const stats = deltaStats!;
@@ -62,13 +65,6 @@ export function AnalysisPage() {
           correlation={attendanceCorrelation}
           onOpenStudent={openStudent}
         />
-        <EvaluationCorrelationCard
-          rows={correlations}
-          onOpenEvaluation={openEvaluation}
-        />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
         <DeltaSummaryCard
           classId={classId}
           ordinal={ordinal}
@@ -77,11 +73,9 @@ export function AnalysisPage() {
           dropped={stats.dropped}
           averageDelta={stats.averageDelta}
         />
-        <EvaluationDifficultyTable
-          rows={evalRows}
-          onOpen={(id) => navigate(evaluationPath(classId, id, { partial: ordinal }))}
-        />
       </div>
+
+      <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />
     </div>
   );
 }

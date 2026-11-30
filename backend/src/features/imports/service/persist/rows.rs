@@ -1,6 +1,7 @@
 use sqlx::SqliteConnection;
 
 use crate::app::error::AppResult;
+use crate::domain::carnet::{carnet_identity, prefer_carnet};
 
 pub(super) async fn upsert_period(
     conn: &mut SqliteConnection,
@@ -75,16 +76,66 @@ pub(super) async fn upsert_student(
     email: Option<&str>,
     now: i64,
 ) -> AppResult<i64> {
+    let carnet = carnet.trim();
+    let carnet_base = carnet_identity(carnet);
+
+    let existing: Option<(i64, String)> =
+        sqlx::query_as("SELECT id, carnet FROM students WHERE carnet_base = ? LIMIT 1")
+            .bind(&carnet_base)
+            .fetch_optional(&mut *conn)
+            .await?;
+
+    if let Some((id, current_carnet)) = existing {
+        let display_carnet = prefer_carnet(&current_carnet, carnet);
+        sqlx::query(
+            "UPDATE students SET carnet = ?, carnet_base = ?, name = ?, \
+             email = COALESCE(?, email), updated_at = ? WHERE id = ?",
+        )
+        .bind(display_carnet)
+        .bind(&carnet_base)
+        .bind(name)
+        .bind(email)
+        .bind(now)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        return Ok(id);
+    }
+
+    // Compatibilidad con filas anteriores a la migración de identidad.
+    let legacy_id: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM students WHERE carnet = ? LIMIT 1")
+            .bind(carnet)
+            .fetch_optional(&mut *conn)
+            .await?;
+
+    if let Some(id) = legacy_id {
+        sqlx::query(
+            "UPDATE students SET carnet_base = ?, name = ?, \
+             email = COALESCE(?, email), updated_at = ? WHERE id = ?",
+        )
+        .bind(&carnet_base)
+        .bind(name)
+        .bind(email)
+        .bind(now)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        return Ok(id);
+    }
+
     let (id,): (i64,) = sqlx::query_as(
-        "INSERT INTO students (carnet, name, email, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?) \
+        "INSERT INTO students (carnet, carnet_base, name, email, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?) \
          ON CONFLICT(carnet) DO UPDATE SET \
+            carnet_base = excluded.carnet_base, \
             name = excluded.name, \
             email = COALESCE(excluded.email, students.email), \
             updated_at = excluded.updated_at \
          RETURNING id",
     )
     .bind(carnet)
+    .bind(&carnet_base)
     .bind(name)
     .bind(email)
     .bind(now)
@@ -131,4 +182,77 @@ pub(super) async fn upsert_partial(
     .fetch_one(&mut *conn)
     .await?;
     Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn upsert_student_matches_the_career_change_suffix() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        crate::db::schema::initialize(&pool).await.unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        let first = upsert_student(
+            &mut conn,
+            "23-A0400-0249",
+            "CHEVEZ GARCIA NOHELIA",
+            Some("nohelia@est.ulsa.edu.ni"),
+            1,
+        )
+        .await
+        .unwrap();
+        let second = upsert_student(
+            &mut conn,
+            "23-A0400-0249-A02",
+            "CHEVEZ GARCIA NOHELIA DEL SOCORRO",
+            None,
+            2,
+        )
+        .await
+        .unwrap();
+        drop(conn);
+
+        assert_eq!(first, second);
+
+        let students: Vec<(String, String, Option<String>, String)> = sqlx::query_as(
+            "SELECT carnet, carnet_base, email, name FROM students",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(students.len(), 1);
+        assert_eq!(students[0].0, "23-A0400-0249-A02");
+        assert_eq!(students[0].1, "23-A0400-0249");
+        assert_eq!(
+            students[0].2.as_deref(),
+            Some("nohelia@est.ulsa.edu.ni")
+        );
+        assert_eq!(students[0].3, "CHEVEZ GARCIA NOHELIA DEL SOCORRO");
+
+        let mut conn = pool.acquire().await.unwrap();
+        let third = upsert_student(
+            &mut conn,
+            "23-A0400-0249",
+            "CHEVEZ GARCIA NOHELIA DEL SOCORRO",
+            None,
+            3,
+        )
+        .await
+        .unwrap();
+        drop(conn);
+        assert_eq!(first, third);
+
+        let carnet: String = sqlx::query_scalar("SELECT carnet FROM students LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(carnet, "23-A0400-0249-A02");
+    }
 }

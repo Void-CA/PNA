@@ -120,7 +120,7 @@ export function SessionCalendar({
           </div>
           {undated.map(({ session, index }) => (
             <button
-              key={session.id ?? `${session.position}-${session.label}`}
+              key={`${session.position}-${session.label}`}
               onClick={() => onSelect(index)}
               className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
                 index === selectedSessionIndex

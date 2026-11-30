@@ -3,8 +3,11 @@ use serde::{Deserialize, Serialize};
 /// Nota mínima aprobatoria del curso.
 pub const PASSING_SCORE: f64 = 70.0;
 
-/// La nota final es el promedio de las notas parciales: (NP1 + NP2) / 2.
-pub const FINAL_TARGET: f64 = PASSING_SCORE * 2.0;
+/// Suma mínima de ambos parciales para que el promedio redondeado llegue a 70.
+///
+/// `round((NP1 + NP2) / 2) >= 70` equivale a `NP1 + NP2 >= 139`, no a 140:
+/// un promedio de 69.5 se redondea a 70.
+pub const MIN_PASSING_SUM: f64 = 139.0;
 
 /// Puntos máximos de un parcial (cada NP está expresada sobre 100).
 pub const TOTAL_PARTIAL_POINTS: f64 = 100.0;
@@ -33,12 +36,12 @@ pub fn final_grade(np1: f64, np2: f64) -> f64 {
 /// Puntos que el estudiante necesita en el segundo parcial para llegar a 70.
 /// Puede superar 100, lo que significa que ya no es posible aprobar.
 pub fn points_needed_in_p2(np1: f64) -> f64 {
-    (FINAL_TARGET - np1).max(0.0)
+    (MIN_PASSING_SUM - np1).max(0.0)
 }
 
 /// ¿Sigue siendo posible aprobar con la nota del primer parcial?
 pub fn mathematically_possible(np1: f64) -> bool {
-    FINAL_TARGET - np1 <= TOTAL_PARTIAL_POINTS
+    MIN_PASSING_SUM - np1 <= TOTAL_PARTIAL_POINTS
 }
 
 pub fn final_passed(final_grade: f64) -> bool {

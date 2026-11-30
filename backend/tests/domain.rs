@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AttendanceAnalysis, CourseAnalysis, EngineError, SheetKind, detect_and_parse, parse_attendance,
+    AttendanceAnalysis, CourseAnalysis, EngineError, EvaluationRole, MetricNote,
+    PartialEvaluationAnalytics, SheetKind, WeightBasis, detect_and_parse, parse_attendance,
     parse_gradebook,
 };
 
@@ -11,6 +12,85 @@ fn fixture(name: &str) -> Vec<u8> {
         .join("fixtures")
         .join(name);
     std::fs::read(&path).unwrap_or_else(|error| panic!("No se pudo leer {path:?}: {error}"))
+}
+
+#[test]
+fn merges_carnet_variants_across_partials() {
+    let mut partial1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let mut partial2 = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+
+    partial1.records[0].carnet = "23-A0400-9999".to_string();
+    partial2.records[0].carnet = "23-A0400-9999-A02".to_string();
+
+    let course = CourseAnalysis::build(Some(&partial1), Some(&partial2), None, None);
+
+    assert_eq!(course.class.student_count, 31);
+    let student = course
+        .students
+        .iter()
+        .find(|student| student.carnet == "23-A0400-9999-A02")
+        .expect("el estudiante con cambio de carrera debe estar una sola vez");
+    assert!(student.np1.is_some());
+    assert!(student.np2.is_some());
+
+    assert!(
+        course
+            .partial1
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .any(|item| item.carnet == "23-A0400-9999-A02")
+    );
+    assert!(
+        course
+            .partial2
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .any(|item| item.carnet == "23-A0400-9999-A02")
+    );
+}
+
+#[test]
+fn merges_carnet_variants_in_attendance() {
+    let mut attendance1 =
+        parse_attendance(&fixture("attendance_p1_estructuras.xls")).unwrap();
+    let mut attendance2 =
+        parse_attendance(&fixture("attendance_p2_estructuras.xls")).unwrap();
+
+    attendance1.records[0].carnet = "23-A0400-9999".to_string();
+    attendance2.records[0].carnet = "23-A0400-9999-A02".to_string();
+
+    let course = CourseAnalysis::build(None, None, Some(&attendance1), Some(&attendance2));
+
+    assert_eq!(course.class.student_count, 31);
+    let student = course
+        .students
+        .iter()
+        .find(|student| student.carnet == "23-A0400-9999-A02")
+        .expect("el estudiante con cambio de carrera debe estar una sola vez");
+    assert!(student.attendance_pct.is_some());
+
+    assert!(
+        course
+            .attendance1
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .any(|item| item.carnet == "23-A0400-9999-A02")
+    );
+    assert!(
+        course
+            .attendance2
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .any(|item| item.carnet == "23-A0400-9999-A02")
+    );
 }
 
 #[test]
@@ -127,7 +207,7 @@ fn course_final_matches_official_nota_final() {
     assert_eq!(first.final_grade, Some(54.0));
     assert_eq!(first.official_final, Some(54.0));
     assert_eq!(first.passed, Some(false));
-    assert_eq!(first.points_needed_in_p2, Some(104.0));
+    assert_eq!(first.points_needed_in_p2, Some(103.0));
     assert_eq!(first.mathematically_possible, Some(false));
 
     let mut checked = 0;
@@ -166,6 +246,51 @@ fn course_final_matches_lenguaje_official_nota_final() {
         }
     }
     assert_eq!(checked, 18);
+}
+
+#[test]
+fn evaluation_analytics_summarizes_concentration_and_alignment() {
+    let gradebook = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+    let analytics = PartialEvaluationAnalytics::from(&gradebook);
+
+    assert_eq!(analytics.roster_size, 31);
+    assert_eq!(analytics.weight_basis, WeightBasis::MaxScore);
+
+    let exam = analytics
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Examen")
+        .unwrap();
+    assert_eq!(exam.role, EvaluationRole::Instrument);
+    let concentration = exam.concentration.as_ref().unwrap();
+    assert!((concentration.lost_points.unwrap() - 540.0).abs() < 1.0);
+    assert!((concentration.share.unwrap() - 0.642).abs() < 0.01);
+
+    let alignment = exam.alignment.as_ref().unwrap();
+    assert_eq!(alignment.n, 31);
+    assert!(alignment.rho.unwrap() < -0.5);
+
+    let practice_two = analytics
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Práctica 2")
+        .unwrap();
+    let practice_alignment = practice_two.alignment.as_ref().unwrap();
+    assert!(practice_alignment.rho.is_none());
+    assert!(
+        practice_alignment
+            .notes
+            .contains(&MetricNote::ZeroVariance)
+    );
+
+    let cec = analytics
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name.contains("Docente"))
+        .unwrap();
+    assert_eq!(cec.role, EvaluationRole::Component);
+    assert!(cec.concentration.is_none());
+    assert!(cec.alignment.is_none());
 }
 
 #[test]

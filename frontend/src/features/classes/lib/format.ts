@@ -38,6 +38,8 @@ export function gradeValueText(value: GradeValue | null | undefined): string {
       return 'RM';
     case 'absent':
       return 'NP';
+    case 'not_recorded':
+      return '—';
     case 'label':
       return value.value;
     default:

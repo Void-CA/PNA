@@ -82,6 +82,7 @@ async fn schema_creates_expected_indexes() {
         "ux_partials_identity",
         "ux_periods_code",
         "ux_students_carnet",
+        "ux_students_carnet_base",
     ]
     .into_iter()
     .collect();
@@ -92,7 +93,7 @@ async fn schema_creates_expected_indexes() {
         .iter()
         .filter(|(_, sql)| sql.to_ascii_lowercase().contains("unique index"))
         .count();
-    assert_eq!(unique_count, 12);
+    assert_eq!(unique_count, 13);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -133,7 +134,7 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -203,6 +204,21 @@ async fn imports_and_reloads_a_full_class() {
     assert!(detail.partials.iter().all(|partial| partial.has_grades));
     assert!(detail.partials.iter().all(|partial| partial.has_attendance));
     assert_eq!(detail.imports.len(), 4);
+
+    let partial_two = detail.analytics.partial2.as_ref().unwrap();
+    let exam = partial_two
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Examen")
+        .unwrap();
+    assert!(
+        exam.concentration.as_ref().unwrap().share.unwrap() > 0.6,
+        "el examen debe concentrar la mayor pérdida"
+    );
+    assert!(
+        exam.alignment.as_ref().unwrap().rho.unwrap() < -0.5,
+        "el examen se alinea negativamente con las prácticas"
+    );
 
     let student = detail
         .course
@@ -385,10 +401,243 @@ async fn delete_class_removes_data() {
 }
 
 #[tokio::test]
-async fn edits_attendance_sessions_and_states() {
-    use pna_lib::domain::AttendanceState;
-    use pna_lib::features::attendance;
+async fn merges_students_with_same_carnet_base() {
+    let (pool, dir) = database().await;
 
+    sqlx::query("DROP INDEX IF EXISTS ux_students_carnet_base")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let period_id: i64 = sqlx::query_scalar(
+        "INSERT INTO periods (code, created_at) VALUES ('IIIC-2026', 0) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let course_id: i64 = sqlx::query_scalar(
+        "INSERT INTO courses (code, name, created_at) VALUES ('0406', 'Estructuras', 0) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let class_group_id: i64 = sqlx::query_scalar(
+        "INSERT INTO class_groups \
+         (period_id, course_id, group_label, pinned, open_count, created_at, updated_at) \
+         VALUES (?, ?, 'Gpo 1', 0, 0, 0, 0) RETURNING id",
+    )
+    .bind(period_id)
+    .bind(course_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let base_student: i64 = sqlx::query_scalar(
+        "INSERT INTO students (carnet, carnet_base, name, created_at, updated_at) \
+         VALUES ('23-A0400-0249', '23-A0400-0249', 'CHEVEZ GARCIA NOHELIA', 0, 0) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let changed_student: i64 = sqlx::query_scalar(
+        "INSERT INTO students (carnet, carnet_base, name, created_at, updated_at) \
+         VALUES ('23-A0400-0249-A02', '23-A0400-0249', 'CHEVEZ GARCIA NOHELIA', 0, 1) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let base_enrollment: i64 = sqlx::query_scalar(
+        "INSERT INTO enrollments (class_group_id, student_id, created_at) \
+         VALUES (?, ?, 0) RETURNING id",
+    )
+    .bind(class_group_id)
+    .bind(base_student)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let changed_enrollment: i64 = sqlx::query_scalar(
+        "INSERT INTO enrollments (class_group_id, student_id, created_at) \
+         VALUES (?, ?, 0) RETURNING id",
+    )
+    .bind(class_group_id)
+    .bind(changed_student)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let partial_id: i64 = sqlx::query_scalar(
+        "INSERT INTO partials (class_group_id, ordinal, label, created_at) \
+         VALUES (?, 1, 'Parcial 1', 0) RETURNING id",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let session_id: i64 = sqlx::query_scalar(
+        "INSERT INTO attendance_sessions (partial_id, session_date, label, position, held) \
+         VALUES (?, '2026-09-08', 'Sep 08', 0, 1) RETURNING id",
+    )
+    .bind(partial_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let evaluation_id: i64 = sqlx::query_scalar(
+        "INSERT INTO evaluations \
+         (partial_id, name, position, max_score, max_score_source, weight_percent) \
+         VALUES (?, 'Prueba', 0, 100, 'observed', NULL) RETURNING id",
+    )
+    .bind(partial_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO grades \
+         (enrollment_id, evaluation_id, status, numeric_value, obtained, total, label) \
+         VALUES (?, ?, 'numeric', 80, NULL, NULL, NULL)",
+    )
+    .bind(base_enrollment)
+    .bind(evaluation_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO partial_results \
+         (enrollment_id, partial_id, acu, cec, exa, np, final_grade, official_attendance_pct) \
+         VALUES (?, ?, 10, NULL, NULL, 80, NULL, 90)",
+    )
+    .bind(base_enrollment)
+    .bind(partial_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO partial_results \
+         (enrollment_id, partial_id, acu, cec, exa, np, final_grade, official_attendance_pct) \
+         VALUES (?, ?, NULL, NULL, NULL, 75, NULL, 85)",
+    )
+    .bind(changed_enrollment)
+    .bind(partial_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO attendance_records (enrollment_id, session_id, state) VALUES (?, ?, 'present')",
+    )
+    .bind(base_enrollment)
+    .bind(session_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO attendance_records (enrollment_id, session_id, state) \
+         VALUES (?, ?, 'not_recorded')",
+    )
+    .bind(changed_enrollment)
+    .bind(session_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    schema::initialize(&pool).await.unwrap();
+
+    let students: Vec<(String, String)> =
+        sqlx::query_as("SELECT carnet, carnet_base FROM students")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(students.len(), 1);
+    assert_eq!(students[0].0, "23-A0400-0249-A02");
+    assert_eq!(students[0].1, "23-A0400-0249");
+
+    let enrollment_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM enrollments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(enrollment_count, 1);
+
+    let state: String = sqlx::query_scalar("SELECT state FROM attendance_records LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(state, "present");
+
+    let grade_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM grades")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(grade_count, 1);
+    let numeric_value: f64 = sqlx::query_scalar("SELECT numeric_value FROM grades LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(numeric_value, 80.0);
+
+    let result: (Option<f64>, Option<f64>, Option<f64>) =
+        sqlx::query_as("SELECT acu, np, official_attendance_pct FROM partial_results LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(result.0, Some(10.0));
+    assert_eq!(result.1, Some(75.0));
+    assert_eq!(result.2, Some(85.0));
+
+    let index_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master \
+         WHERE type = 'index' AND name = 'ux_students_carnet_base'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(index_count, 1);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn migrates_students_table_without_carnet_base() {
+    let (pool, dir) = database().await;
+
+    sqlx::query("DROP INDEX IF EXISTS ux_students_carnet_base")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE students DROP COLUMN carnet_base")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO students (carnet, name, created_at, updated_at) \
+         VALUES ('23-A0400-0249-A02', 'CHEVEZ GARCIA NOHELIA', 0, 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    schema::initialize(&pool).await.unwrap();
+
+    let base: String = sqlx::query_scalar("SELECT carnet_base FROM students LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(base, "23-A0400-0249");
+
+    let index_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master \
+         WHERE type = 'index' AND name = 'ux_students_carnet_base'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(index_count, 1);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn attendance_is_replaced_on_reimport() {
     let (pool, dir) = database().await;
     let result = import::commit_import(
         &pool,
@@ -408,63 +657,77 @@ async fn edits_attendance_sessions_and_states() {
         .find(|partial| partial.ordinal == 1)
         .unwrap();
 
-    let sheet = attendance::load_sheet(&pool, partial.id).await.unwrap();
-    assert_eq!(sheet.sessions.len(), 11);
-    assert_eq!(sheet.students.len(), 31);
+    let session_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM attendance_sessions WHERE partial_id = ?")
+            .bind(partial.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(session_count, 11);
 
-    let session = sheet.sessions[0].clone();
-    let student = sheet.students[0].clone();
+    let enrollment_id: i64 =
+        sqlx::query_scalar("SELECT id FROM enrollments WHERE class_group_id = ? LIMIT 1")
+            .bind(class_group_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
 
-    let updated = attendance::set_state(
+    let stale = sqlx::query(
+        "INSERT INTO attendance_sessions (partial_id, session_date, label, position, held) \
+         VALUES (?, '2099-01-01', 'Sesión vieja', 99, 1)",
+    )
+    .bind(partial.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let stale_id = stale.last_insert_rowid();
+    sqlx::query(
+        "INSERT INTO attendance_records (enrollment_id, session_id, state) VALUES (?, ?, 'absent')",
+    )
+    .bind(enrollment_id)
+    .bind(stale_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    import::commit_import(
         &pool,
-        partial.id,
-        session.id,
-        student.enrollment_id,
-        "absent",
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
     )
     .await
     .unwrap();
-    let updated_student = updated
-        .students
-        .iter()
-        .find(|candidate| candidate.enrollment_id == student.enrollment_id)
-        .unwrap();
-    assert_eq!(updated_student.states[0], AttendanceState::Absent);
 
-    let updated = attendance::bulk_set_state(&pool, partial.id, session.id, "present")
-        .await
-        .unwrap();
-    assert!(
-        updated
-            .students
-            .iter()
-            .all(|candidate| candidate.states[0] == AttendanceState::Present)
-    );
+    let sessions_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM attendance_sessions WHERE partial_id = ?")
+            .bind(partial.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(sessions_after, 11);
 
-    let updated = attendance::create_session(&pool, partial.id, "2026-12-10", Some("Dic 10"))
-        .await
-        .unwrap();
-    assert_eq!(updated.sessions.len(), 12);
-    let created = updated
-        .sessions
-        .iter()
-        .find(|candidate| candidate.date == "2026-12-10")
-        .unwrap()
-        .clone();
+    let stale_after: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM attendance_sessions WHERE partial_id = ? AND session_date = '2099-01-01'",
+    )
+    .bind(partial.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stale_after, 0);
 
-    let updated = attendance::update_session(&pool, created.id, "2026-12-11", Some("Dic 11"))
-        .await
-        .unwrap();
-    let renamed = updated
-        .sessions
-        .iter()
-        .find(|candidate| candidate.id == created.id)
-        .unwrap();
-    assert_eq!(renamed.date, "2026-12-11");
-    assert_eq!(renamed.label, "Dic 11");
-
-    let updated = attendance::delete_session(&pool, created.id).await.unwrap();
-    assert_eq!(updated.sessions.len(), 11);
+    let records_after: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM attendance_records ar \
+         JOIN attendance_sessions s ON s.id = ar.session_id \
+         WHERE s.partial_id = ?",
+    )
+    .bind(partial.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(records_after > 0);
 
     std::fs::remove_dir_all(dir).ok();
 }

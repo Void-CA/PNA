@@ -19,5 +19,6 @@ fn parses_cell_variants() {
         GradeValue::Label("NSP".to_string())
     );
     assert_eq!(parse_cell(Some("AR")), GradeValue::Label("AR".to_string()));
-    assert_eq!(parse_cell(None), GradeValue::Absent);
+    assert_eq!(parse_cell(Some("")), GradeValue::NotRecorded);
+    assert_eq!(parse_cell(None), GradeValue::NotRecorded);
 }

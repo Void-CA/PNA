@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::domain::{ClassMetadata, CourseAnalysis};
+use crate::domain::{ClassAnalytics, ClassMetadata, CourseAnalysis};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PartialInfo {
@@ -51,6 +51,7 @@ pub struct ClassDetail {
     pub partials: Vec<PartialInfo>,
     pub imports: Vec<ImportInfo>,
     pub course: CourseAnalysis,
+    pub analytics: ClassAnalytics,
     pub pinned: bool,
     pub archived: bool,
     pub last_opened_at: Option<i64>,

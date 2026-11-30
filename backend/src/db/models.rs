@@ -59,6 +59,7 @@ pub struct ClassGroup {
 pub struct Student {
     pub id: i64,
     pub carnet: String,
+    pub carnet_base: String,
     pub name: String,
     pub email: Option<String>,
     pub created_at: i64,

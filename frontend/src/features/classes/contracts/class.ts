@@ -1,3 +1,4 @@
+import type { ClassAnalytics } from './analytics';
 import type { CourseAnalysis } from './course';
 import type { ClassMetadata } from './metadata';
 
@@ -25,6 +26,7 @@ export interface ClassDetail {
   partials: PartialInfo[];
   imports: ImportInfo[];
   course: CourseAnalysis;
+  analytics: ClassAnalytics;
   pinned: boolean;
   archived: boolean;
   last_opened_at: number | null;

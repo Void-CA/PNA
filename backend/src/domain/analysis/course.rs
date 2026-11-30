@@ -1,12 +1,15 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::attendance::model::ParsedAttendance;
-use crate::domain::grades::model::ParsedGradebook;
+use crate::domain::attendance::model::{AttendanceRecord, ParsedAttendance};
+use crate::domain::carnet::{carnet_identity, carnet_segments, clean_carnet};
+use crate::domain::grades::model::{GradeRecord, ParsedGradebook};
 use crate::domain::grades::rules::{
     AcademicStatus, PASSING_SCORE, course_status, final_grade, mathematically_possible,
     points_needed_in_p2,
 };
 use crate::domain::parsing::metadata::ClassMetadata;
+
+use std::collections::HashMap;
 
 use super::attendance::AttendanceAnalysis;
 use super::partial::{PartialAnalysis, StudentPartialSummary};
@@ -57,16 +60,37 @@ impl CourseAnalysis {
         attendance1: Option<&ParsedAttendance>,
         attendance2: Option<&ParsedAttendance>,
     ) -> Self {
-        let analysis1 = partial1.map(PartialAnalysis::from);
-        let analysis2 = partial2.map(PartialAnalysis::from);
-        let attendance_analysis1 = attendance1.map(AttendanceAnalysis::from);
-        let attendance_analysis2 = attendance2.map(AttendanceAnalysis::from);
+        let mut partial1 = partial1.cloned();
+        let mut partial2 = partial2.cloned();
+        let mut attendance1 = attendance1.cloned();
+        let mut attendance2 = attendance2.cloned();
+
+        normalize_carnets(
+            partial1.as_mut(),
+            partial2.as_mut(),
+            attendance1.as_mut(),
+            attendance2.as_mut(),
+        );
+
+        let analysis1 = partial1.as_ref().map(PartialAnalysis::from);
+        let analysis2 = partial2.as_ref().map(PartialAnalysis::from);
+        let attendance_analysis1 = attendance1.as_ref().map(AttendanceAnalysis::from);
+        let attendance_analysis2 = attendance2.as_ref().map(AttendanceAnalysis::from);
 
         let metadata = partial1
+            .as_ref()
             .map(|partial| partial.metadata.clone())
-            .or_else(|| partial2.map(|partial| partial.metadata.clone()))
-            .or_else(|| attendance1.map(|attendance| attendance.metadata.clone()))
-            .or_else(|| attendance2.map(|attendance| attendance.metadata.clone()))
+            .or_else(|| partial2.as_ref().map(|partial| partial.metadata.clone()))
+            .or_else(|| {
+                attendance1
+                    .as_ref()
+                    .map(|attendance| attendance.metadata.clone())
+            })
+            .or_else(|| {
+                attendance2
+                    .as_ref()
+                    .map(|attendance| attendance.metadata.clone())
+            })
             .unwrap_or_default();
 
         let mut students: Vec<CourseStudentSummary> = Vec::new();
@@ -210,6 +234,129 @@ impl CourseAnalysis {
             class,
         }
     }
+}
+
+fn normalize_carnets(
+    mut partial1: Option<&mut ParsedGradebook>,
+    mut partial2: Option<&mut ParsedGradebook>,
+    mut attendance1: Option<&mut ParsedAttendance>,
+    mut attendance2: Option<&mut ParsedAttendance>,
+) {
+    let mut display: HashMap<String, String> = HashMap::new();
+
+    if let Some(gradebook) = partial1.as_ref() {
+        for record in &gradebook.records {
+            register_display_carnet(&mut display, &record.carnet);
+        }
+    }
+    if let Some(gradebook) = partial2.as_ref() {
+        for record in &gradebook.records {
+            register_display_carnet(&mut display, &record.carnet);
+        }
+    }
+    if let Some(attendance) = attendance1.as_ref() {
+        for record in &attendance.records {
+            register_display_carnet(&mut display, &record.carnet);
+        }
+    }
+    if let Some(attendance) = attendance2.as_ref() {
+        for record in &attendance.records {
+            register_display_carnet(&mut display, &record.carnet);
+        }
+    }
+
+    if let Some(gradebook) = partial1.as_mut() {
+        normalize_gradebook(gradebook, &display);
+    }
+    if let Some(gradebook) = partial2.as_mut() {
+        normalize_gradebook(gradebook, &display);
+    }
+    if let Some(attendance) = attendance1.as_mut() {
+        normalize_attendance(attendance, &display);
+    }
+    if let Some(attendance) = attendance2.as_mut() {
+        normalize_attendance(attendance, &display);
+    }
+}
+
+fn register_display_carnet(display: &mut HashMap<String, String>, carnet: &str) {
+    let base = carnet_identity(carnet);
+    let candidate = clean_carnet(carnet);
+    let should_replace = display
+        .get(&base)
+        .is_none_or(|current| carnet_segments(&candidate) >= carnet_segments(current));
+
+    if should_replace {
+        display.insert(base, candidate);
+    }
+}
+
+fn normalize_gradebook(gradebook: &mut ParsedGradebook, display: &HashMap<String, String>) {
+    for record in &mut gradebook.records {
+        if let Some(carnet) = display.get(&carnet_identity(&record.carnet)) {
+            record.carnet = carnet.clone();
+        }
+    }
+
+    dedupe_records(
+        &mut gradebook.records,
+        |record: &GradeRecord| record.carnet.clone(),
+        |record: &GradeRecord| {
+            record
+                .grades
+                .iter()
+                .filter(|grade| grade.is_applied())
+                .count()
+                + record
+                    .aggregates
+                    .iter()
+                    .filter(|grade| grade.is_applied())
+                    .count()
+        },
+    );
+}
+
+fn normalize_attendance(attendance: &mut ParsedAttendance, display: &HashMap<String, String>) {
+    for record in &mut attendance.records {
+        if let Some(carnet) = display.get(&carnet_identity(&record.carnet)) {
+            record.carnet = carnet.clone();
+        }
+    }
+
+    dedupe_records(
+        &mut attendance.records,
+        |record: &AttendanceRecord| record.carnet.clone(),
+        |record: &AttendanceRecord| {
+            record
+                .states
+                .iter()
+                .filter(|state| state.is_recorded())
+                .count()
+        },
+    );
+}
+
+fn dedupe_records<T>(
+    records: &mut Vec<T>,
+    key: impl Fn(&T) -> String,
+    score: impl Fn(&T) -> usize,
+) {
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut deduped: Vec<T> = Vec::with_capacity(records.len());
+
+    for record in records.drain(..) {
+        let record_key = key(&record);
+        if let Some(&index) = positions.get(&record_key) {
+            if score(&record) >= score(&deduped[index]) {
+                deduped[index] = record;
+            }
+        } else {
+            positions.insert(record_key, deduped.len());
+            deduped.push(record);
+        }
+    }
+
+    *records = deduped;
 }
 
 fn upsert_course_student(

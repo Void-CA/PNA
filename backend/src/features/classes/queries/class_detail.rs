@@ -2,7 +2,7 @@ use sqlx::{Row, SqlitePool};
 
 use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
-use crate::domain::CourseAnalysis;
+use crate::domain::{ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics};
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::ClassDetail;
 
@@ -49,6 +49,10 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         attendance1.as_ref(),
         attendance2.as_ref(),
     );
+    let analytics = ClassAnalytics {
+        partial1: partial1.as_ref().map(PartialEvaluationAnalytics::from),
+        partial2: partial2.as_ref().map(PartialEvaluationAnalytics::from),
+    };
 
     Ok(ClassDetail {
         class_group_id,
@@ -56,6 +60,7 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         partials,
         imports,
         course,
+        analytics,
         pinned: lifecycle.try_get::<i64, _>("pinned")? != 0,
         archived: lifecycle
             .try_get::<Option<i64>, _>("archived_at")?

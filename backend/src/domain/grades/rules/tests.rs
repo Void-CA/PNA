@@ -9,17 +9,26 @@ fn final_grade_matches_official_rounding() {
 
 #[test]
 fn points_needed_uses_course_target() {
-    assert_eq!(points_needed_in_p2(40.0), 100.0);
-    assert_eq!(points_needed_in_p2(80.0), 60.0);
-    assert_eq!(points_needed_in_p2(100.0), 40.0);
-    assert_eq!(points_needed_in_p2(36.0), 104.0);
+    assert_eq!(points_needed_in_p2(40.0), 99.0);
+    assert_eq!(points_needed_in_p2(80.0), 59.0);
+    assert_eq!(points_needed_in_p2(100.0), 39.0);
+    assert_eq!(points_needed_in_p2(36.0), 103.0);
 }
 
 #[test]
 fn impossible_cases_are_failed() {
-    assert!(!mathematically_possible(39.9));
-    assert!(mathematically_possible(40.0));
+    assert!(!mathematically_possible(38.9));
+    assert!(mathematically_possible(39.0));
     assert_eq!(partial_status(29.9, 60.0), AcademicStatus::Failed);
+}
+
+#[test]
+fn rounding_boundary_still_passes() {
+    // 69.5 se redondea a 70: el mínimo exacto es 139, no 140.
+    assert_eq!(final_grade(39.0, 100.0), 70.0);
+    assert!(final_passed(final_grade(39.0, 100.0)));
+    assert_eq!(final_grade(38.0, 100.0), 69.0);
+    assert!(!final_passed(final_grade(38.0, 100.0)));
 }
 
 #[test]

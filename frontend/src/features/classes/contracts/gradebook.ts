@@ -13,13 +13,17 @@ export type GradeValue =
   | { status: 'fraction'; value: { obtained: number; total: number } }
   | { status: 'withdrawn' }
   | { status: 'absent' }
+  | { status: 'not_recorded' }
   | { status: 'label'; value: string };
+
+export type MaxScoreSource = 'fraction' | 'weight' | 'observed' | 'unknown';
 
 export interface EvaluationSummary {
   id: string;
   name: string;
   position: number;
   max_score: number | null;
+  max_score_source: MaxScoreSource;
   weight_percent: number | null;
   average: number | null;
   std_dev: number | null;

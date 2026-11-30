@@ -1,6 +1,3 @@
-import { Loader2, Plus } from 'lucide-react';
-
-import { Button } from '@/shared/ui/button';
 import { partialLabel } from '@/features/classes/lib/format';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import type { PartialSelection } from '../../contracts/selection';
@@ -13,11 +10,6 @@ export function AttendanceHeader({
   onOrdinalChange,
   view,
   onViewChange,
-  canEdit,
-  newDate,
-  onNewDateChange,
-  onAddSession,
-  saving,
   sessionCount,
   studentCount,
   heldSessions,
@@ -27,11 +19,6 @@ export function AttendanceHeader({
   onOrdinalChange: (ordinal: 1 | 2) => void;
   view: SessionView;
   onViewChange: (view: SessionView) => void;
-  canEdit: boolean;
-  newDate: string;
-  onNewDateChange: (value: string) => void;
-  onAddSession: () => void;
-  saving: boolean;
   sessionCount: number;
   studentCount: number;
   heldSessions: number;
@@ -42,7 +29,7 @@ export function AttendanceHeader({
         <h2 className="text-xl font-black text-slate-900">Asistencia</h2>
         <p className="text-sm text-slate-500">
           {sessionCount} sesiones · {heldSessions} realizadas · {studentCount}{' '}
-          estudiantes · mínimo {ATTENDANCE_MIN_PCT}% por parcial
+          estudiantes · mínimo {ATTENDANCE_MIN_PCT}% por parcial · solo lectura
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -84,29 +71,6 @@ export function AttendanceHeader({
             Matriz
           </button>
         </div>
-        {canEdit && (
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5">
-            <input
-              type="date"
-              value={newDate}
-              onChange={(event) => onNewDateChange(event.target.value)}
-              className="h-8 rounded-lg border border-slate-200 px-2 text-xs text-slate-700"
-            />
-            <Button
-              size="sm"
-              onClick={onAddSession}
-              disabled={saving}
-              className="gap-1"
-            >
-              {saving ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Plus size={13} />
-              )}
-              Sesión
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
