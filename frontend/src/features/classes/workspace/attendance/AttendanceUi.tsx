@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 
-export const activeTabClass =
-  'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white';
-export const inactiveTabClass =
-  'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-600';
-export const selectorActiveClass =
-  'px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-900 text-white';
-export const selectorInactiveClass =
-  'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800';
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2';
+
+export const activeTabClass = `px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white ${focusRing}`;
+export const inactiveTabClass = `px-3 py-1.5 rounded-lg text-sm font-semibold bg-white border border-slate-200 text-slate-600 ${focusRing}`;
+export const selectorActiveClass = `px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-900 text-white ${focusRing}`;
+export const selectorInactiveClass = `px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800 ${focusRing}`;
 
 export function MiniStat({
   label,
@@ -26,7 +25,7 @@ export function MiniStat({
   };
   return (
     <div className={`rounded-lg px-3 py-2 ${tones[tone]}`}>
-      <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+      <div className="text-[10px] font-bold uppercase tracking-wider">
         {label}
       </div>
       <div className="text-lg font-black">{value}</div>
@@ -87,7 +86,7 @@ export function StateButton({
       : 'border-slate-200 text-amber-700 hover:bg-amber-50',
     slate: active
       ? 'bg-slate-700 text-white border-slate-700'
-      : 'border-slate-200 text-slate-400 hover:bg-slate-50',
+      : 'border-slate-200 text-slate-500 hover:bg-slate-50',
   };
   return (
     <button
@@ -120,8 +119,8 @@ export function IconButton({
       onClick={onClick}
       className={`h-5 w-5 rounded flex items-center justify-center ${
         danger
-          ? 'text-rose-400 hover:bg-rose-50 hover:text-rose-600'
-          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+          ? 'text-rose-500 hover:bg-rose-50 hover:text-rose-700'
+          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
       }`}
     >
       {children}

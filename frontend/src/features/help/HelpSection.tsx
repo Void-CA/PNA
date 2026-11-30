@@ -51,15 +51,16 @@ export function HelpSection() {
                 Suma de los puntos obtenidos en las evaluaciones del parcial.
               </Info>
               <Info label="Nota final">
-                Promedio de las notas parciales: <strong>(NP1 + NP2) / 2</strong>.
+                Es el promedio de la nota del primer parcial y la del segundo.
               </Info>
               <Info label="Aprobación">
-                La nota mínima es <strong>70</strong>. Si solo tienes el P1, PNA indica
-                cuántos puntos necesitas en el P2.
+                La nota mínima es <strong>70</strong>. Si solo tienes las notas del
+                primer parcial, PNA indica cuántos puntos necesitas en el segundo.
               </Info>
               <Alert tone="info">
-                El riesgo académico se muestra por separado del resultado final. En el P1
-                usa el porcentaje evaluado; desde el P2 usa la nota final.
+                El riesgo académico se muestra por separado del resultado final. En el
+                primer parcial usa el porcentaje evaluado; desde el segundo parcial usa
+                la nota final.
               </Alert>
             </CardContent>
           </Card>
@@ -75,7 +76,7 @@ export function HelpSection() {
                 <Symbol symbol="✓" label="Presente" className="text-emerald-700 bg-emerald-50" />
                 <Symbol symbol="✕" label="Ausente" className="text-rose-700 bg-rose-50" />
                 <Symbol symbol="J" label="Justificado" className="text-amber-700 bg-amber-50" />
-                <Symbol symbol="—" label="Sin registrar" className="text-slate-400 bg-slate-50" />
+                <Symbol symbol="—" label="Sin registrar" className="text-slate-500 bg-slate-50" />
               </div>
               <Info label="Porcentaje">
                 Presentes ÷ (presentes + ausentes + justificados). La justificación no
@@ -173,7 +174,7 @@ export function HelpSection() {
           </CardContent>
         </Card>
 
-        <div className="flex items-center justify-center gap-1 text-xs text-slate-400">
+        <div className="flex items-center justify-center gap-1 text-xs text-slate-500">
           <HelpCircle size={13} /> Si algo no coincide con el sistema académico, revisa el
           archivo original desde la clase o consulta a soporte.
         </div>
@@ -207,7 +208,7 @@ function Step({
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </div>
       <div className="text-xs leading-relaxed text-slate-600">{children}</div>

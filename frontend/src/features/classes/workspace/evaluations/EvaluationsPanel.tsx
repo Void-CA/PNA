@@ -191,7 +191,7 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
         </Table>
       </div>
 
-      <div className="text-[11px] text-slate-400 flex items-center gap-1">
+      <div className="text-[11px] text-slate-500 flex items-center gap-1">
         <ArrowUpDown size={11} /> Haz clic en una evaluación para ver su distribución y notas
         por estudiante.
       </div>

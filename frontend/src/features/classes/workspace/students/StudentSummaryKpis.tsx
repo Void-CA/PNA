@@ -1,7 +1,8 @@
-import { CalendarCheck, TrendingUp, Users } from 'lucide-react';
+import { BookOpen, BookOpenCheck, CalendarCheck, TrendingUp } from 'lucide-react';
 
 import { StatCard } from '@/shared/components/StatCard';
 import { fmtScore } from '@/shared/lib/format';
+import { partialLabel } from '@/features/classes/lib/format';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import type { StudentTab } from './useStudentTab';
 import type { StudentPageData } from './useStudentPageData';
@@ -24,15 +25,15 @@ export function StudentSummaryKpis({
         to={tabLink('grades')}
       />
       <StatCard
-        icon={Users}
-        label="Parcial 1"
+        icon={BookOpen}
+        label={partialLabel(1)}
         value={fmtScore(student.np1)}
         tone="blue"
         to={tabLink('grades')}
       />
       <StatCard
-        icon={Users}
-        label="Parcial 2"
+        icon={BookOpenCheck}
+        label={partialLabel(2)}
         value={fmtScore(student.np2)}
         tone="indigo"
         to={tabLink('grades')}

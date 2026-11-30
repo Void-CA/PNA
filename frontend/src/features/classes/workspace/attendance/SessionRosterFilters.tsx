@@ -87,7 +87,7 @@ export function SessionRosterFilters({
                     <span className="font-semibold text-slate-800">
                       {student.name}
                     </span>
-                    <span className="block font-mono text-[10px] text-slate-400">
+                    <span className="block font-mono text-[10px] text-slate-500">
                       {student.carnet}
                     </span>
                   </span>

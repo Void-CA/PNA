@@ -42,12 +42,12 @@ export function RiskPill({
 }) {
   return (
     <div className={`rounded-lg border px-2.5 py-2 ${academicRiskClass(risk)}`}>
-      <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+      <div className="text-[10px] font-bold uppercase tracking-wider">
         {label}
       </div>
       <div className="mt-0.5 flex items-baseline justify-between gap-1">
         <span className="text-xs font-bold">{academicRiskLabel(risk)}</span>
-        <span className="text-[10px] opacity-70">{detail}</span>
+        <span className="text-[10px]">{detail}</span>
       </div>
     </div>
   );
@@ -111,7 +111,7 @@ export function StudentGradesCard({
         <div className="flex items-center justify-between border-b border-slate-100 px-[var(--card-pad)] py-3">
           <div>
             <div className="text-sm font-bold text-slate-900">{title}</div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-500">
               NP {fmtScore(student.np)} de {fmtScore(partial.class.declared_total)}
             </div>
           </div>
@@ -129,22 +129,22 @@ export function StudentGradesCard({
                 className="flex items-center justify-between gap-2 px-[var(--card-pad)] py-2 transition-colors hover:bg-indigo-50/50 focus:outline-none focus-visible:bg-indigo-50/70"
               >
                 <div className="min-w-0">
-                  <div className={`truncate text-sm ${applied ? 'text-slate-700' : 'text-slate-400'}`}>
+                  <div className={`truncate text-sm ${applied ? 'text-slate-700' : 'text-slate-500'}`}>
                     {evaluation.name}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] text-slate-500">
                     Prom. {fmtNumber(evaluation.average, 1)}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <div className="text-right">
-                    <div className={`text-sm font-bold ${applied ? 'text-slate-800' : 'text-slate-400'}`}>
+                    <div className={`text-sm font-bold ${applied ? 'text-slate-800' : 'text-slate-500'}`}>
                       {gradeValueText(grade)}
                     </div>
                     {max !== null && applied && (
-                      <div className="text-[10px] text-slate-400">/ {fmtScore(max)}</div>
+                      <div className="text-[10px] text-slate-500">/ {fmtScore(max)}</div>
                     )}
-                    {!applied && <div className="text-[10px] text-amber-600">Pendiente</div>}
+                    {!applied && <div className="text-[10px] text-amber-700">Pendiente</div>}
                   </div>
                   <ChevronRight size={14} className="text-slate-300" />
                 </div>
@@ -190,7 +190,7 @@ export function StudentAttendanceCard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-[var(--card-pad)] py-3">
           <div>
             <div className="text-sm font-bold text-slate-900">{title}</div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-500">
               {student.total_sessions} sesiones · mínimo {ATTENDANCE_MIN_PCT}%
             </div>
           </div>
@@ -264,7 +264,7 @@ function MiniCount({
   };
   return (
     <div className={`rounded-lg px-2 py-1.5 ${tones[tone]}`}>
-      <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+      <div className="text-[10px] font-bold uppercase tracking-wider">
         {label}
       </div>
       <div className="text-base font-black">{value}</div>

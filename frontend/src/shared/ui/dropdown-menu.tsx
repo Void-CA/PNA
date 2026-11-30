@@ -35,7 +35,7 @@ const DropdownMenuItem = React.forwardRef<
     ref={ref}
     className={cn(
       'relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors focus:bg-slate-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-      destructive ? 'text-rose-600 focus:bg-rose-50' : 'text-slate-700',
+      destructive ? 'text-rose-700 focus:bg-rose-50' : 'text-slate-700',
       className,
     )}
     {...props}

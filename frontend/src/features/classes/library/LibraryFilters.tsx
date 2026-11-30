@@ -36,7 +36,7 @@ export function LibraryFilters({
         ))}
       </select>
       {!isArchived && (
-        <div className="ml-auto text-xs text-slate-400">
+        <div className="ml-auto text-xs text-slate-500">
           {density === 'compact'
             ? 'Vista compacta'
             : `${view.classes.length} clase${

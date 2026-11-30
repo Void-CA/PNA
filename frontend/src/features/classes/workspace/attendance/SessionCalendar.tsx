@@ -58,7 +58,7 @@ export function SessionCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
         {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((day) => (
           <div key={day}>{day}</div>
         ))}
@@ -97,7 +97,7 @@ export function SessionCalendar({
                     }`}
                   />
                   {stats && stats.absent > 0 && (
-                    <span className="text-[8px] font-bold text-rose-600">
+                    <span className="text-[9px] font-bold text-rose-700">
                       {stats.absent}
                     </span>
                   )}
@@ -108,14 +108,14 @@ export function SessionCalendar({
         })}
       </div>
 
-      <div className="flex items-center justify-between text-[9px] text-slate-400">
+      <div className="flex items-center justify-between text-[10px] text-slate-500">
         <span>● sesión</span>
         <span>n = ausentes</span>
       </div>
 
       {undated.length > 0 && (
         <div className="space-y-1.5 border-t border-slate-100 pt-2">
-          <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             Sin fecha
           </div>
           {undated.map(({ session, index }) => (

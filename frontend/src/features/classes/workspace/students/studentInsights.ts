@@ -1,4 +1,9 @@
-import { gradeValueScore, needsLabel } from '@/features/classes/lib/format';
+import {
+  gradeValueScore,
+  needsLabel,
+  partialLabel,
+  partialShortLabel,
+} from '@/features/classes/lib/format';
 import { PASSING_SCORE } from '@/features/classes/lib/risk';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
@@ -22,7 +27,8 @@ export function buildProgress(
       if (score === null) return;
       const max = evaluation.max_score ?? 100;
       points.push({
-        label: `P${ordinal} · ${shortName(evaluation.name)}`,
+        label: `${partialShortLabel(ordinal)} · ${shortName(evaluation.name)}`,
+        fullLabel: `${partialLabel(ordinal)} · ${evaluation.name}`,
         partial: ordinal,
         score: max > 0 ? (score / max) * 100 : 0,
         classAverage:
@@ -62,7 +68,7 @@ export function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
       const denominator = max && max > 0 ? max : 100;
       items.push({
         id: evaluation.id,
-        name: `P${ordinal} · ${evaluation.name}`,
+        name: `${partialShortLabel(ordinal)} · ${evaluation.name}`,
         pct: (score / denominator) * 100,
         partial: ordinal,
       });
@@ -92,7 +98,6 @@ export function buildGoal(student: CourseAnalysis['students'][number]) {
         ? `La nota final alcanzó el mínimo de ${PASSING_SCORE}. La asistencia se revisa aparte.`
         : `La nota final no alcanzó el mínimo de ${PASSING_SCORE}. La asistencia se revisa aparte.`,
       margin: null,
-      border: approved ? 'border-l-emerald-500' : 'border-l-rose-500',
     };
   }
 
@@ -102,20 +107,18 @@ export function buildGoal(student: CourseAnalysis['students'][number]) {
         value: '—',
         label: 'No alcanza',
         badge: 'destructive' as const,
-        hint: `Con la fórmula oficial, necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el P2 y el máximo es 100. Esto no cambia el riesgo del parcial.`,
+        hint: `Con la fórmula oficial, necesitaría ${fmtNumber(student.points_needed_in_p2 ?? 0, 0)} puntos en el ${partialLabel(2).toLowerCase()} y el máximo es 100. Esto no cambia el riesgo del parcial.`,
         margin: 0,
-        border: 'border-l-rose-500',
       };
     }
 
     const needed = student.points_needed_in_p2 ?? 0;
     return {
       value: needsLabel(needed),
-      label: 'Para el P2',
+      label: `Para el ${partialLabel(2).toLowerCase()}`,
       badge: 'warning' as const,
-      hint: `Con ${fmtScore(student.np1)} en el P1, necesita ${fmtNumber(needed, 0)} puntos en el P2 para llegar a ${PASSING_SCORE}. La nota final es el promedio de ambos parciales.`,
+      hint: `Con ${fmtScore(student.np1)} en el ${partialLabel(1).toLowerCase()}, necesita ${fmtNumber(needed, 0)} puntos en el ${partialLabel(2).toLowerCase()} para llegar a ${PASSING_SCORE}. La nota final es el promedio de ambos parciales.`,
       margin: 100 - needed,
-      border: 'border-l-amber-500',
     };
   }
 
@@ -125,7 +128,6 @@ export function buildGoal(student: CourseAnalysis['students'][number]) {
     badge: 'secondary' as const,
     hint: 'Todavía no hay notas de parcial para calcular la meta.',
     margin: null,
-    border: 'border-l-slate-300',
   };
 }
 

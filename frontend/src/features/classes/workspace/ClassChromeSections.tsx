@@ -20,13 +20,13 @@ export function PartialSwitcher({
   }[] = [
     {
       value: 1,
-      label: 'Parcial 1',
+      label: partialLabel(1),
       valueLabel: fmtNumber(course.partial1?.class.overall_average, 1),
       disabled: !course.partial1 && !course.attendance1,
     },
     {
       value: 2,
-      label: 'Parcial 2',
+      label: partialLabel(2),
       valueLabel: fmtNumber(course.partial2?.class.overall_average, 1),
       disabled: !course.partial2 && !course.attendance2,
     },
@@ -41,17 +41,18 @@ export function PartialSwitcher({
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div
-        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+        className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
         role="group"
         aria-label="Parcial"
       >
         {items.map((item) => (
           <button
             key={String(item.value)}
+            type="button"
             onClick={() => onChange(item.value)}
             disabled={item.disabled}
             aria-pressed={selected === item.value}
-            className={`rounded-lg px-3 py-1.5 text-left transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
               selected === item.value
                 ? 'bg-indigo-50 text-indigo-900 ring-1 ring-inset ring-indigo-200'
                 : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
@@ -67,10 +68,10 @@ export function PartialSwitcher({
         ))}
       </div>
 
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-slate-500">
         {course.class.student_count} estudiantes ·{' '}
         {selected === 'final'
-          ? 'nota final = (NP1 + NP2) / 2'
+          ? 'nota final = promedio de los dos parciales'
           : partialSummary(course, selected)}
       </div>
     </div>

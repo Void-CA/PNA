@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { TrendingUp } from 'lucide-react';
 
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
+import { partialLabel } from '@/features/classes/lib/format';
 import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
 import { AttendanceScatterCard } from './AttendanceScatterCard';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
@@ -46,7 +47,7 @@ export function AnalysisPage() {
         <TrendingUp size={17} className="mt-0.5 shrink-0 text-indigo-600" />
         <div>
           <div className="font-semibold text-slate-800">
-            Análisis exploratorio · Parcial {ordinal}
+            Análisis exploratorio · {partialLabel(ordinal)}
           </div>
           <p className="text-xs text-slate-500">
             Métricas para observar relaciones en tus datos. No implican causalidad y se

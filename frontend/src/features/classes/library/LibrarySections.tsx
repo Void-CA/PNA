@@ -129,7 +129,7 @@ export function ClassRow({
         {!compact && (
           <Metric label="Asist." value={fmtPercent(item.attendance_pct, 0)} />
         )}
-        <div className="hidden min-w-[110px] text-left text-[11px] text-slate-400 lg:block">
+        <div className="hidden min-w-[110px] text-left text-[11px] text-slate-500 lg:block">
           {activityLabel(item, archived)}
         </div>
       </div>
@@ -248,7 +248,7 @@ export function RecentClassCard({
         <MiniMetric label="Asist." value={fmtPercent(item.attendance_pct, 0)} />
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
         <span>{activityLabel(item, false)}</span>
         <span className="flex items-center gap-1 font-semibold text-indigo-600 opacity-0 transition-opacity group-hover:opacity-100">
           Abrir <ArrowRight size={12} />
@@ -261,7 +261,7 @@ export function RecentClassCard({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-[52px]">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </div>
       <div className="text-sm font-black text-slate-800 numeric">{value}</div>
@@ -272,7 +272,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </div>
       <div className="text-base font-black text-slate-800 numeric">{value}</div>
@@ -286,7 +286,7 @@ export function SectionTitle({ title, hint }: { title: string; hint?: string }) 
       <h2 className="text-sm font-black uppercase tracking-wider text-slate-500">
         {title}
       </h2>
-      {hint && <span className="text-[11px] text-slate-400">{hint}</span>}
+      {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
     </div>
   );
 }

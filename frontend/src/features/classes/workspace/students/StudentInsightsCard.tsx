@@ -40,7 +40,7 @@ export function StudentInsightsCard({
             })}
           />
           <InsightRow
-            label="Cambio P1 → P2"
+            label="Cambio entre parciales"
             value={formatDelta(delta)}
             tone={delta === null ? undefined : delta >= 0 ? 'emerald' : 'rose'}
           />

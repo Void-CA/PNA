@@ -154,7 +154,7 @@ export function AttendancePanel({
         </div>
       )}
 
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-slate-500">
         Nota: el derecho a examen se conserva con {ATTENDANCE_MIN_PCT}% o más de
         asistencia en cada parcial. El cálculo usa presentes sobre sesiones
         registradas; la justificación no suma como presente.

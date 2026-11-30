@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-8">
         <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl shadow-sm p-8 space-y-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-rose-600">
+          <div className="text-xs font-bold uppercase tracking-wider text-rose-700">
             Error de interfaz
           </div>
           <h1 className="text-2xl font-black text-slate-900">

@@ -5,7 +5,11 @@ import { savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import { classTitle, gradeValueText } from '@/features/classes/lib/format';
+import {
+  classTitle,
+  gradeValueText,
+  partialLabel,
+} from '@/features/classes/lib/format';
 import {
   academicRiskFromFinal,
   academicRiskLabel,
@@ -44,21 +48,21 @@ export async function exportStudentPdf(
     head: [['Indicador', 'Valor']],
     body: [
       ['Nota final', fmtScore(student.final_grade)],
-      ['Parcial 1', fmtScore(student.np1)],
-      ['Parcial 2', fmtScore(student.np2)],
+      [partialLabel(1), fmtScore(student.np1)],
+      [partialLabel(2), fmtScore(student.np2)],
       ['Resultado', courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))],
       ['Riesgo académico', academicRiskLabel(academicRiskFromFinal(student.final_grade))],
       ['Asistencia', attendanceDetailFor(course, student.carnet)],
       [
-        'Derecho a examen P1',
+        `Derecho a examen · ${partialLabel(1).toLowerCase()}`,
         attendanceRightShortLabel(attendanceRightFor(course, 1, student.carnet)),
       ],
       [
-        'Derecho a examen P2',
+        `Derecho a examen · ${partialLabel(2).toLowerCase()}`,
         attendanceRightShortLabel(attendanceRightFor(course, 2, student.carnet)),
       ],
       [
-        'Puntos necesarios en P2',
+        `Puntos necesarios en el ${partialLabel(2).toLowerCase()}`,
         student.points_needed_in_p2 === null
           ? '—'
           : student.points_needed_in_p2 > 100
@@ -83,7 +87,7 @@ export async function exportStudentPdf(
 
     autoTable(doc, {
       startY: y + 18,
-      head: [['Parcial ' + ordinal, 'Nota', 'Máximo', 'Promedio clase']],
+      head: [[partialLabel(ordinal), 'Nota', 'Máximo', 'Promedio clase']],
       body: partial.evaluations.map((evaluation, index) => [
         evaluation.name,
         gradeValueText(partialStudent.grades[index]),
@@ -106,7 +110,7 @@ export async function exportStudentPdf(
     const record = analysis.students.find((item) => item.carnet === carnet);
     if (!record) continue;
     attendanceRows.push([
-      `Parcial ${ordinal}`,
+      partialLabel(ordinal),
       String(record.present),
       String(record.absent),
       String(record.justified),

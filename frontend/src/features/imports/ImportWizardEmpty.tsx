@@ -65,7 +65,7 @@ export function ImportWizardEmpty({
           </Button>
           <button
             onClick={onBack}
-            className="text-xs text-slate-400 hover:text-slate-700"
+            className="text-xs text-slate-600 hover:text-slate-800"
           >
             Volver a la biblioteca
           </button>

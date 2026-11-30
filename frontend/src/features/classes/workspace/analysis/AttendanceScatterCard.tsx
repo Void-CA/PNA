@@ -87,7 +87,7 @@ export function AttendanceScatterCard({
                           <div className="font-semibold text-slate-800">
                             {point.name}
                           </div>
-                          <div className="text-slate-400 font-mono">{point.carnet}</div>
+                          <div className="text-slate-500 font-mono">{point.carnet}</div>
                           <div className="mt-1 text-slate-600">
                             Asistencia {fmtPercent(point.x, 1)}
                           </div>

@@ -2,6 +2,7 @@ import { CheckCircle2, FileSpreadsheet, Trash2 } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { partialLabel } from '@/features/classes/lib/format';
 import type { FileImportPreview } from '@/features/imports/contracts';
 import {
   FileWarningsAlert,
@@ -133,7 +134,7 @@ export function FileRow({
             {isGrades ? 'Notas' : 'Asistencia'}
           </Badge>
           <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
               Parcial
             </label>
             <select
@@ -143,8 +144,8 @@ export function FileRow({
               className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
             >
               <option value="">—</option>
-              <option value={1}>Parcial 1</option>
-              <option value={2}>Parcial 2</option>
+              <option value={1}>{partialLabel(1)}</option>
+              <option value={2}>{partialLabel(2)}</option>
             </select>
           </div>
           <Button

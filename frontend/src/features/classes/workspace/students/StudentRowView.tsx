@@ -27,7 +27,19 @@ export function StudentRowView({
   onClick: () => void;
 }) {
   return (
-    <TableRow className="cursor-pointer hover:bg-indigo-50/40" onClick={onClick}>
+    <TableRow
+      role="link"
+      tabIndex={0}
+      aria-label={`Abrir ficha de ${student.name}`}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+      className="cursor-pointer hover:bg-indigo-50/40 focus-visible:bg-indigo-50/60 focus-visible:outline-none"
+    >
       <TableCell className="font-mono text-xs text-slate-500">{student.carnet}</TableCell>
       <TableCell className="font-semibold text-slate-800">{student.name}</TableCell>
       {!compact && (
@@ -50,10 +62,10 @@ export function StudentRowView({
         </span>
         {student.final_grade !== null && (
           <div
-            className={`text-[9px] font-bold uppercase tracking-wide ${
+            className={`text-[10px] font-bold uppercase tracking-wide ${
               student.final_grade >= PASSING_SCORE
-                ? 'text-emerald-600'
-                : 'text-rose-600'
+                ? 'text-emerald-700'
+                : 'text-rose-700'
             }`}
           >
             {courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))}

@@ -52,6 +52,7 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
         compact={compact}
         showNeeded={showNeeded}
         partial={partial}
+        sort={filters.sort}
         onSort={filters.handleSort}
         onSelect={onSelect}
       />

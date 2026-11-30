@@ -31,8 +31,8 @@ export function FinalComparisonChart({
       <CardHeader>
         <CardTitle>Comparativa de parciales</CardTitle>
         <p className="text-xs text-slate-500">
-          La nota final se calcula como el promedio de NP1 y NP2. Haz clic en un
-          parcial para abrir su resumen.
+          La nota final es el promedio de la nota del primer parcial y la del
+          segundo. Haz clic en un parcial para abrir su resumen.
         </p>
       </CardHeader>
       <CardContent>

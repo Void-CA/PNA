@@ -72,10 +72,10 @@ export function MatrixView({
                       <div className="whitespace-nowrap text-slate-700">
                         {session.label}
                       </div>
-                      <div className="text-[9px] text-slate-400 font-normal">
+                      <div className="text-[10px] text-slate-500 font-normal">
                         {session.date ?? '—'}
                       </div>
-                      <div className="text-[9px] font-normal mt-0.5">
+                      <div className="text-[10px] font-normal mt-0.5">
                         <span className="text-emerald-700">{stats.present}</span>
                         <span className="text-slate-300"> / </span>
                         <span className="text-rose-700">{stats.absent}</span>
@@ -123,7 +123,7 @@ export function MatrixView({
                     >
                       {student.name}
                     </Link>
-                    <div className="text-[10px] text-slate-400 font-mono">
+                    <div className="text-[10px] text-slate-500 font-mono">
                       {student.carnet}
                     </div>
                   </td>

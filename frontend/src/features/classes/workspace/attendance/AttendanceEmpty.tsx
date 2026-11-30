@@ -1,6 +1,7 @@
 import { CalendarCheck } from 'lucide-react';
 
 import { Card, CardContent } from '@/shared/ui/card';
+import { partialLabel } from '@/features/classes/lib/format';
 
 export function NoAttendanceData() {
   return (
@@ -28,7 +29,7 @@ export function EmptyParcialAttendance({ ordinal }: { ordinal: 1 | 2 }) {
           <CalendarCheck size={22} />
         </div>
         <h3 className="text-base font-bold text-slate-800 mt-3">
-          Parcial {ordinal} sin asistencia
+          {partialLabel(ordinal)} sin asistencia
         </h3>
         <p className="text-sm text-slate-500 mt-1">
           Importa la asistencia de este parcial para ver sus sesiones.

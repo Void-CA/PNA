@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
+import {
+  partialLabel,
+  partialShortLabel,
+} from '@/features/classes/lib/format';
 import { academicRiskFromFinal, isAcademicRisk, isAttendanceRisk } from '@/features/classes/lib/risk';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
@@ -49,12 +53,12 @@ export function useFinalOverviewData(course: CourseAnalysis) {
 
   const comparison = [
     {
-      name: 'Parcial 1',
+      name: partialLabel(1),
       promedio: course.partial1?.class.overall_average ?? 0,
       partial: 1 as const,
     },
     {
-      name: 'Parcial 2',
+      name: partialLabel(2),
       promedio: course.partial2?.class.overall_average ?? 0,
       partial: 2 as const,
     },
@@ -102,8 +106,12 @@ export function useFinalOverviewData(course: CourseAnalysis) {
         const second = attendanceByCarnet.p2.get(student.carnet) ?? null;
         const attendanceDetail =
           [
-            first !== null ? `P1 ${fmtPercent(first, 0)}` : null,
-            second !== null ? `P2 ${fmtPercent(second, 0)}` : null,
+            first !== null
+              ? `${partialShortLabel(1)} ${fmtPercent(first, 0)}`
+              : null,
+            second !== null
+              ? `${partialShortLabel(2)} ${fmtPercent(second, 0)}`
+              : null,
           ]
             .filter(Boolean)
             .join(' · ') || 'Sin datos';

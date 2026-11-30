@@ -1,12 +1,10 @@
 import { ShieldCheck, Target } from 'lucide-react';
 
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
+import { partialLabel } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
-  academicRiskBorder,
-  academicRiskClass,
   academicRiskLabel,
   academicRiskText,
 } from '@/features/classes/lib/risk';
@@ -25,25 +23,22 @@ export function StudentRiskCard({ data }: { data: StudentPageData }) {
   } = data;
 
   return (
-    <Card className={`border-l-4 ${academicRiskBorder(selectedRisk)}`}>
+    <Card>
       <CardContent className="p-[var(--card-pad)]">
-        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
           <Target size={14} /> Riesgo académico · {selectedRiskTitle}
         </div>
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2">
           <span className={`text-2xl font-black ${academicRiskText(selectedRisk)}`}>
             {academicRiskLabel(selectedRisk)}
           </span>
-          <Badge variant="outline" className={academicRiskClass(selectedRisk)}>
-            {academicRiskLabel(selectedRisk)}
-          </Badge>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           {selectedRiskHint}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <RiskPill
-            label="Parcial 1"
+            label={partialLabel(1)}
             risk={p1Risk}
             detail={partial1 ? `${fmtPercent(partial1.progress_pct, 0)}` : 'Sin datos'}
           />
@@ -68,7 +63,7 @@ export function StudentAttendanceRightCard({ data }: { data: StudentPageData }) 
   return (
     <Card>
       <CardContent className="p-[var(--card-pad)]">
-        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
           <ShieldCheck size={14} /> Derecho a examen
         </div>
         <p className="mt-1 text-xs text-slate-500">
@@ -76,18 +71,18 @@ export function StudentAttendanceRightCard({ data }: { data: StudentPageData }) 
         </p>
         <div className="mt-3 space-y-2">
           <AttendanceRightRow
-            label="Parcial 1"
+            label={partialLabel(1)}
             pct={attendance1?.pct}
             right={right1}
           />
           <AttendanceRightRow
-            label="Parcial 2"
+            label={partialLabel(2)}
             pct={attendance2?.pct}
             right={right2}
           />
         </div>
         {knownRights.length === 0 && (
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 text-xs text-slate-500">
             Todavía no hay asistencia registrada.
           </p>
         )}

@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { classTitle } from '@/features/classes/lib/format';
+import { classTitle, partialLabel } from '@/features/classes/lib/format';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { EvaluationSummary } from '@/features/classes/contracts/gradebook';
 
@@ -40,13 +40,13 @@ export function EvaluationHeader({
           to: `/classes/${classId}${locationSearch}`,
         },
         {
-          label: `Parcial ${ordinal}`,
+          label: partialLabel(ordinal),
           to: `/classes/${classId}/evaluations?partial=${ordinal}`,
         },
         { label: evaluation.name },
       ]}
       title={evaluation.name}
-      description={`Parcial ${ordinal} · ${evaluation.applied ? 'Aplicada' : 'Pendiente de aplicar'}`}
+      description={`${partialLabel(ordinal)} · ${evaluation.applied ? 'Aplicada' : 'Pendiente de aplicar'}`}
       actions={
         <>
           <Button variant="outline" className="gap-2" onClick={onBack}>

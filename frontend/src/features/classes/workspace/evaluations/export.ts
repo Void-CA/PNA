@@ -10,6 +10,7 @@ import {
   classTitle,
   gradeValueScore,
   gradeValueText,
+  partialLabel,
 } from '@/features/classes/lib/format';
 
 import { addFooter, baseName, metadataLine } from '../export/helpers';
@@ -65,7 +66,7 @@ export async function exportEvaluationPdf(
   doc.setFontSize(9);
   doc.setTextColor(90);
   doc.text(
-    `${classTitle(course.metadata)} · Parcial ${ordinal} · ${metadataLine(course)}`,
+    `${classTitle(course.metadata)} · ${partialLabel(ordinal)} · ${metadataLine(course)}`,
     40,
     60,
   );

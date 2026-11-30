@@ -49,7 +49,7 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
                   <div className="text-sm font-semibold text-slate-800 truncate">
                     {assignment.path.split(/[\\/]/).pop()}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] text-slate-500">
                     Archivo de origen
                   </div>
                 </div>
@@ -58,7 +58,7 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
             ))}
           </div>
 
-          <p className="text-xs text-slate-400 text-center mt-6">
+          <p className="text-xs text-slate-500 text-center mt-6">
             Pulsa “Guardar en historial” en la cabecera para conservar esta clase.
           </p>
         </CardContent>

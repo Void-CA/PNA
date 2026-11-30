@@ -1,4 +1,5 @@
 import { Alert } from '@/shared/ui/alert';
+import { partialLabel } from '@/features/classes/lib/format';
 import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import { StudentAttendanceCard } from './StudentCards';
 import type { StudentPageData } from './useStudentPageData';
@@ -10,12 +11,12 @@ export function StudentAttendanceTab({ data }: { data: StudentPageData }) {
     <>
       <div className="grid gap-4 md:grid-cols-2">
         <StudentAttendanceCard
-          title="Asistencia P1"
+          title={`Asistencia · ${partialLabel(1).toLowerCase()}`}
           analysis={course.attendance1}
           student={attendance1}
         />
         <StudentAttendanceCard
-          title="Asistencia P2"
+          title={`Asistencia · ${partialLabel(2).toLowerCase()}`}
           analysis={course.attendance2}
           student={attendance2}
         />

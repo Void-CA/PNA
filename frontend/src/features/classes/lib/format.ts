@@ -60,7 +60,26 @@ export function classTitle(
 }
 
 export function partialLabel(ordinal: number): string {
-  return `Parcial ${ordinal}`;
+  switch (ordinal) {
+    case 1:
+      return 'Primer parcial';
+    case 2:
+      return 'Segundo parcial';
+    default:
+      return `Parcial ${ordinal}`;
+  }
+}
+
+/** Etiqueta compacta para espacios con restricciones (ejes, celdas densas). */
+export function partialShortLabel(ordinal: number): string {
+  switch (ordinal) {
+    case 1:
+      return '1.er parcial';
+    case 2:
+      return '2.º parcial';
+    default:
+      return `Parcial ${ordinal}`;
+  }
 }
 
 export function needsLabel(points: number | null | undefined): string {

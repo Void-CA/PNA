@@ -41,7 +41,7 @@ export function StatCard({
   const body = (
     <CardContent className="p-[var(--card-pad)]">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+        <div className="text-[length:var(--label-size)] font-bold uppercase leading-tight tracking-wider text-slate-500">
           {label}
         </div>
         <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${TONES[tone]}`}>
@@ -58,7 +58,7 @@ export function StatCard({
           />
         )}
       </div>
-      {hint && <div className="mt-0.5 text-[11px] text-slate-400">{hint}</div>}
+      {hint && <div className="mt-0.5 text-[11px] text-slate-500">{hint}</div>}
     </CardContent>
   );
 

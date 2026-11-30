@@ -1,4 +1,5 @@
 import { fmtPercent } from '@/shared/lib/format';
+import { partialShortLabel } from '@/features/classes/lib/format';
 import {
   academicRiskForPhase,
   attendanceRightFromPct,
@@ -26,6 +27,15 @@ export type DeltaFilter = 'up' | 'same' | 'down';
 export interface StudentSort {
   key: SortKey;
   direction: 'asc' | 'desc';
+}
+
+/** Estado de `aria-sort` para la columna indicada. */
+export function ariaSortFor(
+  sort: StudentSort,
+  key: SortKey,
+): 'ascending' | 'descending' | 'none' {
+  if (sort.key !== key) return 'none';
+  return sort.direction === 'asc' ? 'ascending' : 'descending';
 }
 
 export interface StudentRow extends CourseStudentSummary {
@@ -62,9 +72,9 @@ export const ATTENDANCE_FILTERS: AttendanceFilter[] = [
 export const DELTA_FILTERS: DeltaFilter[] = ['up', 'same', 'down'];
 
 export const DELTA_LABELS: Record<DeltaFilter, string> = {
-  up: 'Mejoraron P1 → P2',
-  same: 'Se mantuvieron en P1 → P2',
-  down: 'Bajaron P1 → P2',
+  up: 'Mejoraron entre parciales',
+  same: 'Se mantuvieron entre parciales',
+  down: 'Bajaron entre parciales',
 };
 
 export const RANGE_GROUPS: Record<string, RangeGroup | null> = {
@@ -148,8 +158,8 @@ export function buildStudentRows(
     const attendanceLabel =
       partial === 'final'
         ? [
-            first !== null ? `P1 ${fmtPercent(first, 0)}` : null,
-            second !== null ? `P2 ${fmtPercent(second, 0)}` : null,
+            first !== null ? `${partialShortLabel(1)} ${fmtPercent(first, 0)}` : null,
+            second !== null ? `${partialShortLabel(2)} ${fmtPercent(second, 0)}` : null,
           ]
             .filter(Boolean)
             .join(' · ') || 'Sin datos'

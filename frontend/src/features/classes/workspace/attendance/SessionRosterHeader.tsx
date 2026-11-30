@@ -43,7 +43,7 @@ export function SessionRosterHeader({
             >
               <ChevronLeft size={15} />
             </Button>
-            <span className="text-[11px] font-semibold text-slate-400">
+            <span className="text-[11px] font-semibold text-slate-500">
               {selectedSessionIndex + 1} / {sessionsCount}
             </span>
             <Button

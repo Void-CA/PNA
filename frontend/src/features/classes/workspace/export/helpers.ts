@@ -6,7 +6,10 @@ import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import type { AttendanceState } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
-import { attendanceSymbol } from '@/features/classes/lib/format';
+import {
+  attendanceSymbol,
+  partialShortLabel,
+} from '@/features/classes/lib/format';
 import {
   academicRiskFromFinal,
   academicRiskFromPercent,
@@ -70,8 +73,8 @@ export function attendanceDetailFor(
   const first = attendancePctFor(course, 1, carnet);
   const second = attendancePctFor(course, 2, carnet);
   const parts = [
-    first !== null ? `P1 ${fmtPercent(first, 0)}` : null,
-    second !== null ? `P2 ${fmtPercent(second, 0)}` : null,
+    first !== null ? `${partialShortLabel(1)} ${fmtPercent(first, 0)}` : null,
+    second !== null ? `${partialShortLabel(2)} ${fmtPercent(second, 0)}` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'Sin datos';
 }

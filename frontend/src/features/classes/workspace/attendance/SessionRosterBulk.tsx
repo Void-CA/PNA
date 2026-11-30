@@ -60,7 +60,7 @@ export function SessionRosterBulk({
             <X size={13} /> Todos ausentes
           </Button>
           {saving && (
-            <span className="flex items-center gap-1 text-xs text-slate-400">
+            <span className="flex items-center gap-1 text-xs text-slate-500">
               <Loader2 size={12} className="animate-spin" /> Guardando
             </span>
           )}

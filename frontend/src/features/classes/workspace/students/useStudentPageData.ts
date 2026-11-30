@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import { percentileOf } from '@/shared/lib/metrics';
+import { partialLabel } from '@/features/classes/lib/format';
 import {
   PASSING_SCORE,
   academicRiskFromFinal,
@@ -104,16 +105,16 @@ export function useStudentPageData(
   const finalRisk = academicRiskFromFinal(student.final_grade);
   const selectedRisk = selectedPartial === 1 ? p1Risk : finalRisk;
   const selectedRiskTitle =
-    selectedPartial === 1 ? 'Parcial 1' : 'Nota final acumulada';
+    selectedPartial === 1 ? partialLabel(1) : 'Nota final acumulada';
   const selectedRiskHint =
     selectedPartial === 1
       ? partial1 && partial1.status !== 'InProgress'
         ? `NP ${fmtScore(partial1.np)} de ${fmtScore(
             course.partial1?.class.declared_total,
           )} · ${fmtPercent(partial1.progress_pct, 1)} del máximo evaluado.`
-        : 'Todavía no hay notas aplicadas en el parcial 1.'
+        : `Todavía no hay notas aplicadas en el ${partialLabel(1).toLowerCase()}.`
       : student.final_grade !== null
-        ? `Nota final ${fmtScore(student.final_grade)} · mínimo ${PASSING_SCORE}. Se calcula como (NP1 + NP2) / 2.`
+        ? `Nota final ${fmtScore(student.final_grade)} · mínimo ${PASSING_SCORE}. Se calcula como el promedio de los dos parciales.`
         : 'La nota final necesita notas de ambos parciales.';
 
   const right1 = attendanceRightFromPct(attendance1?.pct);

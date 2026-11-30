@@ -11,7 +11,10 @@ import {
 } from 'recharts';
 
 export interface StudentProgressPoint {
+  /** Etiqueta compacta del eje X. */
   label: string;
+  /** Etiqueta completa para el tooltip. */
+  fullLabel: string;
   partial: 1 | 2;
   score: number | null;
   classAverage: number | null;
@@ -19,7 +22,7 @@ export interface StudentProgressPoint {
 
 export function StudentProgressChart({ data }: { data: StudentProgressPoint[] }) {
   return (
-    <div className="h-[310px] w-full">
+    <div className="h-[340px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 12, right: 18, left: 0, bottom: 16 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -27,10 +30,9 @@ export function StudentProgressChart({ data }: { data: StudentProgressPoint[] })
             dataKey="label"
             tick={{ fontSize: 10 }}
             interval={0}
-            angle={-28}
-            tickFormatter={(value: string) => shortTick(value)}
+            angle={-40}
             dy={10}
-            height={56}
+            height={76}
           />
           <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
           <Tooltip
@@ -38,6 +40,12 @@ export function StudentProgressChart({ data }: { data: StudentProgressPoint[] })
               `${Number(value ?? 0).toFixed(1)}%`,
               String(name ?? ''),
             ]}
+            labelFormatter={(value, payload) => {
+              const point = payload?.[0]?.payload as
+                | StudentProgressPoint
+                | undefined;
+              return point?.fullLabel ?? String(value);
+            }}
             contentStyle={{ borderRadius: 10, borderColor: '#e2e8f0', fontSize: 12 }}
           />
           <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -70,14 +78,4 @@ export function StudentProgressChart({ data }: { data: StudentProgressPoint[] })
       </ResponsiveContainer>
     </div>
   );
-}
-
-function shortTick(value: string): string {
-  const [partial, name] = value.split(' · ');
-  if (!name) return value;
-  let short = name;
-  if (name.includes('Práctica')) short = name.replace('Práctica ', 'P');
-  else if (name.includes('Evaluación')) short = 'CEC';
-  else if (name.includes('Examen')) short = 'EXA';
-  return `${partial.replace('P', '')}.${short}`;
 }

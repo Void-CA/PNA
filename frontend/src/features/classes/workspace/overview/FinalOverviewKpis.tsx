@@ -25,7 +25,7 @@ export function FinalOverviewKpis({
         icon={Users}
         label="Estudiantes"
         value={String(course.class.student_count)}
-        hint={`${course.class.partial1_students} en P1 · ${course.class.partial2_students} en P2`}
+        hint={`${course.class.partial1_students} en el primer parcial · ${course.class.partial2_students} en el segundo`}
         tone="indigo"
         to={studentsPath(classId, { partial: 'final' })}
       />
@@ -33,7 +33,7 @@ export function FinalOverviewKpis({
         icon={TrendingUp}
         label="Promedio final"
         value={fmtNumber(course.class.average_final, 1)}
-        hint="NP1 + NP2 / 2"
+        hint="promedio de los dos parciales"
         tone="blue"
         to={studentsPath(classId, {
           partial: 'final',

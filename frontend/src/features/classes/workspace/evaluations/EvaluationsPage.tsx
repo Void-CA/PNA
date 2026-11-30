@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { EvaluationsPanel } from '@/features/classes/workspace/evaluations/EvaluationsPanel';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
+import { partialLabel } from '@/features/classes/lib/format';
 
 export function EvaluationsPage() {
   const { course, classId, selectedPartial, setSelectedPartial } = useClassData();
@@ -18,20 +19,20 @@ export function EvaluationsPage() {
             Elige un parcial para ver sus evaluaciones
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            Las evaluaciones pertenecen al Parcial 1 o al Parcial 2.
+            Las evaluaciones pertenecen al primer o al segundo parcial.
           </p>
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button
               onClick={() => setSelectedPartial(1)}
               disabled={!course.partial1}
             >
-              Parcial 1
+              {partialLabel(1)}
             </Button>
             <Button
               onClick={() => setSelectedPartial(2)}
               disabled={!course.partial2}
             >
-              Parcial 2
+              {partialLabel(2)}
             </Button>
           </div>
         </CardContent>

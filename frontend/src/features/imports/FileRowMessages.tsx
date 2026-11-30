@@ -3,6 +3,7 @@ import { AlertTriangle, Info } from 'lucide-react';
 import { Alert } from '@/shared/ui/alert';
 import { feedbackTone } from '@/shared/lib/feedback';
 import { fmtDate } from '@/shared/lib/format';
+import { partialLabel } from '@/features/classes/lib/format';
 import { warningText } from '@/features/imports/warnings';
 import type {
   ExistingImportInfo,
@@ -28,8 +29,8 @@ export function IdenticalNotice({
           className={`mt-0.5 shrink-0 ${feedbackTone.info.iconClass}`}
           aria-hidden
         />
-        Mismos datos que la versión del {fmtDate(identical.imported_at)} en el
-        Parcial {identical.partial_ordinal}.{' '}
+        Mismos datos que la versión del {fmtDate(identical.imported_at)} en el{' '}
+        {partialLabel(identical.partial_ordinal).toLowerCase()}.{' '}
         {included
           ? 'Se volverá a importar sin cambios.'
           : 'Se omite para no repetir la importación.'}
@@ -69,8 +70,9 @@ export function UpdateNotice({
           className={`mt-0.5 shrink-0 ${feedbackTone.info.iconClass}`}
           aria-hidden
         />
-        {included ? 'Actualiza' : 'Actualizaría'} el Parcial{' '}
-        {update.partial_ordinal}: reemplaza lo guardado el{' '}
+        {included ? 'Actualiza' : 'Actualizaría'} el{' '}
+        {partialLabel(update.partial_ordinal).toLowerCase()}: reemplaza lo guardado
+        el{' '}
         {fmtDate(update.imported_at)}
         {update.student_count > 0
           ? ` (${update.student_count} estudiantes · ${update.item_count} ${

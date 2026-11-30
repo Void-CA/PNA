@@ -5,8 +5,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table';
+import { partialLabel } from '@/features/classes/lib/format';
 import type { PartialSelection } from '../../contracts/selection';
-import type { SortKey, StudentRow } from './studentRows';
+import {
+  ariaSortFor,
+  type SortKey,
+  type StudentRow,
+  type StudentSort,
+} from './studentRows';
 import { StudentRowView } from './StudentRowView';
 import { SortButton } from './StudentsUi';
 
@@ -15,6 +21,7 @@ export function StudentsTable({
   compact,
   showNeeded,
   partial,
+  sort,
   onSort,
   onSelect,
 }: {
@@ -22,9 +29,13 @@ export function StudentsTable({
   compact: boolean;
   showNeeded: boolean;
   partial: PartialSelection;
+  sort: StudentSort;
   onSort: (key: SortKey) => void;
   onSelect: (carnet: string) => void;
 }) {
+  const activeDirection = (key: SortKey) =>
+    sort.key === key ? sort.direction : undefined;
+
   return (
     <>
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
@@ -32,54 +43,77 @@ export function StudentsTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-32">Carnet</TableHead>
-              <TableHead>
-                <SortButton label="Nombre" onClick={() => onSort('name')} />
+              <TableHead aria-sort={ariaSortFor(sort, 'name')}>
+                <SortButton
+                  label="Nombre"
+                  direction={activeDirection('name')}
+                  onClick={() => onSort('name')}
+                />
               </TableHead>
               {!compact && (
                 <>
                   <TableHead
-                    className="text-center cursor-pointer"
-                    onClick={() => onSort('np1')}
+                    className="min-w-[104px] text-center"
+                    aria-sort={ariaSortFor(sort, 'np1')}
                   >
-                    <SortButton label="P1" onClick={() => onSort('np1')} center />
+                    <SortButton
+                      label={partialLabel(1)}
+                      direction={activeDirection('np1')}
+                      onClick={() => onSort('np1')}
+                      center
+                    />
                   </TableHead>
                   <TableHead
-                    className="text-center cursor-pointer"
-                    onClick={() => onSort('np2')}
+                    className="min-w-[104px] text-center"
+                    aria-sort={ariaSortFor(sort, 'np2')}
                   >
-                    <SortButton label="P2" onClick={() => onSort('np2')} center />
+                    <SortButton
+                      label={partialLabel(2)}
+                      direction={activeDirection('np2')}
+                      onClick={() => onSort('np2')}
+                      center
+                    />
                   </TableHead>
                 </>
               )}
-              <TableHead
-                className="text-center cursor-pointer"
-                onClick={() => onSort('final')}
-              >
-                <SortButton label="Final" onClick={() => onSort('final')} center />
+              <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'final')}>
+                <SortButton
+                  label="Final"
+                  direction={activeDirection('final')}
+                  onClick={() => onSort('final')}
+                  center
+                />
               </TableHead>
-              {showNeeded && <TableHead className="text-center">Para P2</TableHead>}
-              <TableHead
-                className="text-center cursor-pointer"
-                onClick={() => onSort('risk')}
-              >
+              {showNeeded && (
+                <TableHead className="min-w-[132px] text-center">
+                  Para el segundo parcial
+                </TableHead>
+              )}
+              <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>
                 <SortButton
                   label={
                     partial === 'final'
                       ? 'Riesgo final'
                       : partial === 1
-                        ? 'Riesgo P1'
+                        ? 'Riesgo · primer parcial'
                         : 'Riesgo acumulado'
                   }
+                  direction={activeDirection('risk')}
                   onClick={() => onSort('risk')}
                   center
                 />
               </TableHead>
               <TableHead
-                className="text-center cursor-pointer"
-                onClick={() => onSort('attendance')}
+                className="min-w-[132px] text-center"
+                aria-sort={ariaSortFor(sort, 'attendance')}
               >
                 <SortButton
-                  label={partial === 'final' ? 'Asistencia P1 / P2' : `Asist. P${partial}`}
+                  label={
+                    partial === 'final'
+                      ? 'Asistencia · primer y segundo parcial'
+                      : `Asistencia · ${partialLabel(partial).toLowerCase()}`
+                  }
+                  direction={activeDirection('attendance')}
                   onClick={() => onSort('attendance')}
                   center
                 />

@@ -89,7 +89,7 @@ export function SessionRosterList({
                 >
                   {student.name}
                 </Link>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-[10px] text-slate-500">
                   {student.carnet} · {fmtPercent(student.pct, 0)} del parcial
                 </div>
               </div>

@@ -37,6 +37,7 @@ export function StudentHeader({
             size="icon"
             disabled={!previous}
             title="Estudiante anterior"
+            aria-label="Estudiante anterior"
             onClick={() => previous && onNavigate(previous.carnet)}
           >
             <ChevronLeft size={17} />
@@ -46,6 +47,7 @@ export function StudentHeader({
             size="icon"
             disabled={!next}
             title="Estudiante siguiente"
+            aria-label="Estudiante siguiente"
             onClick={() => next && onNavigate(next.carnet)}
           >
             <ChevronRight size={17} />

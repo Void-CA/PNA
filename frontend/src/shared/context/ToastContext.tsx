@@ -59,8 +59,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               className={cn(
-                'pointer-events-auto flex items-start gap-2.5 rounded-xl border border-slate-200 border-l-4 bg-white/95 px-3.5 py-3 shadow-lg backdrop-blur-sm',
-                style.accentClass,
+                'pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-lg backdrop-blur-sm',
+                style.surfaceClass,
               )}
             >
               <Icon
@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               </span>
               <button
                 onClick={() => dismiss(toast.id)}
-                className="rounded-md p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-md p-0.5 text-slate-500 transition-colors hover:bg-white/70 hover:text-slate-700"
                 aria-label="Cerrar"
               >
                 <X size={14} />

@@ -5,7 +5,11 @@ import { saveCsv, savePdf } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import { classTitle, gradeValueText } from '@/features/classes/lib/format';
+import {
+  classTitle,
+  gradeValueText,
+  partialLabel,
+} from '@/features/classes/lib/format';
 import {
   academicRiskFromFinal,
   academicRiskLabel,
@@ -33,13 +37,13 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
     [
       'Carnet',
       'Nombre',
-      'P1',
-      'P2',
+      partialLabel(1),
+      partialLabel(2),
       'Final',
       'Resultado',
       'Riesgo académico',
-      'Asistencia P1',
-      'Asistencia P2',
+      `Asistencia · ${partialLabel(1).toLowerCase()}`,
+      `Asistencia · ${partialLabel(2).toLowerCase()}`,
       'Derecho a examen',
     ],
     ...course.students.map((student) => [
@@ -145,12 +149,12 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
       [
         'Carnet',
         'Nombre',
-        'P1',
-        'P2',
+        partialLabel(1),
+        partialLabel(2),
         'Final',
         'Resultado',
         'Riesgo académico',
-        'Asistencia P1 / P2',
+        'Asistencia · primer y segundo parcial',
         'Derecho',
       ],
     ],

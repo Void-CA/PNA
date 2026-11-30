@@ -1,5 +1,6 @@
 import { Card, CardContent } from '@/shared/ui/card';
 import { evaluationPath } from '@/features/classes/lib/paths';
+import { partialLabel } from '@/features/classes/lib/format';
 import { academicRiskLabel } from '@/features/classes/lib/risk';
 import { StudentGradesCard } from './StudentCards';
 import { StudentGoalCard } from './StudentGoalCard';
@@ -28,14 +29,14 @@ export function StudentGradesTab({
         <StudentGradesCard
           classId={classId}
           ordinal={1}
-          title="Parcial 1"
+          title={partialLabel(1)}
           partial={course.partial1}
           student={partial1}
         />
         <StudentGradesCard
           classId={classId}
           ordinal={2}
-          title="Parcial 2"
+          title={partialLabel(2)}
           partial={course.partial2}
           student={partial2}
         />
@@ -47,7 +48,7 @@ export function StudentGradesTab({
             <h3 className="font-bold text-slate-900 mb-3">Lectura de notas</h3>
             <div className="space-y-2.5 text-sm">
               <InsightRow
-                label="Riesgo P1"
+                label={`Riesgo · ${partialLabel(1).toLowerCase()}`}
                 value={academicRiskLabel(p1Risk)}
                 tone={riskTone(p1Risk)}
               />

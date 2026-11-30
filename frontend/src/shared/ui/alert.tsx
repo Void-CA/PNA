@@ -6,14 +6,14 @@ import { feedbackTone } from '@/shared/lib/feedback';
 import { cn } from '@/shared/lib/utils';
 
 const alertVariants = cva(
-  'flex items-start gap-3 rounded-xl border border-slate-200 border-l-4 bg-white px-4 py-3 text-sm shadow-sm',
+  'flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm',
   {
     variants: {
       tone: {
-        info: 'border-l-blue-400',
-        success: 'border-l-emerald-500',
-        warning: 'border-l-amber-500',
-        error: 'border-l-rose-500',
+        info: feedbackTone.info.surfaceClass,
+        success: feedbackTone.success.surfaceClass,
+        warning: feedbackTone.warning.surfaceClass,
+        error: feedbackTone.error.surfaceClass,
       },
     },
     defaultVariants: {
@@ -63,7 +63,7 @@ function Alert({
           </div>
         ) : null}
         {children ? (
-          <div className={cn('text-slate-600', title && 'mt-0.5')}>{children}</div>
+          <div className={cn('text-slate-700', title && 'mt-0.5')}>{children}</div>
         ) : null}
         {actions ? (
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">{actions}</div>
@@ -73,7 +73,7 @@ function Alert({
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 rounded-md p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="shrink-0 rounded-md p-0.5 text-slate-500 transition-colors hover:bg-white/70 hover:text-slate-700"
           aria-label="Cerrar aviso"
         >
           <X size={14} />

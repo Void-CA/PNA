@@ -56,7 +56,7 @@ export function EvaluationRankingTable({
                 >
                   <TableCell>
                     <div className="font-semibold text-slate-800">{row.name}</div>
-                    <div className="font-mono text-[10px] text-slate-400">
+                    <div className="font-mono text-[10px] text-slate-500">
                       {row.carnet}
                     </div>
                   </TableCell>

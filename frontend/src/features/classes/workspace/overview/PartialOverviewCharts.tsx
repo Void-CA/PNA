@@ -49,12 +49,12 @@ export function PartialOverviewCharts({
           <CardTitle>
             {ordinal === 1
               ? 'Riesgo académico del parcial'
-              : 'Riesgo académico desde el P2'}
+              : 'Riesgo académico desde el segundo parcial'}
           </CardTitle>
           <p className="text-xs text-slate-500">
             {ordinal === 1
               ? 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado. No es el resultado final del curso.'
-              : 'Bandas 70 / 60 / 50 sobre la nota final (NP1 + NP2) / 2.'}{' '}
+              : 'Bandas 70 / 60 / 50 sobre la nota final (promedio de los dos parciales).'}{' '}
             Haz clic en una banda para filtrar estudiantes.
           </p>
         </CardHeader>

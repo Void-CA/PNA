@@ -19,7 +19,7 @@ export function BigStat({
   const body = (
     <>
       <div className="text-2xl font-black">{value}</div>
-      <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+      <div className="text-[10px] font-bold uppercase tracking-wider">
         {label}
       </div>
     </>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
+import { partialShortLabel } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
   academicRiskForPhase,
@@ -134,11 +135,14 @@ export function usePartialOverviewData(
                   analysis.class.declared_total,
                 )} · ${fmtPercent(student.progress_pct, 0)}`
               : finalGrade !== null
-                ? `${fmtScore(finalGrade)}/70 · P2 ${fmtPercent(
+                ? `${fmtScore(finalGrade)}/70 · ${partialShortLabel(2)} ${fmtPercent(
                     student.progress_pct,
                     0,
                   )}`
-                : `P2 ${fmtPercent(student.progress_pct, 0)} · sin nota final`,
+                : `${partialShortLabel(2)} ${fmtPercent(
+                    student.progress_pct,
+                    0,
+                  )} · sin nota final`,
           attendanceRight: right,
           attendanceDetail:
             record?.pct !== null && record?.pct !== undefined

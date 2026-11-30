@@ -67,8 +67,9 @@ export function academicRiskFromStatus(status: AcademicStatus): AcademicRisk {
 }
 
 /**
- * El P1 se evalúa con su porcentaje; desde el P2 la referencia es la nota final
- * acumulada, para no marcar como riesgo una P2 baja si el promedio ya llega a 70.
+ * El primer parcial se evalúa con su porcentaje; desde el segundo parcial la
+ * referencia es la nota final acumulada, para no marcar como riesgo una nota
+ * baja del segundo parcial si el promedio ya llega a 70.
  */
 export function academicRiskForPhase(
   phase: 1 | 2 | 'final',
@@ -140,22 +141,7 @@ export function academicRiskText(risk: AcademicRisk): string {
     case 'high_risk':
       return 'text-rose-700';
     case 'no_data':
-      return 'text-slate-400';
-  }
-}
-
-export function academicRiskBorder(risk: AcademicRisk): string {
-  switch (risk) {
-    case 'on_track':
-      return 'border-l-emerald-500';
-    case 'attention':
-      return 'border-l-amber-500';
-    case 'at_risk':
-      return 'border-l-orange-500';
-    case 'high_risk':
-      return 'border-l-rose-500';
-    case 'no_data':
-      return 'border-l-slate-300';
+      return 'text-slate-500';
   }
 }
 
@@ -224,7 +210,7 @@ export function attendanceRightText(right: AttendanceRight): string {
     case 'lost':
       return 'text-rose-700';
     case 'no_data':
-      return 'text-slate-400';
+      return 'text-slate-500';
   }
 }
 

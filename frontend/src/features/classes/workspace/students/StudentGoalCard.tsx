@@ -16,9 +16,9 @@ export function StudentGoalCard({
   const { goal, student } = data;
 
   return (
-    <Card className={`border-l-4 ${goal.border}`}>
+    <Card>
       <CardContent className="p-[var(--card-pad)]">
-        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center gap-2 text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
           <Target size={14} />{' '}
           {student.final_grade !== null ? 'Resultado del curso' : 'Proyección al final'}
         </div>
@@ -30,7 +30,7 @@ export function StudentGoalCard({
         {showMargin && goal.margin !== null && (
           <div className="mt-3">
             <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-              <span>Margen en el P2</span>
+              <span>Margen en el segundo parcial</span>
               <span>{fmtNumber(goal.margin, 0)} pts</span>
             </div>
             <Progress value={Math.max(0, Math.min(100, goal.margin))} />

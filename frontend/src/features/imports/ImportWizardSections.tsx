@@ -1,6 +1,7 @@
 import { ClipboardList, UploadCloud } from 'lucide-react';
 
 import { feedbackTone } from '@/shared/lib/feedback';
+import { partialLabel } from '@/features/classes/lib/format';
 import type { BatchConflict, PendingUpdate } from './importValidation';
 
 export type { BatchConflict, PendingUpdate } from './importValidation';
@@ -39,7 +40,7 @@ export function BatchReview({
               Tienes {conflict.files.length} versiones de{' '}
               {conflict.kind === 'grades' ? 'notas' : 'asistencia'} para{' '}
               <strong className="font-semibold text-slate-800">{conflict.courseName}</strong>{' '}
-              · Parcial {conflict.ordinal}:{' '}
+              · {partialLabel(conflict.ordinal)}:{' '}
               {conflict.files.map((file) => `«${file.file_name}»`).join(', ')}. Deja una
               sola.
             </span>
@@ -70,7 +71,7 @@ export function BatchReview({
               <strong className="font-semibold text-slate-800">
                 {file.metadata.course_name ?? 'la clase'}
               </strong>{' '}
-              · Parcial {existing.partial_ordinal} con «{file.file_name}».
+              · {partialLabel(existing.partial_ordinal)} con «{file.file_name}».
             </span>
           </li>
         ))}

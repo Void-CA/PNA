@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
+import { partialLabel } from '@/features/classes/lib/format';
 import { importsPath } from '@/features/classes/lib/paths';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 
@@ -14,9 +15,9 @@ export function PartialOverviewFooter({
   analysis: PartialAnalysis;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
       <span>
-        Parcial {ordinal} · máximo evaluado{' '}
+        {partialLabel(ordinal)} · máximo evaluado{' '}
         {fmtScore(analysis.class.declared_total)} puntos · promedio de clase{' '}
         {fmtNumber(analysis.class.overall_average, 1)}
       </span>
