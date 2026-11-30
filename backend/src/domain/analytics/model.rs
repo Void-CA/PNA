@@ -92,6 +92,31 @@ pub enum EvaluationRole {
     Component,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsistencyBand {
+    Stable,
+    Moderate,
+    Variable,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StudentConsistency {
+    pub carnet: String,
+    pub name: String,
+    pub evaluations_used: usize,
+    pub instrument_count: usize,
+    pub coverage: f64,
+    pub mean_pct: Option<f64>,
+    pub sd_pct: Option<f64>,
+    pub range_pct: Option<f64>,
+    pub sd_percentile: Option<f64>,
+    pub band: ConsistencyBand,
+    pub validity: Validity,
+    pub notes: Vec<MetricNote>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Concentration {
     pub lost_points: Option<f64>,
@@ -161,6 +186,7 @@ pub struct PartialEvaluationAnalytics {
     pub data_status: DataStatus,
     pub weight_basis: WeightBasis,
     pub evaluations: Vec<EvaluationAnalytics>,
+    pub consistency: Vec<StudentConsistency>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

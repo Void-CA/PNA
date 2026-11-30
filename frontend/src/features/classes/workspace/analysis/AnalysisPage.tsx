@@ -5,6 +5,7 @@ import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { partialLabel } from '@/features/classes/lib/format';
 import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
 import { AttendanceScatterCard } from './AttendanceScatterCard';
+import { ConsistencyTable } from './ConsistencyTable';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
 import { EvaluationAnalyticsTable } from './EvaluationAnalyticsTable';
 import { ProjectionTable } from './ProjectionTable';
@@ -47,6 +48,10 @@ export function AnalysisPage() {
     navigate(studentPath(classId, carnet, { partial: 2 }));
   };
 
+  const openPartialStudent = (carnet: string) => {
+    navigate(studentPath(classId, carnet, { partial: ordinal }));
+  };
+
   const stats = deltaStats!;
 
   return (
@@ -81,6 +86,11 @@ export function AnalysisPage() {
       </div>
 
       <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />
+
+      <ConsistencyTable
+        rows={analytics?.consistency ?? []}
+        onOpenStudent={openPartialStudent}
+      />
 
       {selectedPartial !== 1 && (
         <ProjectionTable

@@ -48,6 +48,23 @@ export type MetricNote =
 
 export type EvaluationRole = 'instrument' | 'component';
 
+export type ConsistencyBand = 'stable' | 'moderate' | 'variable' | 'unknown';
+
+export interface StudentConsistency {
+  carnet: string;
+  name: string;
+  evaluations_used: number;
+  instrument_count: number;
+  coverage: number;
+  mean_pct: number | null;
+  sd_pct: number | null;
+  range_pct: number | null;
+  sd_percentile: number | null;
+  band: ConsistencyBand;
+  validity: Validity;
+  notes: MetricNote[];
+}
+
 export interface Concentration {
   lost_points: number | null;
   loss_per_participant: number | null;
@@ -106,6 +123,7 @@ export interface PartialEvaluationAnalytics {
   data_status: DataStatus;
   weight_basis: WeightBasis;
   evaluations: EvaluationAnalytics[];
+  consistency: StudentConsistency[];
 }
 
 export type ProjectionStatus =

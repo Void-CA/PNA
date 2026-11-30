@@ -229,6 +229,13 @@ async fn imports_and_reloads_a_full_class() {
         exam.alignment.as_ref().unwrap().rho.unwrap() < -0.5,
         "el examen se alinea negativamente con las prácticas"
     );
+    assert_eq!(partial_two.consistency.len(), 31);
+    assert!(
+        partial_two
+            .consistency
+            .iter()
+            .any(|student| student.sd_pct.is_some())
+    );
 
     let student = detail
         .course

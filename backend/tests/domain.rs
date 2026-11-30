@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AttendanceAnalysis, CourseAnalysis, DataStatus, EngineError, EvaluationRole, MetricNote,
-    PartialEvaluationAnalytics, PartialStatus, ProjectionStatus, SheetKind, WeightBasis,
-    build_projection, detect_and_parse, parse_attendance, parse_gradebook,
+    AttendanceAnalysis, ConsistencyBand, CourseAnalysis, DataStatus, EngineError, EvaluationRole,
+    MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionStatus, SheetKind, Validity,
+    WeightBasis, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -290,6 +290,20 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
     assert!(alignment.loo_range.is_some());
     assert!(alignment.missingness_gap.is_none());
 
+    assert_eq!(analytics.consistency.len(), 31);
+    let first_consistency = analytics
+        .consistency
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(first_consistency.evaluations_used, 7);
+    assert_eq!(first_consistency.instrument_count, 7);
+    assert!((first_consistency.coverage - 1.0).abs() < 1e-9);
+    assert!(first_consistency.sd_pct.is_some());
+    assert!(first_consistency.sd_percentile.is_some());
+    assert_ne!(first_consistency.band, ConsistencyBand::Unknown);
+    assert_eq!(first_consistency.validity, Validity::Valid);
+
     let practice_two = analytics
         .evaluations
         .iter()
@@ -415,6 +429,18 @@ fn pending_evaluations_add_uncertainty_bounds() {
     assert_eq!(analytics.observed_weight, 60.0);
     assert_eq!(analytics.pending_weight, Some(40.0));
     assert_eq!(analytics.data_status, DataStatus::Partial);
+
+    let consistency = analytics
+        .consistency
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(consistency.validity, Validity::Provisional);
+    assert!(
+        consistency
+            .notes
+            .contains(&MetricNote::PendingEvaluations)
+    );
 
     let practice = analytics
         .evaluations

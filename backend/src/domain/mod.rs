@@ -13,10 +13,10 @@ pub use analysis::{
     StudentPartialSummary,
 };
 pub use analytics::{
-    Alignment, ClassAnalytics, ClassProjection, Concentration, DataStatus, EvaluationAnalytics,
-    EvaluationRole, Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection, Validity, WeightBasis,
-    build_projection,
+    Alignment, ClassAnalytics, ClassProjection, Concentration, ConsistencyBand, DataStatus,
+    EvaluationAnalytics, EvaluationRole, Interval, IntervalKind, MetricNote,
+    PartialEvaluationAnalytics, PartialStatus, ProjectionScenario, ProjectionStatus, ScenarioKind,
+    StudentConsistency, StudentProjection, Validity, WeightBasis, build_projection,
 };
 pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};

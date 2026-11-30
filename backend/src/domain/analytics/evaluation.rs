@@ -2,8 +2,9 @@ use crate::domain::grades::model::{MaxScoreSource, ParsedGradebook};
 
 use super::context::{EvaluationContext, EvaluationSeries, clamp_pct, supported_weight_bases};
 use super::model::{
-    Alignment, Concentration, DataStatus, EvaluationAnalytics, EvaluationRole, Interval,
-    IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus, Validity, WeightBasis,
+    Alignment, Concentration, ConsistencyBand, DataStatus, EvaluationAnalytics, EvaluationRole,
+    Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus,
+    StudentConsistency, Validity, WeightBasis,
 };
 use super::stats::{
     SplitMix64, bootstrap_spearman_ci, kendall_tau_b, mean, percentile_interval, sample_std_dev,
@@ -17,6 +18,8 @@ const MIN_COVERAGE: f64 = 0.6;
 const MIN_OTHER_EVALUATIONS: usize = 3;
 const BOOTSTRAP_ITERATIONS: usize = 2_000;
 const SHARE_SENSITIVITY_THRESHOLD: f64 = 0.05;
+const STABLE_SD: f64 = 10.0;
+const MODERATE_SD: f64 = 20.0;
 const EPSILON: f64 = 1e-9;
 
 impl From<&ParsedGradebook> for PartialEvaluationAnalytics {
@@ -61,6 +64,7 @@ impl PartialEvaluationAnalytics {
             add_note_all(&mut evaluations, MetricNote::PlannedMismatch);
         }
         apply_data_status(&mut evaluations, data_status);
+        let consistency = build_consistency(gradebook, &context, data_status);
 
         Self {
             roster_size: context.roster,
@@ -71,6 +75,7 @@ impl PartialEvaluationAnalytics {
             data_status,
             weight_basis: context.weight_basis,
             evaluations,
+            consistency,
         }
     }
 }
@@ -495,6 +500,182 @@ fn apply_shares(evaluations: &mut [EvaluationAnalytics]) {
             concentration.notes.push(MetricNote::NoLoss);
             concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
         }
+    }
+}
+
+fn build_consistency(
+    gradebook: &ParsedGradebook,
+    context: &EvaluationContext,
+    data_status: DataStatus,
+) -> Vec<StudentConsistency> {
+    let instrument_indices = context
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, series)| series.role == EvaluationRole::Instrument)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    let instrument_count = instrument_indices.len();
+
+    let mut students = gradebook
+        .records
+        .iter()
+        .enumerate()
+        .map(|(student_index, record)| {
+            let values = instrument_indices
+                .iter()
+                .filter_map(|index| {
+                    context.series[*index]
+                        .pct
+                        .get(student_index)
+                        .and_then(|value| *value)
+                        .map(clamp_pct)
+                })
+                .collect::<Vec<_>>();
+            let used = values.len();
+            let coverage = if instrument_count > 0 {
+                used as f64 / instrument_count as f64
+            } else {
+                0.0
+            };
+            let mean_pct = mean(&values);
+            let sd_pct = sample_std_dev(&values);
+            let range_pct = if values.is_empty() {
+                None
+            } else {
+                let (low, high) = min_max(&values);
+                Some(high - low)
+            };
+            let band = match sd_pct {
+                _ if used < 3 => ConsistencyBand::Unknown,
+                Some(sd) if sd <= STABLE_SD => ConsistencyBand::Stable,
+                Some(sd) if sd <= MODERATE_SD => ConsistencyBand::Moderate,
+                Some(_) => ConsistencyBand::Variable,
+                None => ConsistencyBand::Unknown,
+            };
+
+            let with_value = instrument_indices
+                .iter()
+                .filter(|index| {
+                    context.series[**index]
+                        .pct
+                        .get(student_index)
+                        .and_then(|value| *value)
+                        .is_some()
+                })
+                .collect::<Vec<_>>();
+            let has_inferred_max = with_value.iter().any(|index| {
+                context.series[**index].max_score_source == MaxScoreSource::Observed
+            });
+            let has_unknown_max = with_value.iter().any(|index| {
+                context.series[**index].max_score_source == MaxScoreSource::Unknown
+            });
+
+            let mut notes = Vec::new();
+            if used < 3 {
+                notes.push(MetricNote::InsufficientSample);
+            }
+            if coverage < MIN_COVERAGE {
+                notes.push(MetricNote::LowCoverage);
+            }
+            if has_inferred_max {
+                notes.push(MetricNote::MaxInferred);
+            }
+            if has_unknown_max {
+                notes.push(MetricNote::MaxUnknown);
+            }
+            if used >= 2 && sd_pct.is_some_and(|sd| sd <= EPSILON) {
+                notes.push(MetricNote::ZeroVariance);
+            }
+            if used > 0 {
+                let at_max = values
+                    .iter()
+                    .filter(|value| **value >= 100.0 - EPSILON)
+                    .count();
+                let at_min = values
+                    .iter()
+                    .filter(|value| **value <= EPSILON)
+                    .count();
+                if at_max * 2 >= used {
+                    notes.push(MetricNote::Ceiling);
+                }
+                if at_min * 2 >= used {
+                    notes.push(MetricNote::Floor);
+                }
+            }
+            match data_status {
+                DataStatus::Partial => notes.push(MetricNote::PendingEvaluations),
+                DataStatus::Unknown => notes.push(MetricNote::StructureUnknown),
+                DataStatus::Complete => {}
+            }
+
+            let validity = if instrument_count < 3 || used < 2 {
+                Validity::NotApplicable
+            } else if used < 3 || coverage < MIN_COVERAGE {
+                Validity::Insufficient
+            } else if data_status != DataStatus::Complete
+                || has_inferred_max
+                || has_unknown_max
+            {
+                Validity::Provisional
+            } else {
+                Validity::Valid
+            };
+
+            StudentConsistency {
+                carnet: record.carnet.clone(),
+                name: record.name.clone(),
+                evaluations_used: used,
+                instrument_count,
+                coverage,
+                mean_pct,
+                sd_pct,
+                range_pct,
+                sd_percentile: None,
+                band,
+                validity,
+                notes: dedupe(notes),
+            }
+        })
+        .collect::<Vec<_>>();
+
+    let mut deviations = students
+        .iter()
+        .filter_map(|student| student.sd_pct)
+        .collect::<Vec<_>>();
+    deviations.sort_by(|left, right| {
+        left.partial_cmp(right)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let spread = deviations
+        .last()
+        .zip(deviations.first())
+        .map(|(high, low)| high - low)
+        .unwrap_or(0.0);
+    for student in &mut students {
+        student.sd_percentile = if spread <= EPSILON {
+            None
+        } else {
+            student.sd_pct.map(|sd| percentile_rank(&deviations, sd))
+        };
+    }
+
+    students
+}
+
+fn percentile_rank(sorted: &[f64], value: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    if sorted.len() == 1 {
+        return 100.0;
+    }
+    let count = sorted.partition_point(|candidate| *candidate <= value);
+    if count == 0 {
+        0.0
+    } else {
+        (count - 1) as f64 / (sorted.len() - 1) as f64 * 100.0
     }
 }
 
@@ -945,6 +1126,14 @@ mod tests {
             heterogeneous_max: false,
             out_of_range: 0,
         }
+    }
+
+    #[test]
+    fn percentile_rank_spans_the_distribution() {
+        let values = [0.0, 1.0, 2.0];
+        assert!((percentile_rank(&values, 0.0) - 0.0).abs() < 1e-9);
+        assert!((percentile_rank(&values, 1.0) - 50.0).abs() < 1e-9);
+        assert!((percentile_rank(&values, 2.0) - 100.0).abs() < 1e-9);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import type { PartialSelection } from '../../contracts/selection';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
+import { StudentConsistencyCard } from './StudentConsistencyCard';
 import { StudentGoalCard } from './StudentGoalCard';
 import { StudentInsightsCard } from './StudentInsightsCard';
 import { StudentProgressCard } from './StudentProgressCard';
@@ -25,6 +26,14 @@ export function StudentSummaryTab({
     detail?.analytics?.projection?.students.find(
       (student) => student.carnet === data.student.carnet,
     ) ?? null;
+  const partialAnalytics =
+    selectedPartial === 1
+      ? detail?.analytics?.partial1
+      : detail?.analytics?.partial2;
+  const consistency =
+    partialAnalytics?.consistency.find(
+      (student) => student.carnet === data.student.carnet,
+    ) ?? null;
 
   return (
     <>
@@ -41,6 +50,7 @@ export function StudentSummaryTab({
 
         <div className="space-y-4">
           <StudentGoalCard data={data} showMargin />
+          <StudentConsistencyCard consistency={consistency} />
           <StudentScenariosCard projection={projection} />
           <StudentInsightsCard
             data={data}
