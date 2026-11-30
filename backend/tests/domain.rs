@@ -345,6 +345,21 @@ fn projection_separates_conditional_and_impossible() {
         first.required_percentile.is_none(),
         "un parcial con puntos pendientes no sirve como referencia percentil"
     );
+    assert_eq!(first.scenarios.len(), 4);
+    let threshold = first
+        .scenarios
+        .iter()
+        .find(|scenario| scenario.kind == pna_lib::domain::ScenarioKind::Threshold)
+        .unwrap();
+    assert!(threshold.np2_final.is_none());
+    assert_eq!(threshold.passed, Some(false));
+    let central = first
+        .scenarios
+        .iter()
+        .find(|scenario| scenario.kind == pna_lib::domain::ScenarioKind::Central)
+        .unwrap();
+    assert!(central.np2_final.is_some());
+    assert!(central.provisional);
 
     assert!(
         projection
@@ -375,6 +390,10 @@ fn projection_percentile_uses_a_complete_second_partial() {
     assert!((0.0..=100.0).contains(&percentile));
     assert_eq!(first.percentile_n, 31);
     assert!(first.percentile_provisional);
+    assert!(
+        first.scenarios.is_empty(),
+        "sin puntos restantes no hay escenarios de cierre"
+    );
 
     let partial2_closed =
         PartialEvaluationAnalytics::build(&p2, PartialStatus::Closed, Some(100.0));

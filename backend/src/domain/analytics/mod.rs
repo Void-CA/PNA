@@ -7,6 +7,6 @@ mod stats;
 pub use model::{
     Alignment, ClassAnalytics, ClassProjection, Concentration, DataStatus, EvaluationAnalytics,
     EvaluationRole, Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    ProjectionStatus, StudentProjection, Validity, WeightBasis,
+    ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection, Validity, WeightBasis,
 };
 pub use projection::build_projection;

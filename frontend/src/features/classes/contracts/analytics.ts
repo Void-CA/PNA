@@ -115,6 +115,21 @@ export type ProjectionStatus =
   | 'impossible'
   | 'unknown';
 
+export type ScenarioKind =
+  | 'threshold'
+  | 'conservative'
+  | 'central'
+  | 'favorable';
+
+export interface ProjectionScenario {
+  kind: ScenarioKind;
+  np2_final: number | null;
+  final_grade: number | null;
+  passed: boolean | null;
+  rate: number | null;
+  provisional: boolean;
+}
+
 export interface StudentProjection {
   carnet: string;
   name: string;
@@ -131,6 +146,7 @@ export interface StudentProjection {
   required_percentile: number | null;
   percentile_n: number;
   percentile_provisional: boolean;
+  scenarios: ProjectionScenario[];
   status: ProjectionStatus;
   notes: MetricNote[];
 }

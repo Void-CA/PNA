@@ -1,7 +1,9 @@
 import type { PartialSelection } from '../../contracts/selection';
+import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { StudentGoalCard } from './StudentGoalCard';
 import { StudentInsightsCard } from './StudentInsightsCard';
 import { StudentProgressCard } from './StudentProgressCard';
+import { StudentScenariosCard } from './StudentScenariosCard';
 import { StudentAttendanceRightCard, StudentRiskCard } from './StudentSummaryCards';
 import { StudentSummaryKpis } from './StudentSummaryKpis';
 import type { StudentTab } from './useStudentTab';
@@ -18,6 +20,12 @@ export function StudentSummaryTab({
   selectedPartial: PartialSelection;
   tabLink: (value: StudentTab) => string;
 }) {
+  const { detail } = useClassData();
+  const projection =
+    detail?.analytics?.projection?.students.find(
+      (student) => student.carnet === data.student.carnet,
+    ) ?? null;
+
   return (
     <>
       <StudentSummaryKpis data={data} tabLink={tabLink} />
@@ -33,6 +41,7 @@ export function StudentSummaryTab({
 
         <div className="space-y-4">
           <StudentGoalCard data={data} showMargin />
+          <StudentScenariosCard projection={projection} />
           <StudentInsightsCard
             data={data}
             classId={classId}

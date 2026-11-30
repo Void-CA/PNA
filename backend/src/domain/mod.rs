@@ -15,7 +15,8 @@ pub use analysis::{
 pub use analytics::{
     Alignment, ClassAnalytics, ClassProjection, Concentration, DataStatus, EvaluationAnalytics,
     EvaluationRole, Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    ProjectionStatus, StudentProjection, Validity, WeightBasis, build_projection,
+    ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection, Validity, WeightBasis,
+    build_projection,
 };
 pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};

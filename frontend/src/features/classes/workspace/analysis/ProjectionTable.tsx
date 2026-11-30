@@ -234,8 +234,9 @@ export function ProjectionTable({
         <p className="px-4 py-3 text-[11px] text-slate-500">
           Condicional significa que la aprobación depende de puntos que aún no se
           han evaluado. Imposible significa que ni siquiera ganando todos los puntos
-          restantes se alcanza la suma 139. Un parcial cerrado convierte la
-          proyección en resultado definitivo.
+          restantes se alcanza la suma 139. Abre la ficha de un estudiante para ver
+          los escenarios de cierre. Un parcial cerrado convierte la proyección en
+          resultado definitivo.
         </p>
       </CardContent>
     </Card>

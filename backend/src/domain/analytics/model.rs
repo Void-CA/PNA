@@ -173,6 +173,25 @@ pub enum ProjectionStatus {
     Unknown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioKind {
+    Threshold,
+    Conservative,
+    Central,
+    Favorable,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProjectionScenario {
+    pub kind: ScenarioKind,
+    pub np2_final: Option<f64>,
+    pub final_grade: Option<f64>,
+    pub passed: Option<bool>,
+    pub rate: Option<f64>,
+    pub provisional: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StudentProjection {
     pub carnet: String,
@@ -190,6 +209,7 @@ pub struct StudentProjection {
     pub required_percentile: Option<f64>,
     pub percentile_n: usize,
     pub percentile_provisional: bool,
+    pub scenarios: Vec<ProjectionScenario>,
     pub status: ProjectionStatus,
     pub notes: Vec<MetricNote>,
 }

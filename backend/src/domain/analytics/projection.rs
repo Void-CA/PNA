@@ -1,11 +1,11 @@
 use crate::domain::analysis::CourseAnalysis;
 use crate::domain::grades::model::GradeValue;
-use crate::domain::grades::rules::points_needed_in_p2;
+use crate::domain::grades::rules::{PASSING_SCORE, final_grade, points_needed_in_p2};
 use crate::domain::AcademicStatus;
 
 use super::model::{
     ClassProjection, DataStatus, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    ProjectionStatus, StudentProjection, WeightBasis,
+    ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection, WeightBasis,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -37,6 +37,30 @@ pub fn build_projection(
     });
     let percentile_available =
         partial2.data_status == DataStatus::Complete && reference.len() >= 10;
+
+    let mut rates = analysis2
+        .students
+        .iter()
+        .filter_map(|student| {
+            let graded = graded_points(student, partial2);
+            if graded > EPSILON {
+                Some((student.np / graded).clamp(0.0, 1.0))
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    rates.sort_by(|left, right| {
+        left.partial_cmp(right)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let has_rate_reference = rates.len() >= 5;
+    let conservative_rate = has_rate_reference
+        .then(|| quantile(&rates, 0.25))
+        .flatten();
+    let favorable_rate = has_rate_reference
+        .then(|| quantile(&rates, 0.75))
+        .flatten();
 
     let mut students = course
         .students
@@ -113,6 +137,26 @@ pub fn build_projection(
             let percentile_provisional =
                 required_percentile.is_some() && partial2.status == PartialStatus::Open;
 
+            let graded = partial_student
+                .map(|candidate| graded_points(candidate, partial2))
+                .unwrap_or(0.0);
+            let current_rate = (graded > EPSILON).then(|| {
+                (np2.unwrap_or(0.0) / graded).clamp(0.0, 1.0)
+            });
+            let scenarios = if partial2.status == PartialStatus::Open {
+                build_scenarios(
+                    np1,
+                    np2,
+                    need_total,
+                    remaining_max,
+                    current_rate,
+                    conservative_rate,
+                    favorable_rate,
+                )
+            } else {
+                Vec::new()
+            };
+
             let status = if definitive && student.final_grade.is_some() {
                 ProjectionStatus::Definitive
             } else if np1.is_none() || partial_student.is_none() && !definitive {
@@ -149,6 +193,7 @@ pub fn build_projection(
                 required_percentile,
                 percentile_n,
                 percentile_provisional,
+                scenarios,
                 status,
                 notes: dedupe(notes),
             }
@@ -203,6 +248,115 @@ fn has_not_recorded(student: &crate::domain::analysis::StudentPartialSummary) ->
         .any(|grade| matches!(grade, GradeValue::NotRecorded))
 }
 
+fn build_scenarios(
+    np1: Option<f64>,
+    np2_current: Option<f64>,
+    need_total: Option<f64>,
+    remaining_max: Option<f64>,
+    current_rate: Option<f64>,
+    conservative_rate: Option<f64>,
+    favorable_rate: Option<f64>,
+) -> Vec<ProjectionScenario> {
+    let (Some(np1), Some(remaining)) = (np1, remaining_max) else {
+        return Vec::new();
+    };
+    if remaining <= EPSILON {
+        return Vec::new();
+    }
+
+    let baseline = np2_current.unwrap_or(0.0);
+    let mut scenarios = Vec::with_capacity(4);
+
+    if let Some(need) = need_total {
+        if need <= 100.0 + EPSILON {
+            let np2_final = need.clamp(0.0, 100.0);
+            let final_score = final_grade(np1, np2_final);
+            scenarios.push(ProjectionScenario {
+                kind: ScenarioKind::Threshold,
+                np2_final: Some(np2_final),
+                final_grade: Some(final_score),
+                passed: Some(final_score >= PASSING_SCORE),
+                rate: None,
+                provisional: true,
+            });
+        } else {
+            scenarios.push(ProjectionScenario {
+                kind: ScenarioKind::Threshold,
+                np2_final: None,
+                final_grade: None,
+                passed: Some(false),
+                rate: None,
+                provisional: true,
+            });
+        }
+    }
+
+    for (kind, rate) in [
+        (ScenarioKind::Conservative, conservative_rate),
+        (ScenarioKind::Central, current_rate),
+        (ScenarioKind::Favorable, favorable_rate),
+    ] {
+        let Some(rate) = rate else {
+            scenarios.push(ProjectionScenario {
+                kind,
+                np2_final: None,
+                final_grade: None,
+                passed: None,
+                rate: None,
+                provisional: true,
+            });
+            continue;
+        };
+        let np2_final = (baseline + rate * remaining).clamp(0.0, 100.0);
+        let final_score = final_grade(np1, np2_final);
+        scenarios.push(ProjectionScenario {
+            kind,
+            np2_final: Some(np2_final),
+            final_grade: Some(final_score),
+            passed: Some(final_score >= PASSING_SCORE),
+            rate: Some(rate),
+            provisional: true,
+        });
+    }
+
+    scenarios
+}
+
+fn graded_points(
+    student: &crate::domain::analysis::StudentPartialSummary,
+    partial: &PartialEvaluationAnalytics,
+) -> f64 {
+    student
+        .grades
+        .iter()
+        .enumerate()
+        .filter_map(|(index, grade)| {
+            if !matches!(
+                grade,
+                GradeValue::Numeric(_) | GradeValue::Fraction { .. }
+            ) {
+                return None;
+            }
+            partial.evaluations.get(index).map(|evaluation| evaluation.weight)
+        })
+        .sum()
+}
+
+fn quantile(sorted: &[f64], q: f64) -> Option<f64> {
+    if sorted.is_empty() {
+        return None;
+    }
+    let position = q.clamp(0.0, 1.0) * (sorted.len() - 1) as f64;
+    let lower = position.floor() as usize;
+    let upper = position.ceil() as usize;
+    if lower == upper {
+        Some(sorted[lower])
+    } else {
+        let weight = position - lower as f64;
+        Some(sorted[lower] * (1.0 - weight) + sorted[upper] * weight)
+    }
+}
+
 fn percentile_of(sorted: &[f64], target: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
@@ -252,5 +406,13 @@ mod tests {
         assert!((percentile_of(&values, 5.0) - 0.0).abs() < 1e-9);
         assert!((percentile_of(&values, 40.0) - 100.0).abs() < 1e-9);
         assert!((percentile_of(&values, 20.0) - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn quantile_interpolates() {
+        let values = [0.0, 1.0];
+        assert!((quantile(&values, 0.25).unwrap() - 0.25).abs() < 1e-9);
+        assert!((quantile(&values, 0.75).unwrap() - 0.75).abs() < 1e-9);
+        assert!(quantile(&[], 0.5).is_none());
     }
 }
