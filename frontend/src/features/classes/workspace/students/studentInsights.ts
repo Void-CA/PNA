@@ -4,6 +4,7 @@ import {
   partialLabel,
   partialShortLabel,
 } from '@/features/classes/lib/format';
+import { compactEvaluationLabels, shortEvaluationName } from '@/features/classes/lib/evaluationLabels';
 import { PASSING_SCORE } from '@/features/classes/lib/risk';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
@@ -21,13 +22,23 @@ export function buildProgress(
     if (!partial) continue;
     const student = partial.students.find((item) => item.carnet === carnet);
     if (!student) continue;
+    const applied = partial.evaluations.filter((evaluation) => evaluation.applied);
+    const labels = compactEvaluationLabels(
+      applied.map((evaluation) => evaluation.name),
+    );
+    const labelById = new Map(
+      applied.map((evaluation, position) => [evaluation.id, labels[position]]),
+    );
     partial.evaluations.forEach((evaluation, index) => {
       if (!evaluation.applied) return;
       const score = gradeValueScore(student.grades[index]);
       if (score === null) return;
       const max = evaluation.max_score ?? 100;
       points.push({
-        label: `${partialShortLabel(ordinal)} · ${shortName(evaluation.name)}`,
+        key: `${ordinal}:${evaluation.id}`,
+        label: `${partialShortLabel(ordinal)} · ${
+          labelById.get(evaluation.id) ?? shortEvaluationName(evaluation.name)
+        }`,
         fullLabel: `${partialLabel(ordinal)} · ${evaluation.name}`,
         partial: ordinal,
         score: max > 0 ? (score / max) * 100 : 0,
@@ -139,8 +150,4 @@ export function buildGoal(student: CourseAnalysis['students'][number]) {
     hint: 'Todavía no hay notas de parcial para calcular la meta.',
     margin: null,
   };
-}
-
-function shortName(name: string): string {
-  return name.length > 12 ? `${name.slice(0, 10)}…` : name;
 }

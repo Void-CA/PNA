@@ -12,12 +12,12 @@ import {
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
+import { buildEvaluationAverageData } from '@/features/classes/lib/evaluationChartData';
 import {
   RISK_COLORS,
   RISK_ORDER,
   bucketize,
   countAcademicRisks,
-  shortName,
   type AttentionItem,
 } from './overviewData';
 
@@ -94,20 +94,7 @@ export function usePartialOverviewData(
   );
 
   const evaluationData = useMemo(
-    () =>
-      analysis.evaluations
-        .filter((evaluation) => evaluation.applied)
-        .map((evaluation) => {
-          const maximo = evaluation.max_score ?? 0;
-          const promedio = evaluation.average ?? 0;
-          return {
-            id: evaluation.id,
-            name: shortName(evaluation.name),
-            promedio,
-            faltante: Math.max(0, maximo - promedio),
-            maximo,
-          };
-        }),
+    () => buildEvaluationAverageData(analysis.evaluations),
     [analysis],
   );
 

@@ -9,43 +9,6 @@ import {
   YAxis,
 } from 'recharts';
 
-import { fmtNumber } from '@/shared/lib/format';
-
-export interface EvaluationChartDatum {
-  id: string;
-  name: string;
-  promedio: number;
-  faltante: number;
-  maximo: number;
-}
-
-export function EvaluationTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload: EvaluationChartDatum }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const datum = payload[0].payload;
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
-      <div className="font-semibold text-slate-800">{label ?? datum.name}</div>
-      <div className="mt-1 text-slate-600">
-        Promedio: <span className="font-semibold">{fmtNumber(datum.promedio, 1)}</span>
-      </div>
-      <div className="text-slate-600">
-        Faltante: <span className="font-semibold">{fmtNumber(datum.faltante, 1)}</span>
-      </div>
-      <div className="text-slate-500">
-        Máximo: <span className="font-semibold">{fmtNumber(datum.maximo, 1)}</span>
-      </div>
-    </div>
-  );
-}
-
 export function Histogram({
   data,
   color,

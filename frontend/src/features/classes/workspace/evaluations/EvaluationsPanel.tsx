@@ -1,13 +1,3 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { ArrowUpDown, ClipboardList, Maximize2 } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
@@ -23,6 +13,11 @@ import {
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
+import {
+  buildEvaluationAverageData,
+  type EvaluationAverageDatum,
+} from '@/features/classes/lib/evaluationChartData';
+import { EvaluationAverageChart } from '@/features/classes/workspace/EvaluationAverageChart';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;
@@ -52,21 +47,10 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
   const average = applied.length
     ? applied.reduce((sum, evaluation) => sum + (evaluation.average ?? 0), 0) / applied.length
     : null;
-  const chartData = applied.map((evaluation) => {
-    const maximo = evaluation.max_score ?? 0;
-    const promedio = evaluation.average ?? 0;
-    return {
-      id: evaluation.id,
-      name: shortName(evaluation.name),
-      promedio,
-      faltante: Math.max(0, maximo - promedio),
-      maximo,
-    };
-  });
+  const chartData = buildEvaluationAverageData(partial.evaluations);
 
-  const openEvaluation = (entry: unknown) => {
-    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
-    const evaluation = partial.evaluations.find((item) => item.id === id);
+  const openEvaluation = (datum: EvaluationAverageDatum) => {
+    const evaluation = partial.evaluations.find((item) => item.id === datum.id);
     if (evaluation) onSelect(evaluation);
   };
 
@@ -96,43 +80,10 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
           </p>
         </CardHeader>
         <CardContent>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{ top: 8, right: 16, left: 0, bottom: 16 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11 }}
-                  interval={0}
-                  angle={-20}
-                  dy={8}
-                />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip content={<EvaluationTooltip />} />
-                <Legend />
-                <Bar
-                  dataKey="promedio"
-                  name="Promedio"
-                  stackId="evaluacion"
-                  fill="#4f46e5"
-                  cursor="pointer"
-                  onClick={openEvaluation}
-                />
-                <Bar
-                  dataKey="faltante"
-                  name="Faltante"
-                  stackId="evaluacion"
-                  fill="#c4b5fd"
-                  radius={[4, 4, 0, 0]}
-                  cursor="pointer"
-                  onClick={openEvaluation}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <EvaluationAverageChart
+            data={chartData}
+            onOpenEvaluation={openEvaluation}
+          />
         </CardContent>
       </Card>
 
@@ -197,42 +148,4 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
       </div>
     </div>
   );
-}
-
-interface EvaluationChartDatum {
-  name: string;
-  promedio: number;
-  faltante: number;
-  maximo: number;
-}
-
-function EvaluationTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload: EvaluationChartDatum }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const datum = payload[0].payload;
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
-      <div className="font-semibold text-slate-800">{label ?? datum.name}</div>
-      <div className="mt-1 text-slate-600">
-        Promedio: <span className="font-semibold">{fmtNumber(datum.promedio, 1)}</span>
-      </div>
-      <div className="text-slate-600">
-        Faltante: <span className="font-semibold">{fmtNumber(datum.faltante, 1)}</span>
-      </div>
-      <div className="text-slate-500">
-        Máximo: <span className="font-semibold">{fmtNumber(datum.maximo, 1)}</span>
-      </div>
-    </div>
-  );
-}
-
-function shortName(name: string): string {
-  return name.length > 14 ? `${name.slice(0, 12)}…` : name;
 }

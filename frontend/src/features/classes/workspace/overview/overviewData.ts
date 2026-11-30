@@ -92,7 +92,3 @@ export function attendanceRightForFinal(
     attendance.p2.get(carnet) ?? null,
   ]);
 }
-
-export function shortName(name: string): string {
-  return name.length > 14 ? `${name.slice(0, 12)}…` : name;
-}

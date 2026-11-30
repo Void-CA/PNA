@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type { EvaluationAverageDatum } from '@/features/classes/lib/evaluationChartData';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import { AttentionList } from './AttentionList';
 import { PartialEvaluationChart } from './PartialEvaluationChart';
@@ -36,9 +37,8 @@ export function PartialOverview({
     attention,
   } = usePartialOverviewData(course, analysis, attendance, ordinal);
 
-  const openEvaluation = (entry: unknown) => {
-    const id = (entry as { payload?: { id?: string } } | undefined)?.payload?.id;
-    if (id) navigate(evaluationPath(classId, id, { partial: ordinal }));
+  const openEvaluation = (datum: EvaluationAverageDatum) => {
+    navigate(evaluationPath(classId, datum.id, { partial: ordinal }));
   };
 
   return (

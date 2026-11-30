@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 
 export interface StudentProgressPoint {
+  /** Clave única del punto; el eje X no usa la etiqueta visible. */
+  key: string;
   /** Etiqueta compacta del eje X. */
   label: string;
   /** Etiqueta completa para el tooltip. */
@@ -21,18 +23,21 @@ export interface StudentProgressPoint {
 }
 
 export function StudentProgressChart({ data }: { data: StudentProgressPoint[] }) {
+  const labels = new Map(data.map((point) => [point.key, point.label]));
+
   return (
     <div className="h-[340px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 12, right: 18, left: 0, bottom: 16 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
           <XAxis
-            dataKey="label"
+            dataKey="key"
             tick={{ fontSize: 10 }}
             interval={0}
             angle={-40}
             dy={10}
             height={76}
+            tickFormatter={(value) => labels.get(String(value)) ?? String(value)}
           />
           <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
           <Tooltip
