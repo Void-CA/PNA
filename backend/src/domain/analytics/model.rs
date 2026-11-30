@@ -43,6 +43,7 @@ pub enum MetricNote {
     NoLoss,
     TooFewEvaluations,
     NegativeAlignment,
+    AllZero,
     PendingEvaluations,
     PlannedMismatch,
     StructureUnknown,

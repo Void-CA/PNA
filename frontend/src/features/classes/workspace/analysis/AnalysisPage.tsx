@@ -1,6 +1,7 @@
-import { useNavigate } from 'react-router-dom';
-import { TrendingUp } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { SlidersHorizontal, TrendingUp } from 'lucide-react';
 
+import { Button } from '@/shared/ui/button';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { partialLabel } from '@/features/classes/lib/format';
 import { evaluationPath, studentPath } from '@/features/classes/lib/paths';
@@ -8,6 +9,7 @@ import { AttendanceScatterCard } from './AttendanceScatterCard';
 import { ConsistencyTable } from './ConsistencyTable';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
 import { EvaluationAnalyticsTable } from './EvaluationAnalyticsTable';
+import { EvaluationOverviewTable } from './EvaluationOverviewTable';
 import { ProjectionTable } from './ProjectionTable';
 import { NoPartialData, NotEnoughData } from './AnalysisEmpty';
 import { useAnalysisData } from './useAnalysisData';
@@ -15,6 +17,8 @@ import { useAnalysisData } from './useAnalysisData';
 export function AnalysisPage() {
   const { course, classId, selectedPartial, detail } = useClassData();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const advanced = searchParams.get('advanced') === '1';
   const {
     ordinal,
     partial,
@@ -52,49 +56,80 @@ export function AnalysisPage() {
     navigate(studentPath(classId, carnet, { partial: ordinal }));
   };
 
+  const toggleAdvanced = () => {
+    const next = new URLSearchParams(searchParams);
+    if (advanced) next.delete('advanced');
+    else next.set('advanced', '1');
+    setSearchParams(next, { replace: true });
+  };
+
   const stats = deltaStats!;
+  const analysisLabel =
+    selectedPartial === 'final' ? 'Vista final' : partialLabel(ordinal);
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-        <TrendingUp size={17} className="mt-0.5 shrink-0 text-indigo-600" />
-        <div>
-          <div className="font-semibold text-slate-800">
-            Análisis exploratorio · {partialLabel(ordinal)}
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+        <div className="flex items-start gap-2">
+          <TrendingUp size={17} className="mt-0.5 shrink-0 text-indigo-600" />
+          <div>
+            <div className="font-semibold text-slate-800">
+              Análisis del curso · {analysisLabel}
+            </div>
+            <p className="text-xs text-slate-500">
+              {advanced
+                ? 'Alineación, consistencia y sensibilidad para explorar los datos. No implican causalidad.'
+                : 'Primero las señales que requieren acción. El detalle estadístico está en «Análisis avanzado».'}
+            </p>
           </div>
-          <p className="text-xs text-slate-500">
-            Métricas para observar relaciones en tus datos. No implican causalidad y se
-            muestran solo cuando hay suficientes estudiantes.
-          </p>
         </div>
+        <Button
+          variant={advanced ? 'default' : 'outline'}
+          size="sm"
+          className="gap-1.5"
+          onClick={toggleAdvanced}
+          aria-pressed={advanced}
+        >
+          <SlidersHorizontal size={14} />
+          {advanced ? 'Ocultar avanzado' : 'Análisis avanzado'}
+        </Button>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <AttendanceScatterCard
-          pairs={attendancePairs}
-          correlation={attendanceCorrelation}
-          onOpenStudent={openStudent}
-        />
-        <DeltaSummaryCard
-          classId={classId}
-          ordinal={ordinal}
-          improved={stats.improved}
-          same={stats.same}
-          dropped={stats.dropped}
-          averageDelta={stats.averageDelta}
-        />
-      </div>
+      {advanced && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <AttendanceScatterCard
+            pairs={attendancePairs}
+            correlation={attendanceCorrelation}
+            onOpenStudent={openStudent}
+          />
+          <DeltaSummaryCard
+            classId={classId}
+            ordinal={ordinal}
+            improved={stats.improved}
+            same={stats.same}
+            dropped={stats.dropped}
+            averageDelta={stats.averageDelta}
+          />
+        </div>
+      )}
 
-      <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />
+      {advanced ? (
+        <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />
+      ) : (
+        <EvaluationOverviewTable data={analytics} onOpen={openEvaluation} />
+      )}
 
-      <ConsistencyTable
-        rows={analytics?.consistency ?? []}
-        onOpenStudent={openPartialStudent}
-      />
+      {advanced && (
+        <ConsistencyTable
+          rows={analytics?.consistency ?? []}
+          onOpenStudent={openPartialStudent}
+        />
+      )}
 
       {selectedPartial !== 1 && (
         <ProjectionTable
           projection={detail?.analytics?.projection ?? null}
+          advanced={advanced}
           onOpenStudent={openProjectionStudent}
         />
       )}

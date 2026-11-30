@@ -39,9 +39,11 @@ const STATUS: Record<
 
 export function ProjectionTable({
   projection,
+  advanced,
   onOpenStudent,
 }: {
   projection: ClassProjection | null;
+  advanced: boolean;
   onOpenStudent: (carnet: string) => void;
 }) {
   if (!projection) {
@@ -80,9 +82,11 @@ export function ProjectionTable({
         <p className="text-xs text-slate-500">
           Necesita = puntos que faltan para llegar a 139 entre ambos parciales.
           Quedan = puntos que el estudiante todavía puede ganar. Exigencia =
-          necesidad sobre puntos restantes. Percentil = posición del NP2 requerido
-          en la distribución del segundo parcial; solo se calcula si el parcial
-          está completo. La proyección no es una predicción.
+          necesidad sobre puntos restantes.{' '}
+          {advanced
+            ? 'Percentil = posición del NP2 requerido en la distribución del segundo parcial; solo se calcula si el parcial está completo.'
+            : 'Activa «Análisis avanzado» para ver la nota final y el percentil requerido.'}{' '}
+          La proyección no es una predicción.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -113,11 +117,13 @@ export function ProjectionTable({
                 <TableHead>Estudiante</TableHead>
                 <TableHead className="text-right">NP1</TableHead>
                 <TableHead className="text-right">NP2</TableHead>
-                <TableHead className="text-right">Final</TableHead>
+                {advanced && <TableHead className="text-right">Final</TableHead>}
                 <TableHead className="text-right">Necesita</TableHead>
                 <TableHead className="text-right">Quedan</TableHead>
                 <TableHead className="text-right">Exigencia</TableHead>
-                <TableHead className="text-right">Percentil</TableHead>
+                {advanced && (
+                  <TableHead className="text-right">Percentil</TableHead>
+                )}
                 <TableHead>Estado</TableHead>
                 <TableHead className="w-8" />
               </TableRow>
@@ -155,19 +161,22 @@ export function ProjectionTable({
                     <TableCell className="text-right font-mono">
                       {fmtScore(student.np2_current)}
                     </TableCell>
-                    <TableCell
-                      className={`text-right font-mono ${
-                        student.status !== 'definitive' || student.passed === null
-                          ? 'text-slate-400'
-                          : student.passed
-                            ? 'text-emerald-700'
-                            : 'text-rose-700'
-                      }`}
-                    >
-                      {student.status === 'definitive'
-                        ? fmtScore(student.final_grade)
-                        : '—'}
-                    </TableCell>
+                    {advanced && (
+                      <TableCell
+                        className={`text-right font-mono ${
+                          student.status !== 'definitive' ||
+                          student.passed === null
+                            ? 'text-slate-400'
+                            : student.passed
+                              ? 'text-emerald-700'
+                              : 'text-rose-700'
+                        }`}
+                      >
+                        {student.status === 'definitive'
+                          ? fmtScore(student.final_grade)
+                          : '—'}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right font-mono">
                       {student.status === 'definitive'
                         ? '—'
@@ -179,26 +188,28 @@ export function ProjectionTable({
                     <TableCell className="text-right font-mono">
                       {rateLabel(student)}
                     </TableCell>
-                    <TableCell className="text-right">
-                      {student.required_percentile === null ? (
-                        <span className="text-slate-400">—</span>
-                      ) : (
-                        <div
-                          title={`NP2 requerido en el percentil ${fmtNumber(
-                            student.required_percentile,
-                            0,
-                          )} de la distribución del segundo parcial (n=${student.percentile_n})`}
-                        >
-                          <div className="font-mono">
-                            P{fmtNumber(student.required_percentile, 0)}
+                    {advanced && (
+                      <TableCell className="text-right">
+                        {student.required_percentile === null ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <div
+                            title={`NP2 requerido en el percentil ${fmtNumber(
+                              student.required_percentile,
+                              0,
+                            )} de la distribución del segundo parcial (n=${student.percentile_n})`}
+                          >
+                            <div className="font-mono">
+                              P{fmtNumber(student.required_percentile, 0)}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              n={student.percentile_n}
+                              {student.percentile_provisional ? ' · prov.' : ''}
+                            </div>
                           </div>
-                          <div className="text-[10px] text-slate-400">
-                            n={student.percentile_n}
-                            {student.percentile_provisional ? ' · prov.' : ''}
-                          </div>
-                        </div>
-                      )}
-                    </TableCell>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell>
                       <div className="flex items-center gap-1.5">
                         <Badge

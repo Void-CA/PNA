@@ -38,6 +38,7 @@ export type MetricNote =
   | 'no_loss'
   | 'too_few_evaluations'
   | 'negative_alignment'
+  | 'all_zero'
   | 'pending_evaluations'
   | 'planned_mismatch'
   | 'structure_unknown'

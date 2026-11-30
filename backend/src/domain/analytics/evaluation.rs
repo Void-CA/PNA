@@ -261,6 +261,10 @@ fn build_concentration(
     if stats.at_min >= 0.5 {
         notes.push(MetricNote::Floor);
     }
+    let all_zero = stats.n > 0 && stats.at_min >= 0.99;
+    if all_zero {
+        notes.push(MetricNote::AllZero);
+    }
 
     let validity = if stats.n < MIN_CONCENTRATION_N {
         Validity::Insufficient
@@ -271,6 +275,7 @@ fn build_concentration(
         )
         || context.weight_basis == WeightBasis::Equal
         || series.heterogeneous_max
+        || all_zero
     {
         Validity::Provisional
     } else {
@@ -422,7 +427,7 @@ fn build_alignment(
     } else {
         Validity::Valid
     };
-    if (loo_sign_changes || missingness_flagged) && validity == Validity::Valid {
+    if missingness_flagged && validity == Validity::Valid {
         validity = Validity::Provisional;
     }
 
@@ -516,6 +521,9 @@ fn build_consistency(
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
     let instrument_count = instrument_indices.len();
+    let has_all_zero = instrument_indices
+        .iter()
+        .any(|index| series_all_zero(&context.series[*index]));
 
     let mut students = gradebook
         .records
@@ -603,6 +611,9 @@ fn build_consistency(
                     notes.push(MetricNote::Floor);
                 }
             }
+            if has_all_zero {
+                notes.push(MetricNote::AllZero);
+            }
             match data_status {
                 DataStatus::Partial => notes.push(MetricNote::PendingEvaluations),
                 DataStatus::Unknown => notes.push(MetricNote::StructureUnknown),
@@ -616,6 +627,7 @@ fn build_consistency(
             } else if data_status != DataStatus::Complete
                 || has_inferred_max
                 || has_unknown_max
+                || has_all_zero
             {
                 Validity::Provisional
             } else {
@@ -662,6 +674,15 @@ fn build_consistency(
     }
 
     students
+}
+
+fn series_all_zero(series: &EvaluationSeries) -> bool {
+    let values = series
+        .pct
+        .iter()
+        .filter_map(|value| *value)
+        .collect::<Vec<_>>();
+    !values.is_empty() && values.iter().all(|value| *value <= EPSILON)
 }
 
 fn percentile_rank(sorted: &[f64], value: f64) -> f64 {
@@ -796,9 +817,6 @@ fn apply_weight_sensitivity(evaluations: &mut [EvaluationAnalytics], gradebook: 
             if high - low >= SHARE_SENSITIVITY_THRESHOLD {
                 concentration.notes.push(MetricNote::SensitiveToWeights);
                 concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
-                if concentration.validity == Validity::Valid {
-                    concentration.validity = Validity::Provisional;
-                }
             }
         }
     }
@@ -884,9 +902,6 @@ fn apply_composition_range(evaluations: &mut [EvaluationAnalytics]) {
             if high - low >= SHARE_SENSITIVITY_THRESHOLD {
                 concentration.notes.push(MetricNote::SensitiveToComposition);
                 concentration.notes = dedupe(std::mem::take(&mut concentration.notes));
-                if concentration.validity == Validity::Valid {
-                    concentration.validity = Validity::Provisional;
-                }
             }
         }
     }
@@ -1126,6 +1141,22 @@ mod tests {
             heterogeneous_max: false,
             out_of_range: 0,
         }
+    }
+
+    #[test]
+    fn all_zero_evaluation_is_provisional() {
+        let roster = 10;
+        let all_zero = series(0, vec![Some(0.0); roster]);
+        let context = EvaluationContext {
+            roster,
+            weight_basis: WeightBasis::MaxScore,
+            series: vec![all_zero],
+        };
+        let stats = series_stats(&context.series[0]);
+        let concentration =
+            build_concentration(&context, &context.series[0], &stats).unwrap();
+        assert_eq!(concentration.validity, Validity::Provisional);
+        assert!(concentration.notes.contains(&MetricNote::AllZero));
     }
 
     #[test]
