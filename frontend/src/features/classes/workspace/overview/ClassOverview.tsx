@@ -1,6 +1,7 @@
 import { ClipboardList } from 'lucide-react';
 
 import { Card, CardContent } from '@/shared/ui/card';
+import { partialLabel } from '@/features/classes/lib/format';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 
 import { FinalOverview } from './FinalOverview';
@@ -23,7 +24,7 @@ export function ClassOverview({ classId, course, partial }: ClassOverviewProps) 
   if (!analysis) {
     return (
       <EmptyPanel
-        title={`Parcial ${partial} sin datos`}
+        title={`${partialLabel(partial)} sin datos`}
         text="Importa las notas de este parcial para ver el resumen."
       />
     );

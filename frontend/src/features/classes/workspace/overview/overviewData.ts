@@ -4,11 +4,7 @@ import {
   type AcademicRisk,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
-import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import type {
-  PartialAnalysis,
-  StudentPartialSummary,
-} from '@/features/classes/contracts/gradebook';
+import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
 
 export const RISK_COLORS: Record<AcademicRisk, string> = {
   on_track: '#10b981',
@@ -99,13 +95,4 @@ export function attendanceRightForFinal(
 
 export function shortName(name: string): string {
   return name.length > 14 ? `${name.slice(0, 12)}…` : name;
-}
-
-export function partialNumber(
-  course: CourseAnalysis,
-  analysis: PartialAnalysis,
-): string {
-  if (course.partial1 === analysis) return '1';
-  if (course.partial2 === analysis) return '2';
-  return '?';
 }

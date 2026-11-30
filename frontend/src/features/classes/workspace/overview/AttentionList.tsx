@@ -70,7 +70,7 @@ export function AttentionList({
                     <div className="text-sm font-semibold text-slate-800">
                       {student.name}
                     </div>
-                    <div className="font-mono text-[10px] text-slate-400">
+                    <div className="font-mono text-[10px] text-slate-500">
                       {student.carnet}
                     </div>
                   </TableCell>
