@@ -3,12 +3,10 @@ import { Clock3 } from 'lucide-react';
 import { Card, CardContent } from '@/shared/ui/card';
 import type { AttendanceState } from '@/features/classes/contracts/attendance';
 import type {
-  SessionStat,
   StudentFilter,
   UnifiedSession,
   UnifiedStudent,
 } from './attendanceStats';
-import { SessionRosterBulk } from './SessionRosterBulk';
 import { SessionRosterFilters } from './SessionRosterFilters';
 import { SessionRosterHeader } from './SessionRosterHeader';
 import { SessionRosterList } from './SessionRosterList';
@@ -20,7 +18,6 @@ interface SessionRosterCardProps {
   selectedSession: UnifiedSession;
   sessionsCount: number;
   selectedSessionIndex: number;
-  selectedStats: SessionStat | null;
   canEdit: boolean;
   saving: boolean;
   absentees: SelectedStudent[];
@@ -30,7 +27,6 @@ interface SessionRosterCardProps {
   highlight: string | null;
   onSelectSession: (index: number) => void;
   onRemoveSession: (session: UnifiedSession) => void;
-  onBulk: (session: UnifiedSession, state: 'present' | 'absent') => void;
   onSetState: (
     student: UnifiedStudent & { state: AttendanceState },
     state: 'present' | 'absent' | 'justified' | 'not_recorded',
@@ -45,7 +41,6 @@ export function SessionRosterCard({
   selectedSession,
   sessionsCount,
   selectedSessionIndex,
-  selectedStats,
   canEdit,
   saving,
   absentees,
@@ -55,7 +50,6 @@ export function SessionRosterCard({
   highlight,
   onSelectSession,
   onRemoveSession,
-  onBulk,
   onSetState,
   onFilterChange,
   onHighlight,
@@ -72,13 +66,6 @@ export function SessionRosterCard({
         onRemoveSession={onRemoveSession}
       />
       <CardContent className="space-y-4">
-        <SessionRosterBulk
-          selectedSession={selectedSession}
-          selectedStats={selectedStats}
-          canEdit={canEdit}
-          saving={saving}
-          onBulk={onBulk}
-        />
         <SessionRosterFilters
           classId={classId}
           partial={partial}

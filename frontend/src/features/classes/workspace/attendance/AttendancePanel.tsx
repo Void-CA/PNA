@@ -104,7 +104,6 @@ export function AttendancePanel({
           canEdit={sheetState.canEdit}
           saving={sheetState.saving}
           onCycle={actions.cycle}
-          onBulk={actions.bulk}
           onRemoveSession={actions.removeSession}
         />
       ) : (
@@ -132,7 +131,6 @@ export function AttendancePanel({
                 selectedSession={viewState.selectedSession}
                 sessionsCount={sheetState.unified.sessions.length}
                 selectedSessionIndex={viewState.selectedSessionIndex}
-                selectedStats={viewState.selectedStats}
                 canEdit={sheetState.canEdit}
                 saving={sheetState.saving}
                 absentees={viewState.absentees}
@@ -142,7 +140,6 @@ export function AttendancePanel({
                 highlight={viewState.highlight}
                 onSelectSession={viewState.selectSession}
                 onRemoveSession={actions.removeSession}
-                onBulk={actions.bulk}
                 onSetState={actions.setStudentState}
                 onFilterChange={viewState.setStudentFilter}
                 onHighlight={viewState.setHighlight}

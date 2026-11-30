@@ -8,31 +8,6 @@ export const inactiveTabClass = `px-3 py-1.5 rounded-lg text-sm font-semibold bg
 export const selectorActiveClass = `px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-900 text-white ${focusRing}`;
 export const selectorInactiveClass = `px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800 ${focusRing}`;
 
-export function MiniStat({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: 'emerald' | 'rose' | 'amber' | 'slate';
-}) {
-  const tones = {
-    emerald: 'bg-emerald-50 text-emerald-700',
-    rose: 'bg-rose-50 text-rose-700',
-    amber: 'bg-amber-50 text-amber-700',
-    slate: 'bg-slate-50 text-slate-600',
-  };
-  return (
-    <div className={`rounded-lg px-3 py-2 ${tones[tone]}`}>
-      <div className="text-[10px] font-bold uppercase tracking-wider">
-        {label}
-      </div>
-      <div className="text-lg font-black">{value}</div>
-    </div>
-  );
-}
-
 export function FilterButton({
   active,
   onClick,

@@ -20,18 +20,6 @@ export function setAttendance(
   });
 }
 
-export function bulkSetAttendance(
-  partialId: number,
-  sessionId: number,
-  attendanceState: string,
-): Promise<AttendanceSheet> {
-  return call<AttendanceSheet>('bulk_set_attendance', {
-    partial_id: partialId,
-    session_id: sessionId,
-    attendance_state: attendanceState,
-  });
-}
-
 export function createAttendanceSession(
   partialId: number,
   date: string,

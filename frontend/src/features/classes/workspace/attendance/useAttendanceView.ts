@@ -71,7 +71,6 @@ export function useAttendanceView(
   ).length;
 
   const selectedSession = unified.sessions[selectedSessionIndex] ?? null;
-  const selectedStats = sessionStats[selectedSessionIndex] ?? null;
   const selectedStudents = useMemo(
     () =>
       studentStats.map((student) => ({
@@ -166,7 +165,6 @@ export function useAttendanceView(
     overallPct,
     heldSessions,
     selectedSession,
-    selectedStats,
     selectedStudents,
     absentees,
     visibleStudents,

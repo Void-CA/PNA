@@ -1,6 +1,5 @@
 import type { AttendanceState } from '@/features/classes/contracts/attendance';
 import {
-  bulkSetAttendance,
   createAttendanceSession,
   deleteAttendanceSession,
   setAttendance,
@@ -57,11 +56,6 @@ export function useAttendanceActions({
     );
   };
 
-  const bulk = async (session: UnifiedSession, state: 'present' | 'absent') => {
-    if (!canEdit || !partialId || !session.id) return;
-    await run(() => bulkSetAttendance(partialId, session.id!, state));
-  };
-
   const addSession = async () => {
     if (!canEdit || !partialId || !newDate) return;
     await run(() =>
@@ -75,5 +69,5 @@ export function useAttendanceActions({
     await run(() => deleteAttendanceSession(session.id!));
   };
 
-  return { cycle, setStudentState, bulk, addSession, removeSession };
+  return { cycle, setStudentState, addSession, removeSession };
 }

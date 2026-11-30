@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Check, Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { fmtPercent } from '@/shared/lib/format';
@@ -25,7 +25,6 @@ export function MatrixView({
   canEdit,
   saving,
   onCycle,
-  onBulk,
   onRemoveSession,
 }: {
   classId: string;
@@ -40,7 +39,6 @@ export function MatrixView({
     student: UnifiedStudent,
     index: number,
   ) => void;
-  onBulk: (session: UnifiedSession, state: 'present' | 'absent') => void;
   onRemoveSession: (session: UnifiedSession) => void;
 }) {
   return (
@@ -84,18 +82,6 @@ export function MatrixView({
                       </div>
                       {canEdit && session.id && (
                         <div className="flex items-center justify-center gap-0.5 mt-1">
-                          <IconButton
-                            title="Marcar todos presentes"
-                            onClick={() => onBulk(session, 'present')}
-                          >
-                            <Check size={11} />
-                          </IconButton>
-                          <IconButton
-                            title="Marcar todos ausentes"
-                            onClick={() => onBulk(session, 'absent')}
-                          >
-                            <X size={11} />
-                          </IconButton>
                           <IconButton
                             title="Eliminar sesión"
                             onClick={() => onRemoveSession(session)}
