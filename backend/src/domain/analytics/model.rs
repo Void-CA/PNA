@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::domain::grades::model::MaxScoreSource;
+use crate::domain::grades::model::{EvaluationKind, MaxScoreSource};
 
 /// Escala usada para ponderar las evaluaciones.
 ///
@@ -51,6 +51,7 @@ pub enum MetricNote {
     SensitiveToComposition,
     SensitiveToReference,
     MissingNotAtRandom,
+    ExamWithoutInstrument,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -89,7 +90,11 @@ pub struct Interval {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvaluationRole {
+    /// Evaluación que produce evidencia del desempeño. Su `kind` distingue
+    /// entre ordinaria y examen.
     Instrument,
+    /// Componente administrativo (por ejemplo CEC) que no se analiza como
+    /// instrumento independiente.
     Component,
 }
 
@@ -107,7 +112,8 @@ pub struct StudentConsistency {
     pub carnet: String,
     pub name: String,
     pub evaluations_used: usize,
-    pub instrument_count: usize,
+    /// Cantidad de evaluaciones ordinarias disponibles como referencia.
+    pub ordinary_count: usize,
     pub coverage: f64,
     pub mean_pct: Option<f64>,
     pub sd_pct: Option<f64>,
@@ -136,6 +142,9 @@ pub struct Concentration {
     pub notes: Vec<MetricNote>,
 }
 
+/// Asociación estadística con el composite de evaluaciones ordinarias.
+/// No es alineación curricular: esa requiere un mapa de contenidos que PNA
+/// todavía no captura.
 #[derive(Debug, Clone, Serialize)]
 pub struct Alignment {
     pub rho: Option<f64>,
@@ -164,6 +173,7 @@ pub struct EvaluationAnalytics {
     pub id: String,
     pub name: String,
     pub position: usize,
+    pub kind: EvaluationKind,
     pub role: EvaluationRole,
     pub weight: f64,
     pub weight_basis: WeightBasis,
@@ -180,6 +190,39 @@ pub struct EvaluationAnalytics {
     pub alignment: Option<Alignment>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExamSource {
+    /// La fuente trae una columna de examen con sus notas.
+    Evaluation,
+    /// La fuente solo trae el agregado oficial `EXA`.
+    Aggregate,
+    /// Coinciden una columna de examen y el agregado oficial.
+    Both,
+}
+
+/// Lectura específica del examen como checkpoint integrador.
+///
+/// No afirma cobertura curricular ni representatividad: solo contrasta el
+/// resultado del examen con el desempeño ordinario que sí está en los datos.
+#[derive(Debug, Clone, Serialize)]
+pub struct ExamAnalytics {
+    pub evaluation_id: Option<String>,
+    pub source: ExamSource,
+    pub weight: Option<f64>,
+    /// Promedio de los puntos oficiales del agregado `EXA`, si existe.
+    pub official_mean: Option<f64>,
+    pub mean_pct: Option<f64>,
+    pub evaluated_count: usize,
+    pub coverage: f64,
+    pub ordinary_mean_pct: Option<f64>,
+    /// `exam_pct - ordinary_composite_pct`.
+    pub gap_pct: Option<f64>,
+    pub association: Option<Alignment>,
+    pub validity: Validity,
+    pub notes: Vec<MetricNote>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PartialEvaluationAnalytics {
     pub roster_size: usize,
@@ -191,6 +234,7 @@ pub struct PartialEvaluationAnalytics {
     pub weight_basis: WeightBasis,
     pub evaluations: Vec<EvaluationAnalytics>,
     pub consistency: Vec<StudentConsistency>,
+    pub exam: Option<ExamAnalytics>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

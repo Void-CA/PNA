@@ -1,4 +1,6 @@
-use crate::domain::grades::model::{EvaluationColumn, GradeValue, MaxScoreSource, ParsedGradebook};
+use crate::domain::grades::model::{
+    EvaluationColumn, EvaluationKind, GradeValue, MaxScoreSource, ParsedGradebook,
+};
 use crate::domain::parsing::sheet::normalize_header;
 
 use super::model::{EvaluationRole, WeightBasis};
@@ -8,6 +10,7 @@ const EPSILON: f64 = 1e-9;
 pub(crate) struct EvaluationSeries {
     pub position: usize,
     pub name: String,
+    pub kind: EvaluationKind,
     pub role: EvaluationRole,
     pub max_score: Option<f64>,
     pub max_score_source: MaxScoreSource,
@@ -153,6 +156,7 @@ fn build_series(
     EvaluationSeries {
         position,
         name: evaluation.name.clone(),
+        kind: evaluation.kind,
         role,
         max_score: evaluation.max_score,
         max_score_source: evaluation.max_score_source,
@@ -203,6 +207,7 @@ mod tests {
         EvaluationColumn {
             name: name.to_string(),
             index: 0,
+            kind: EvaluationKind::Ordinary,
             max_score,
             max_score_source: if max_score.is_some() {
                 MaxScoreSource::Fraction

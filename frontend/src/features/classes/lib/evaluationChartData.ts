@@ -1,4 +1,7 @@
-import type { EvaluationSummary } from '@/features/classes/contracts/gradebook';
+import type {
+  EvaluationKind,
+  EvaluationSummary,
+} from '@/features/classes/contracts/gradebook';
 
 import { compactEvaluationLabels } from './evaluationLabels';
 
@@ -11,6 +14,7 @@ export interface EvaluationAverageDatum {
   label: string;
   /** Nombre completo para el tooltip. */
   fullName: string;
+  kind: EvaluationKind;
   promedio: number;
   faltante: number;
   maximo: number;
@@ -32,6 +36,7 @@ export function buildEvaluationAverageData(
       key: `${evaluation.id}:${index}`,
       label: labels[index],
       fullName: evaluation.name,
+      kind: evaluation.kind,
       promedio,
       faltante: Math.max(0, maximo - promedio),
       maximo,

@@ -14,17 +14,17 @@ pub use analysis::{
 };
 pub use analytics::{
     Alignment, ClassAnalytics, ClassProjection, Concentration, ConsistencyBand, DataStatus,
-    EvaluationAnalytics, EvaluationRole, Interval, IntervalKind, MetricNote,
-    PartialEvaluationAnalytics, PartialStatus, ProjectionScenario, ProjectionStatus, ScenarioKind,
-    StudentConsistency, StudentProjection, Validity, WeightBasis, build_projection,
+    EvaluationAnalytics, EvaluationRole, ExamAnalytics, ExamSource, Interval, IntervalKind,
+    MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionScenario, ProjectionStatus,
+    ScenarioKind, StudentConsistency, StudentProjection, Validity, WeightBasis, build_projection,
 };
 pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};
 pub use error::EngineError;
 pub use grades::{
-    AcademicStatus, AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue,
-    MIN_PASSING_SUM, MaxScoreSource, PASSING_SCORE, ParseWarning, ParsedGradebook, course_status,
-    final_grade, final_passed, mathematically_possible, parse_cell, partial_status,
+    AcademicStatus, AggregateColumn, AggregateKind, EvaluationColumn, EvaluationKind, GradeRecord,
+    GradeValue, MIN_PASSING_SUM, MaxScoreSource, PASSING_SCORE, ParseWarning, ParsedGradebook,
+    course_status, final_grade, final_passed, mathematically_possible, parse_cell, partial_status,
     points_needed_in_p2,
 };
 pub use parsing::{

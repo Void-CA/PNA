@@ -1,11 +1,22 @@
-use crate::domain::grades::model::{AggregateKind, GradeValue, MaxScoreSource};
+use crate::domain::grades::model::{
+    AggregateKind, EvaluationKind, GradeValue, MaxScoreSource,
+};
 use crate::domain::parsing::sheet::normalize_header;
 
 #[derive(Debug, Clone)]
 pub(super) struct EvaluationCandidate {
     pub(super) index: usize,
     pub(super) name: String,
+    pub(super) kind: EvaluationKind,
     pub(super) weight_percent: Option<f64>,
+}
+
+/// Convención de la fuente académica: la columna cuyo encabezado menciona
+/// «examen» representa el instrumento de examen. Es la única heurística de
+/// nombre y vive en el adaptador de importación; el dominio solo consume la
+/// identidad resultante.
+pub(super) fn is_exam_header(header: &str) -> bool {
+    normalize_header(header).contains("EXAMEN")
 }
 
 pub(super) fn is_key_header(header: &str) -> bool {

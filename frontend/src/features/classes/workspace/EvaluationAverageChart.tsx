@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -54,7 +55,14 @@ export function EvaluationAverageChart({
             fill="#6366f1"
             cursor="pointer"
             onClick={openEvaluation}
-          />
+          >
+            {data.map((datum) => (
+              <Cell
+                key={`promedio-${datum.key}`}
+                fill={datum.kind === 'exam' ? '#0ea5e9' : '#6366f1'}
+              />
+            ))}
+          </Bar>
           <Bar
             dataKey="faltante"
             name="Faltante"
@@ -63,7 +71,14 @@ export function EvaluationAverageChart({
             radius={[4, 4, 0, 0]}
             cursor="pointer"
             onClick={openEvaluation}
-          />
+          >
+            {data.map((datum) => (
+              <Cell
+                key={`faltante-${datum.key}`}
+                fill={datum.kind === 'exam' ? '#bae6fd' : '#c4b5fd'}
+              />
+            ))}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -82,6 +97,11 @@ function EvaluationTooltip({
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
       <div className="max-w-64 font-semibold text-slate-800">{datum.fullName}</div>
+      {datum.kind === 'exam' && (
+        <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+          Examen
+        </div>
+      )}
       <div className="mt-1 text-slate-600">
         Promedio:{' '}
         <span className="font-semibold">{fmtNumber(datum.promedio, 1)}</span>

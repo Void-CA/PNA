@@ -1,4 +1,4 @@
-import type { MaxScoreSource } from './gradebook';
+import type { EvaluationKind, MaxScoreSource } from './gradebook';
 
 export type WeightBasis = 'official' | 'max_score' | 'equal';
 
@@ -45,7 +45,8 @@ export type MetricNote =
   | 'sensitive_to_weights'
   | 'sensitive_to_composition'
   | 'sensitive_to_reference'
-  | 'missing_not_at_random';
+  | 'missing_not_at_random'
+  | 'exam_without_instrument';
 
 export type EvaluationRole = 'instrument' | 'component';
 
@@ -55,7 +56,7 @@ export interface StudentConsistency {
   carnet: string;
   name: string;
   evaluations_used: number;
-  instrument_count: number;
+  ordinary_count: number;
   coverage: number;
   mean_pct: number | null;
   sd_pct: number | null;
@@ -102,6 +103,7 @@ export interface EvaluationAnalytics {
   id: string;
   name: string;
   position: number;
+  kind: EvaluationKind;
   role: EvaluationRole;
   weight: number;
   weight_basis: WeightBasis;
@@ -117,6 +119,23 @@ export interface EvaluationAnalytics {
   alignment: Alignment | null;
 }
 
+export type ExamSource = 'evaluation' | 'aggregate' | 'both';
+
+export interface ExamAnalytics {
+  evaluation_id: string | null;
+  source: ExamSource;
+  weight: number | null;
+  official_mean: number | null;
+  mean_pct: number | null;
+  evaluated_count: number;
+  coverage: number;
+  ordinary_mean_pct: number | null;
+  gap_pct: number | null;
+  association: Alignment | null;
+  validity: Validity;
+  notes: MetricNote[];
+}
+
 export interface PartialEvaluationAnalytics {
   roster_size: number;
   status: PartialStatus;
@@ -127,6 +146,7 @@ export interface PartialEvaluationAnalytics {
   weight_basis: WeightBasis;
   evaluations: EvaluationAnalytics[];
   consistency: StudentConsistency[];
+  exam: ExamAnalytics | null;
 }
 
 export type ProjectionStatus =

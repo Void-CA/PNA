@@ -6,8 +6,8 @@ use sha2::{Digest, Sha256};
 
 use crate::app::error::{AppError, AppResult};
 use crate::domain::{
-    AggregateKind, ClassMetadata, ParseWarning, ParsedAttendance, ParsedGradebook, ParsedSheet,
-    SheetKind, detect_and_parse,
+    AggregateKind, ClassMetadata, EvaluationKind, ParseWarning, ParsedAttendance, ParsedGradebook,
+    ParsedSheet, SheetKind, detect_and_parse,
 };
 
 mod storage;
@@ -124,8 +124,13 @@ pub(super) fn suggest_partial(source: &SourceFile) -> Option<i64> {
     if gradebook
         .evaluations
         .iter()
-        .any(|evaluation| evaluation.name.to_lowercase().contains("examen"))
+        .any(|evaluation| evaluation.kind == EvaluationKind::Exam)
     {
+        return Some(2);
+    }
+    if gradebook.aggregate(AggregateKind::Exa).is_some_and(|column| {
+        column.weight_percent.is_none_or(|weight| weight > 0.0)
+    }) {
         return Some(2);
     }
     None

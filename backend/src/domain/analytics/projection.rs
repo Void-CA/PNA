@@ -446,7 +446,7 @@ fn dedupe(notes: Vec<MetricNote>) -> Vec<MetricNote> {
 mod tests {
     use super::*;
     use crate::domain::grades::model::{
-        EvaluationColumn, GradeRecord, MaxScoreSource, ParsedGradebook,
+        EvaluationColumn, EvaluationKind, GradeRecord, MaxScoreSource, ParsedGradebook,
     };
     use crate::domain::parsing::metadata::ClassMetadata;
 
@@ -454,6 +454,11 @@ mod tests {
         EvaluationColumn {
             name: name.to_string(),
             index: position,
+            kind: if name == "Examen" {
+                EvaluationKind::Exam
+            } else {
+                EvaluationKind::Ordinary
+            },
             max_score: Some(max),
             max_score_source: MaxScoreSource::Fraction,
             weight_percent: Some(weight),

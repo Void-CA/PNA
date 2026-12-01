@@ -5,11 +5,15 @@ mod consistency;
 use crate::domain::attendance::parser::parse_date_header;
 use crate::domain::error::EngineError;
 pub use cell::parse_cell;
-use columns::{EvaluationCandidate, aggregate_kind, infer_max_score, is_cec_header, is_key_header};
+use columns::{
+    EvaluationCandidate, aggregate_kind, infer_max_score, is_cec_header, is_exam_header,
+    is_key_header,
+};
 use consistency::check_consistency;
 
 use crate::domain::grades::model::{
-    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, ParseWarning, ParsedGradebook,
+    AggregateColumn, AggregateKind, EvaluationColumn, EvaluationKind, GradeRecord, ParseWarning,
+    ParsedGradebook,
 };
 use crate::domain::parsing::metadata::parse_metadata;
 use crate::domain::parsing::sheet::{
@@ -59,6 +63,7 @@ pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineErr
             evaluation_candidates.push(EvaluationCandidate {
                 index,
                 name: "Evaluación Docente".to_string(),
+                kind: EvaluationKind::Ordinary,
                 weight_percent: parse_weight_percent(&header),
             });
             continue;
@@ -75,6 +80,11 @@ pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineErr
 
         evaluation_candidates.push(EvaluationCandidate {
             index,
+            kind: if is_exam_header(&header) {
+                EvaluationKind::Exam
+            } else {
+                EvaluationKind::Ordinary
+            },
             name: header,
             weight_percent: None,
         });
@@ -223,6 +233,7 @@ pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineErr
             EvaluationColumn {
                 name: candidate.name.clone(),
                 index: candidate.index,
+                kind: candidate.kind,
                 max_score,
                 max_score_source: source,
                 weight_percent: candidate.weight_percent,

@@ -18,10 +18,13 @@ export type GradeValue =
 
 export type MaxScoreSource = 'fraction' | 'weight' | 'observed' | 'unknown';
 
+export type EvaluationKind = 'ordinary' | 'exam';
+
 export interface EvaluationSummary {
   id: string;
   name: string;
   position: number;
+  kind: EvaluationKind;
   max_score: number | null;
   max_score_source: MaxScoreSource;
   weight_percent: number | null;

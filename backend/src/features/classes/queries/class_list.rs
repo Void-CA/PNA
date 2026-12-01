@@ -30,13 +30,14 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
                      SELECT 1 FROM aggregate_columns ac \
                      JOIN partial_results pr ON pr.partial_id = ac.partial_id \
                      WHERE ac.partial_id = pa.id AND ac.kind = 'exa' \
-                       AND ac.weight_percent > 0 AND pr.exa > 0 \
+                       AND (ac.weight_percent IS NULL OR ac.weight_percent > 0) \
+                       AND pr.exa > 0 \
                    ) \
                    OR EXISTS ( \
                      SELECT 1 FROM evaluations ev \
                      JOIN grades g ON g.evaluation_id = ev.id \
                      WHERE ev.partial_id = pa.id \
-                       AND lower(ev.name) LIKE '%examen%' \
+                       AND ev.kind = 'exam' \
                        AND COALESCE(g.numeric_value, g.obtained) > 0 \
                    ) \
                  )) AS closed_partials, \

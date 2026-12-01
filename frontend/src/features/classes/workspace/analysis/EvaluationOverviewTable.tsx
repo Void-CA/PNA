@@ -46,7 +46,7 @@ export function EvaluationOverviewTable({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Evaluaciones: pérdida y cobertura</CardTitle>
+          <CardTitle>Evaluaciones: pérdida y participación</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-slate-500">
@@ -58,6 +58,9 @@ export function EvaluationOverviewTable({
   }
 
   const rows = [...data.evaluations].sort((left, right) => {
+    if (left.kind !== right.kind) {
+      return left.kind === 'exam' ? -1 : 1;
+    }
     const leftShare = left.concentration?.share ?? -1;
     const rightShare = right.concentration?.share ?? -1;
     return rightShare - leftShare;
@@ -66,11 +69,11 @@ export function EvaluationOverviewTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Evaluaciones: pérdida y cobertura</CardTitle>
+        <CardTitle>Evaluaciones: pérdida y participación</CardTitle>
         <p className="text-xs text-slate-500">
-          Dónde se pierden los puntos y qué parte del grupo está evaluada. Activa
-          «Análisis avanzado» para ver alineación, consistencia y rangos de
-          sensibilidad.
+          Dónde se pierden los puntos y qué parte del grupo está evaluada. El
+          examen se marca y se muestra primero. Activa «Análisis avanzado» para
+          ver asociación, consistencia y rangos de sensibilidad.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -80,7 +83,7 @@ export function EvaluationOverviewTable({
             <TableRow>
               <TableHead>Evaluación</TableHead>
               <TableHead className="text-right">Peso</TableHead>
-              <TableHead className="text-right">Cobertura</TableHead>
+              <TableHead className="text-right">Participación</TableHead>
               <TableHead className="text-right">Déficit</TableHead>
               <TableHead className="text-right">Pérdida</TableHead>
               <TableHead>Estado</TableHead>
@@ -106,6 +109,9 @@ export function EvaluationOverviewTable({
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-slate-700">{row.name}</span>
+                    {row.kind === 'exam' && (
+                      <Badge variant="info">Examen</Badge>
+                    )}
                     {row.role === 'component' && (
                       <Badge variant="secondary">Componente</Badge>
                     )}
@@ -161,9 +167,9 @@ export function EvaluationOverviewTable({
         <p className="px-4 py-3 text-[11px] text-slate-500">
           Déficit = 100% − promedio normalizado. Pérdida = participación en la
           pérdida observada por estudiante matriculado. Una evaluación con
-          cobertura baja o estructura incompleta se muestra como provisional. Si
-          todos los puntajes de una evaluación están en cero, confirma si se aplicó
-          antes de leer su pérdida.
+          participación baja o estructura incompleta se muestra como provisional.
+          Si todos los puntajes de una evaluación están en cero, confirma si se
+          aplicó antes de leer su pérdida.
         </p>
       </CardContent>
     </Card>

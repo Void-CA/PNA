@@ -135,7 +135,48 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn migrates_existing_evaluations_to_canonical_kind() {
+    let (pool, dir) = database().await;
+    import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+
+    sqlx::query("ALTER TABLE evaluations DROP COLUMN kind")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA user_version = 6")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    schema::initialize(&pool).await.unwrap();
+
+    let exam_kind: String =
+        sqlx::query_scalar("SELECT kind FROM evaluations WHERE name = 'Examen' LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let ordinary_kind: String =
+        sqlx::query_scalar("SELECT kind FROM evaluations WHERE name = 'Práctica 1' LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(exam_kind, "exam");
+    assert_eq!(ordinary_kind, "ordinary");
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -205,6 +246,18 @@ async fn imports_and_reloads_a_full_class() {
     assert!(detail.partials.iter().all(|partial| partial.has_grades));
     assert!(detail.partials.iter().all(|partial| partial.has_attendance));
     assert_eq!(detail.imports.len(), 4);
+    let exam_kind: String =
+        sqlx::query_scalar("SELECT kind FROM evaluations WHERE name = 'Examen' LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(exam_kind, "exam");
+    let ordinary_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM evaluations WHERE kind = 'ordinary'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(ordinary_count, 15, "solo el examen tiene identidad propia");
     assert!(!detail.course.class.finals_are_definitive);
     assert!(
         detail
@@ -215,6 +268,7 @@ async fn imports_and_reloads_a_full_class() {
     );
 
     let partial_two = detail.analytics.partial2.as_ref().unwrap();
+    assert!(partial_two.exam.is_some());
     let exam = partial_two
         .evaluations
         .iter()
@@ -569,8 +623,8 @@ async fn merges_students_with_same_carnet_base() {
     .unwrap();
     let evaluation_id: i64 = sqlx::query_scalar(
         "INSERT INTO evaluations \
-         (partial_id, name, position, max_score, max_score_source, weight_percent) \
-         VALUES (?, 'Prueba', 0, 100, 'observed', NULL) RETURNING id",
+         (partial_id, name, position, kind, max_score, max_score_source, weight_percent) \
+         VALUES (?, 'Prueba', 0, 'ordinary', 100, 'observed', NULL) RETURNING id",
     )
     .bind(partial_id)
     .fetch_one(&pool)

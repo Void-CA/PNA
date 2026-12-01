@@ -10,6 +10,7 @@ import { ConsistencyTable } from './ConsistencyTable';
 import { DeltaSummaryCard } from './DeltaSummaryCard';
 import { EvaluationAnalyticsTable } from './EvaluationAnalyticsTable';
 import { EvaluationOverviewTable } from './EvaluationOverviewTable';
+import { ExamAnalyticsCard } from './ExamAnalyticsCard';
 import { ProjectionTable } from './ProjectionTable';
 import { NoPartialData, NotEnoughData } from './AnalysisEmpty';
 import { useAnalysisData } from './useAnalysisData';
@@ -78,7 +79,7 @@ export function AnalysisPage() {
             </div>
             <p className="text-xs text-slate-500">
               {advanced
-                ? 'Alineación, consistencia y sensibilidad para explorar los datos. No implican causalidad.'
+                ? 'Asociación, consistencia y sensibilidad para explorar los datos. No implican causalidad.'
                 : 'Primero las señales que requieren acción. El detalle estadístico está en «Análisis avanzado».'}
             </p>
           </div>
@@ -112,6 +113,8 @@ export function AnalysisPage() {
           />
         </div>
       )}
+
+      {analytics?.exam && <ExamAnalyticsCard exam={analytics.exam} />}
 
       {advanced ? (
         <EvaluationAnalyticsTable data={analytics} onOpen={openEvaluation} />

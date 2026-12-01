@@ -9,7 +9,8 @@ use crate::domain::AggregateKind;
 use super::super::source::{SourceFile, copy_source_file};
 use super::imports::insert_import;
 use super::mapping::{
-    aggregate_kind_to_db, aggregate_value, cec_value, grade_to_columns, max_score_source_to_db,
+    aggregate_kind_to_db, aggregate_value, cec_value, evaluation_kind_to_db, grade_to_columns,
+    max_score_source_to_db,
 };
 use super::rows::{upsert_enrollment, upsert_student};
 
@@ -45,12 +46,13 @@ pub(super) async fn persist_grades(
     for (position, evaluation) in gradebook.evaluations.iter().enumerate() {
         let (id,): (i64,) = sqlx::query_as(
             "INSERT INTO evaluations \
-             (partial_id, name, position, max_score, max_score_source, weight_percent) \
-             VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+             (partial_id, name, position, kind, max_score, max_score_source, weight_percent) \
+             VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(partial_id)
         .bind(&evaluation.name)
         .bind(position as i64)
+        .bind(evaluation_kind_to_db(evaluation.kind))
         .bind(evaluation.max_score)
         .bind(max_score_source_to_db(evaluation.max_score_source))
         .bind(evaluation.weight_percent)

@@ -1,10 +1,11 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AttendanceAnalysis, ClassMetadata, ConsistencyBand, CourseAnalysis, DataStatus, EngineError,
-    EvaluationColumn, EvaluationRole, GradeRecord, GradeValue, MaxScoreSource, MetricNote,
-    PartialEvaluationAnalytics, PartialStatus, ParsedGradebook, ProjectionStatus, SheetKind,
-    Validity, WeightBasis, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
+    AggregateColumn, AggregateKind, AttendanceAnalysis, ClassMetadata, ConsistencyBand,
+    CourseAnalysis, DataStatus, EngineError, EvaluationColumn, EvaluationKind, EvaluationRole,
+    ExamSource, GradeRecord, GradeValue, MaxScoreSource, MetricNote, PartialEvaluationAnalytics,
+    PartialStatus, ParsedGradebook, ProjectionStatus, SheetKind, Validity, WeightBasis,
+    build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -273,7 +274,16 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
         .iter()
         .find(|evaluation| evaluation.name == "Examen")
         .unwrap();
+    assert_eq!(exam.kind, EvaluationKind::Exam);
     assert_eq!(exam.role, EvaluationRole::Instrument);
+    let exam_summary = analytics.exam.as_ref().unwrap();
+    assert_eq!(exam_summary.source, ExamSource::Both);
+    assert_eq!(exam_summary.weight, Some(30.0));
+    assert_eq!(exam_summary.validity, Validity::Valid);
+    assert!(
+        exam_summary.gap_pct.unwrap() < 0.0,
+        "el examen rinde por debajo del composite ordinario"
+    );
     let concentration = exam.concentration.as_ref().unwrap();
     assert!((concentration.lost_points.unwrap() - 540.0).abs() < 1.0);
     assert!((concentration.share.unwrap() - 0.642).abs() < 0.01);
@@ -297,8 +307,8 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
         .iter()
         .find(|student| student.carnet == "24-A0201-0203")
         .unwrap();
-    assert_eq!(first_consistency.evaluations_used, 7);
-    assert_eq!(first_consistency.instrument_count, 7);
+    assert_eq!(first_consistency.evaluations_used, 6);
+    assert_eq!(first_consistency.ordinary_count, 6);
     assert!((first_consistency.coverage - 1.0).abs() < 1e-9);
     assert!(first_consistency.sd_pct.is_some());
     assert!(first_consistency.sd_percentile.is_some());
@@ -326,6 +336,110 @@ fn evaluation_analytics_summarizes_concentration_and_alignment() {
     assert_eq!(cec.role, EvaluationRole::Component);
     assert!(cec.concentration.is_none());
     assert!(cec.alignment.is_none());
+}
+
+#[test]
+fn parser_marks_the_exam_as_an_institutional_identity() {
+    let partial_one = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let partial_two = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+
+    assert!(
+        partial_one
+            .evaluations
+            .iter()
+            .all(|evaluation| evaluation.kind == EvaluationKind::Ordinary),
+        "el parcial 1 no trae una columna de examen"
+    );
+
+    let exam = partial_two
+        .evaluations
+        .iter()
+        .find(|evaluation| evaluation.name == "Examen")
+        .unwrap();
+    assert_eq!(exam.kind, EvaluationKind::Exam);
+    assert!(
+        partial_two
+            .evaluations
+            .iter()
+            .filter(|evaluation| evaluation.name.starts_with("Práctica"))
+            .all(|evaluation| evaluation.kind == EvaluationKind::Ordinary)
+    );
+}
+
+#[test]
+fn aggregate_only_exam_is_analyzed_without_an_instrument() {
+    let roster = 10;
+    let evaluations = vec![synthetic_evaluation("Práctica 1", Some(10.0))];
+    let aggregates = vec![AggregateColumn {
+        name: "EXA[30%]".to_string(),
+        index: 1,
+        kind: AggregateKind::Exa,
+        weight_percent: Some(30.0),
+    }];
+    let records = (0..roster)
+        .map(|index| GradeRecord {
+            carnet: format!("{index}"),
+            name: format!("Estudiante {index}"),
+            email: None,
+            program: None,
+            grades: vec![GradeValue::Fraction {
+                obtained: 8.0,
+                total: 10.0,
+            }],
+            aggregates: vec![GradeValue::Numeric(15.0)],
+        })
+        .collect::<Vec<_>>();
+    let gradebook = ParsedGradebook {
+        metadata: ClassMetadata::default(),
+        evaluations,
+        aggregates,
+        records,
+        warnings: Vec::new(),
+    };
+
+    let analytics =
+        PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, Some(100.0));
+    let exam = analytics.exam.expect("el EXA oficial debe producir un examen");
+
+    assert_eq!(exam.source, ExamSource::Aggregate);
+    assert_eq!(exam.weight, Some(30.0));
+    assert_eq!(exam.official_mean, Some(15.0));
+    assert_eq!(exam.mean_pct, Some(50.0));
+    assert_eq!(exam.ordinary_mean_pct, Some(80.0));
+    assert_eq!(exam.gap_pct, Some(-30.0));
+    assert!(exam.association.is_none());
+    assert!(exam.notes.contains(&MetricNote::ExamWithoutInstrument));
+}
+
+#[test]
+fn exam_association_uses_the_ordinary_composite() {
+    let gradebook = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+    let analytics =
+        PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, Some(100.0));
+    let exam = analytics.exam.as_ref().unwrap();
+    let association = exam.association.as_ref().unwrap();
+
+    assert_eq!(association.reference, "weighted_ordinary_evaluations");
+    assert_eq!(association.n, 31);
+    assert!(association.rho.unwrap() < -0.5);
+}
+
+#[test]
+fn exam_identity_does_not_depend_on_the_name() {
+    let mut named_exam_but_ordinary = partial_two_without_exam();
+    named_exam_but_ordinary.evaluations[0].name = "Examen".to_string();
+    assert!(
+        !named_exam_but_ordinary.has_positive_exam_grade(),
+        "una evaluación llamada Examen sin identidad Exam no cierra el parcial"
+    );
+
+    let mut exam_without_the_name = partial_two_without_exam();
+    exam_without_the_name.evaluations[0].name = "Evaluación integradora".to_string();
+    exam_without_the_name.evaluations[0].kind = EvaluationKind::Exam;
+    assert!(
+        exam_without_the_name.has_positive_exam_grade(),
+        "la identidad Exam cierra el parcial aunque el nombre no diga Examen"
+    );
 }
 
 #[test]
@@ -668,9 +782,22 @@ fn rejects_empty_and_invalid_input() {
 }
 
 fn synthetic_evaluation(name: &str, max_score: Option<f64>) -> EvaluationColumn {
+    synthetic_evaluation_with_kind(name, max_score, EvaluationKind::Ordinary)
+}
+
+fn synthetic_exam(name: &str, max_score: Option<f64>) -> EvaluationColumn {
+    synthetic_evaluation_with_kind(name, max_score, EvaluationKind::Exam)
+}
+
+fn synthetic_evaluation_with_kind(
+    name: &str,
+    max_score: Option<f64>,
+    kind: EvaluationKind,
+) -> EvaluationColumn {
     EvaluationColumn {
         name: name.to_string(),
         index: 0,
+        kind,
         max_score,
         max_score_source: MaxScoreSource::Fraction,
         weight_percent: None,
@@ -706,7 +833,7 @@ fn partial_one(exam_score: f64) -> ParsedGradebook {
             synthetic_evaluation("Práctica 4", Some(10.0)),
             synthetic_evaluation("Práctica 5", Some(5.0)),
             synthetic_evaluation("Práctica 6", Some(15.0)),
-            synthetic_evaluation("Examen", Some(30.0)),
+            synthetic_exam("Examen", Some(30.0)),
             synthetic_evaluation("Evaluación Docente", Some(10.0)),
         ],
         vec![

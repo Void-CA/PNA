@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::grades::model::{
-    GradeValue, MaxScoreSource, ParseWarning, ParsedGradebook,
+    EvaluationKind, GradeValue, MaxScoreSource, ParseWarning, ParsedGradebook,
 };
 use crate::domain::grades::rules::{
     AcademicStatus, evaluation_likely_not_applied, mathematically_possible, partial_status,
@@ -16,6 +16,7 @@ pub struct EvaluationSummary {
     pub id: String,
     pub name: String,
     pub position: usize,
+    pub kind: EvaluationKind,
     pub max_score: Option<f64>,
     pub max_score_source: MaxScoreSource,
     pub weight_percent: Option<f64>,
@@ -104,6 +105,7 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                     id: format!("eval-{position}"),
                     name: evaluation.name.clone(),
                     position,
+                    kind: evaluation.kind,
                     max_score: evaluation.max_score,
                     max_score_source: evaluation.max_score_source,
                     weight_percent: evaluation.weight_percent,
@@ -223,12 +225,17 @@ fn count_status(students: &[StudentPartialSummary], status: AcademicStatus) -> u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::grades::model::{EvaluationColumn, GradeRecord};
+    use crate::domain::grades::model::{EvaluationColumn, EvaluationKind, GradeRecord};
 
     fn evaluation(position: usize, name: &str) -> EvaluationColumn {
         EvaluationColumn {
             name: name.to_string(),
             index: position,
+            kind: if name == "Examen" {
+                EvaluationKind::Exam
+            } else {
+                EvaluationKind::Ordinary
+            },
             max_score: Some(10.0),
             max_score_source: MaxScoreSource::Fraction,
             weight_percent: Some(10.0),

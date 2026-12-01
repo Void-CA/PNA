@@ -1,11 +1,13 @@
-use crate::domain::grades::model::{MaxScoreSource, ParsedGradebook};
+use crate::domain::grades::model::{
+    AggregateKind, EvaluationKind, GradeValue, MaxScoreSource, ParsedGradebook,
+};
 use crate::domain::grades::rules::evaluation_likely_not_applied;
 
 use super::context::{EvaluationContext, EvaluationSeries, clamp_pct, supported_weight_bases};
 use super::model::{
     Alignment, Concentration, ConsistencyBand, DataStatus, EvaluationAnalytics, EvaluationRole,
-    Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    StudentConsistency, Validity, WeightBasis,
+    ExamAnalytics, ExamSource, Interval, IntervalKind, MetricNote, PartialEvaluationAnalytics,
+    PartialStatus, StudentConsistency, Validity, WeightBasis,
 };
 use super::stats::{
     SplitMix64, bootstrap_spearman_ci, kendall_tau_b, mean, percentile_interval, sample_std_dev,
@@ -22,6 +24,14 @@ const SHARE_SENSITIVITY_THRESHOLD: f64 = 0.05;
 const STABLE_SD: f64 = 10.0;
 const MODERATE_SD: f64 = 20.0;
 const EPSILON: f64 = 1e-9;
+
+fn is_ordinary(series: &EvaluationSeries) -> bool {
+    series.role == EvaluationRole::Instrument && series.kind == EvaluationKind::Ordinary
+}
+
+fn is_exam(series: &EvaluationSeries) -> bool {
+    series.role == EvaluationRole::Instrument && series.kind == EvaluationKind::Exam
+}
 
 impl From<&ParsedGradebook> for PartialEvaluationAnalytics {
     fn from(gradebook: &ParsedGradebook) -> Self {
@@ -66,6 +76,7 @@ impl PartialEvaluationAnalytics {
         }
         apply_data_status(&mut evaluations, data_status);
         let consistency = build_consistency(gradebook, &context, data_status);
+        let exam = build_exam(gradebook, &context, &evaluations);
 
         Self {
             roster_size: context.roster,
@@ -77,6 +88,7 @@ impl PartialEvaluationAnalytics {
             weight_basis: context.weight_basis,
             evaluations,
             consistency,
+            exam,
         }
     }
 }
@@ -128,6 +140,7 @@ fn build_evaluation(
         id: format!("eval-{index}"),
         name: series.name.clone(),
         position: series.position,
+        kind: series.kind,
         role: series.role,
         weight: series.weight,
         weight_basis: context.weight_basis,
@@ -307,12 +320,17 @@ fn build_alignment(
         return None;
     }
 
-    let instrument_count = context
+    let ordinary_count = context
         .series
         .iter()
-        .filter(|candidate| candidate.role == EvaluationRole::Instrument)
+        .filter(|candidate| is_ordinary(candidate))
         .count();
-    if instrument_count < MIN_OTHER_EVALUATIONS + 1 {
+    let required_ordinary = if is_exam(series) {
+        MIN_OTHER_EVALUATIONS
+    } else {
+        MIN_OTHER_EVALUATIONS + 1
+    };
+    if ordinary_count < required_ordinary {
         return Some(empty_alignment(
             Validity::NotApplicable,
             vec![MetricNote::TooFewEvaluations],
@@ -330,7 +348,7 @@ fn build_alignment(
         let mut available = 0usize;
 
         for (other_index, other) in context.series.iter().enumerate() {
-            if other_index == index || other.role != EvaluationRole::Instrument {
+            if other_index == index || !is_ordinary(other) {
                 continue;
             }
             if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
@@ -434,9 +452,9 @@ fn build_alignment(
     }
 
     let reference = if context.weight_basis == WeightBasis::Equal {
-        "equal_weight_other_evaluations"
+        "equal_weight_ordinary_evaluations"
     } else {
-        "weighted_other_evaluations"
+        "weighted_ordinary_evaluations"
     };
 
     Some(Alignment {
@@ -474,7 +492,7 @@ fn empty_alignment(validity: Validity, notes: Vec<MetricNote>) -> Alignment {
         sd_pct: 0.0,
         at_max_pct: 0.0,
         at_min_pct: 0.0,
-        reference: "weighted_other_evaluations".to_string(),
+        reference: "weighted_ordinary_evaluations".to_string(),
         validity,
         notes,
     }
@@ -515,15 +533,15 @@ fn build_consistency(
     context: &EvaluationContext,
     data_status: DataStatus,
 ) -> Vec<StudentConsistency> {
-    let instrument_indices = context
+    let ordinary_indices = context
         .series
         .iter()
         .enumerate()
-        .filter(|(_, series)| series.role == EvaluationRole::Instrument)
+        .filter(|(_, series)| is_ordinary(series))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    let instrument_count = instrument_indices.len();
-    let has_all_zero = instrument_indices
+    let ordinary_count = ordinary_indices.len();
+    let has_all_zero = ordinary_indices
         .iter()
         .any(|index| series_all_zero(&context.series[*index]));
 
@@ -532,7 +550,7 @@ fn build_consistency(
         .iter()
         .enumerate()
         .map(|(student_index, record)| {
-            let values = instrument_indices
+            let values = ordinary_indices
                 .iter()
                 .filter_map(|index| {
                     context.series[*index]
@@ -543,8 +561,8 @@ fn build_consistency(
                 })
                 .collect::<Vec<_>>();
             let used = values.len();
-            let coverage = if instrument_count > 0 {
-                used as f64 / instrument_count as f64
+            let coverage = if ordinary_count > 0 {
+                used as f64 / ordinary_count as f64
             } else {
                 0.0
             };
@@ -564,7 +582,7 @@ fn build_consistency(
                 None => ConsistencyBand::Unknown,
             };
 
-            let with_value = instrument_indices
+            let with_value = ordinary_indices
                 .iter()
                 .filter(|index| {
                     context.series[**index]
@@ -622,7 +640,7 @@ fn build_consistency(
                 DataStatus::Complete => {}
             }
 
-            let validity = if instrument_count < 3 || used < 2 {
+            let validity = if ordinary_count < 3 || used < 2 {
                 Validity::NotApplicable
             } else if used < 3 || coverage < MIN_COVERAGE {
                 Validity::Insufficient
@@ -640,7 +658,7 @@ fn build_consistency(
                 carnet: record.carnet.clone(),
                 name: record.name.clone(),
                 evaluations_used: used,
-                instrument_count,
+                ordinary_count,
                 coverage,
                 mean_pct,
                 sd_pct,
@@ -676,6 +694,168 @@ fn build_consistency(
     }
 
     students
+}
+
+fn build_exam(
+    gradebook: &ParsedGradebook,
+    context: &EvaluationContext,
+    evaluations: &[EvaluationAnalytics],
+) -> Option<ExamAnalytics> {
+    let exam_index = context.series.iter().position(is_exam);
+    let exa_index = gradebook.aggregate_index(AggregateKind::Exa);
+    let exa_weight = exa_index
+        .and_then(|index| gradebook.aggregates.get(index))
+        .and_then(|column| column.weight_percent)
+        .filter(|weight| *weight > 0.0);
+
+    if exam_index.is_none() && exa_weight.is_none() {
+        return None;
+    }
+
+    let exam_eval = exam_index.and_then(|index| evaluations.get(index));
+    let official_values = exa_weight
+        .and_then(|_| exa_index.map(|index| aggregate_scores(gradebook, index)))
+        .unwrap_or_default();
+    let official_mean = mean(&official_values);
+    let weight = exa_weight.or_else(|| {
+        exam_eval.and_then(|evaluation| {
+            (evaluation.weight_basis != WeightBasis::Equal).then_some(evaluation.weight)
+        })
+    });
+
+    let (mean_pct, evaluated_count, coverage) = match exam_eval {
+        Some(evaluation) => (
+            evaluation.mean_pct,
+            evaluation.evaluated_count,
+            evaluation.coverage,
+        ),
+        None => {
+            let values = weight
+                .filter(|weight| *weight > 0.0)
+                .map(|weight| {
+                    official_values
+                        .iter()
+                        .map(|value| value / weight * 100.0)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            (
+                mean(&values),
+                values.len(),
+                if context.roster > 0 {
+                    values.len() as f64 / context.roster as f64
+                } else {
+                    0.0
+                },
+            )
+        }
+    };
+
+    let ordinary_mean_pct = mean(
+        &ordinary_composites(context)
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>(),
+    );
+    let gap_pct = mean_pct
+        .zip(ordinary_mean_pct)
+        .map(|(exam, ordinary)| exam - ordinary);
+    let source = match (exam_index.is_some(), exa_weight.is_some()) {
+        (true, true) => ExamSource::Both,
+        (true, false) => ExamSource::Evaluation,
+        (false, true) => ExamSource::Aggregate,
+        (false, false) => return None,
+    };
+    let association = exam_eval.and_then(|evaluation| evaluation.alignment.clone());
+
+    let mut notes = Vec::new();
+    if exam_eval.is_none() {
+        notes.push(MetricNote::ExamWithoutInstrument);
+    }
+    if coverage < MIN_COVERAGE {
+        notes.push(MetricNote::LowCoverage);
+    }
+    if evaluated_count < MIN_CONCENTRATION_N {
+        notes.push(MetricNote::InsufficientSample);
+    }
+    if mean_pct.is_none() && weight.is_none() {
+        notes.push(MetricNote::StructureUnknown);
+    }
+    if exam_eval.is_some_and(|evaluation| evaluation.all_zero) {
+        notes.push(MetricNote::AllZero);
+    }
+
+    let validity = if exam_eval.is_none() {
+        if evaluated_count >= MIN_CONCENTRATION_N && coverage >= MIN_COVERAGE {
+            Validity::Provisional
+        } else {
+            Validity::Insufficient
+        }
+    } else {
+        exam_eval
+            .and_then(|evaluation| {
+                evaluation
+                    .alignment
+                    .as_ref()
+                    .map(|alignment| alignment.validity)
+            })
+            .or_else(|| {
+                exam_eval.and_then(|evaluation| {
+                    evaluation
+                        .concentration
+                        .as_ref()
+                        .map(|concentration| concentration.validity)
+                })
+            })
+            .unwrap_or(Validity::Insufficient)
+    };
+
+    Some(ExamAnalytics {
+        evaluation_id: exam_eval.map(|evaluation| evaluation.id.clone()),
+        source,
+        weight,
+        official_mean,
+        mean_pct,
+        evaluated_count,
+        coverage,
+        ordinary_mean_pct,
+        gap_pct,
+        association,
+        validity,
+        notes: dedupe(notes),
+    })
+}
+
+fn ordinary_composites(context: &EvaluationContext) -> Vec<Option<f64>> {
+    (0..context.roster)
+        .map(|student| {
+            let mut weighted_sum = 0.0;
+            let mut available_weight = 0.0;
+            for series in &context.series {
+                if !is_ordinary(series) {
+                    continue;
+                }
+                if let Some(value) = series.pct.get(student).and_then(|value| *value) {
+                    weighted_sum += series.weight * clamp_pct(value);
+                    available_weight += series.weight;
+                }
+            }
+            (available_weight > EPSILON).then_some(weighted_sum / available_weight)
+        })
+        .collect()
+}
+
+fn aggregate_scores(gradebook: &ParsedGradebook, index: usize) -> Vec<f64> {
+    gradebook
+        .records
+        .iter()
+        .filter_map(|record| {
+            record
+                .aggregates
+                .get(index)
+                .and_then(GradeValue::raw_score)
+        })
+        .collect()
 }
 
 fn series_all_zero(series: &EvaluationSeries) -> bool {
@@ -1002,9 +1182,7 @@ fn leave_one_out_rho(
         .series
         .iter()
         .enumerate()
-        .filter(|(other_index, other)| {
-            *other_index != index && other.role == EvaluationRole::Instrument
-        })
+        .filter(|(other_index, other)| *other_index != index && is_ordinary(other))
         .map(|(other_index, _)| other_index)
         .collect::<Vec<_>>();
     if others.len() < 2 {
@@ -1077,7 +1255,7 @@ fn missingness_profile(
         let mut available_weight = 0.0;
         let mut available = 0usize;
         for (other_index, other) in context.series.iter().enumerate() {
-            if other_index == index || other.role != EvaluationRole::Instrument {
+            if other_index == index || !is_ordinary(other) {
                 continue;
             }
             if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
@@ -1135,6 +1313,7 @@ mod tests {
         EvaluationSeries {
             position,
             name: format!("Evaluación {position}"),
+            kind: EvaluationKind::Ordinary,
             role: EvaluationRole::Instrument,
             max_score: Some(10.0),
             max_score_source: MaxScoreSource::Fraction,

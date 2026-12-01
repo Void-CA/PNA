@@ -8,15 +8,22 @@ use super::models::*;
 
 pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     // Las tablas y sus índices se declaran en `models.rs`; `create_all` los crea.
+    let previous_version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(pool)
+        .await?;
+
     create_all::<_, AppModels>(pool).await?;
     ensure_columns(pool).await?;
+    if previous_version < 7 {
+        backfill_evaluation_kind(pool).await?;
+    }
     migrate_student_identity(pool).await?;
     // El índice se crea después de la migración para que las bases existentes
     // ya tengan la columna `content_hash`.
     sqlx::query("CREATE INDEX IF NOT EXISTS ix_imports_content_hash ON imports(content_hash)")
         .execute(pool)
         .await?;
-    sqlx::query("PRAGMA user_version = 6").execute(pool).await?;
+    sqlx::query("PRAGMA user_version = 7").execute(pool).await?;
     Ok(())
 }
 
@@ -35,6 +42,13 @@ async fn ensure_columns(pool: &SqlitePool) -> AppResult<()> {
 
     ensure_columns_for(pool, "imports", &[("content_hash", "TEXT")]).await?;
 
+    ensure_columns_for(
+        pool,
+        "evaluations",
+        &[("kind", "TEXT NOT NULL DEFAULT 'ordinary'")],
+    )
+    .await?;
+
     ensure_columns_for(pool, "students", &[("carnet_base", "TEXT")]).await?;
 
     ensure_columns_for(
@@ -47,6 +61,19 @@ async fn ensure_columns(pool: &SqlitePool) -> AppResult<()> {
     )
     .await?;
 
+    Ok(())
+}
+
+/// Migración única para bases anteriores a la identidad canónica del examen.
+/// Los datos nuevos ya llegan clasificados desde el parser; esto solo evita
+/// perder la convención histórica de nombres al abrir una base existente.
+async fn backfill_evaluation_kind(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE evaluations SET kind = 'exam' \
+         WHERE kind = 'ordinary' AND lower(name) LIKE '%examen%'",
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

@@ -16,8 +16,8 @@ export function PartialEvaluationChart({
         <CardTitle>Promedio y faltante por evaluación</CardTitle>
         <p className="text-xs text-slate-500">
           La barra completa equivale al máximo de la evaluación; la parte clara es
-          lo que falta para alcanzarlo. Haz clic en una evaluación para abrir su
-          detalle.
+          lo que falta para alcanzarlo. El examen se muestra en azul. Haz clic en
+          una evaluación para abrir su detalle.
         </p>
       </CardHeader>
       <CardContent>

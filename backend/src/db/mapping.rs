@@ -1,4 +1,4 @@
-use crate::domain::{AggregateKind, AttendanceState, MaxScoreSource};
+use crate::domain::{AggregateKind, AttendanceState, EvaluationKind, MaxScoreSource};
 
 pub fn state_to_db(state: &AttendanceState) -> &str {
     match state {
@@ -26,6 +26,13 @@ pub fn parse_max_score_source(value: &str) -> MaxScoreSource {
         "weight" => MaxScoreSource::Weight,
         "observed" => MaxScoreSource::Observed,
         _ => MaxScoreSource::Unknown,
+    }
+}
+
+pub fn parse_evaluation_kind(value: &str) -> EvaluationKind {
+    match value {
+        "exam" => EvaluationKind::Exam,
+        _ => EvaluationKind::Ordinary,
     }
 }
 

@@ -46,7 +46,7 @@ export function EvaluationHeader({
         { label: evaluation.name },
       ]}
       title={evaluation.name}
-      description={`${partialLabel(ordinal)} · ${
+      description={`${evaluation.kind === 'exam' ? 'Examen · ' : ''}${partialLabel(ordinal)} · ${
         evaluation.applied
           ? 'Aplicada'
           : evaluation.all_zero

@@ -16,7 +16,7 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Asistencias de solo lectura: vista por sesiones con lista de ausentes, matriz completa opcional y datos que se actualizan al reimportar.
 - Riesgo académico y derecho a examen separados: bandas 70/60/50 y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
-- Análisis por evaluación: concentración de la pérdida, dificultad y alineación con el rendimiento restante (DG01/DG02), con intervalos y sensibilidad a los supuestos.
+- Análisis por evaluación: concentración de la pérdida, dificultad y asociación con el rendimiento ordinario (DG01/DG02), con intervalos y sensibilidad a los supuestos.
 - Estado automático del parcial: se cierra cuando el examen tiene al menos una nota mayor que 0; cada parcial vale 100 puntos.
 - Proyección al cierre del segundo parcial: puntos restantes, exigencia y estados asequible/condicional/imposible.
 - Densidad cómoda/compacta y ventana adaptada al monitor.
@@ -69,6 +69,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Riesgo académico**: en el parcial 1 se calcula con `NP1 / máximo evaluado × 100`; desde el parcial 2 se usa la nota final. Bandas: ≥70 al día, 60–69 atención, 50–59 en riesgo, <50 riesgo alto.
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
 - **Estado del parcial**: se cierra automáticamente cuando el examen tiene al menos una nota mayor que 0. Si el examen no existe o todas sus notas son 0, sigue en curso. Cada parcial vale 100 puntos; los pendientes son `100 − puntos observados`. Si el segundo parcial tiene datos y el primero no está cerrado, PNA muestra una inconsistencia en lugar de cerrarlo por su cuenta.
+- **Examen**: tiene identidad institucional propia (`exam`) y se reconoce por la columna de examen o por el agregado `EXA[...]`. La analítica lo contrasta contra el composite de evaluaciones ordinarias y no lo mezcla en la consistencia; no afirma cobertura curricular ni representatividad.
 - **Evaluación probablemente no realizada**: si todos los estudiantes de un grupo de al menos 5 tienen 0 en una evaluación, se marca como posiblemente no realizada. No cuenta como aplicada, no participa en promedios ni insights y, mientras el parcial siga abierto, sus puntos se consideran pendientes en la proyección en lugar de puntos perdidos.
 
 ## Datos

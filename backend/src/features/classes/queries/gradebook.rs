@@ -3,7 +3,9 @@ use std::collections::HashMap;
 use sqlx::{Row, SqlitePool};
 
 use crate::app::error::AppResult;
-use crate::db::mapping::{parse_aggregate_kind, parse_max_score_source};
+use crate::db::mapping::{
+    parse_aggregate_kind, parse_evaluation_kind, parse_max_score_source,
+};
 use crate::db::metadata::metadata_for_partial;
 use crate::domain::{
     AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, ParseWarning,
@@ -17,7 +19,7 @@ pub async fn load_gradebook(
     partial_id: i64,
 ) -> AppResult<Option<ParsedGradebook>> {
     let evaluation_rows = sqlx::query(
-        "SELECT id, name, position, max_score, max_score_source, weight_percent \
+        "SELECT id, name, position, kind, max_score, max_score_source, weight_percent \
          FROM evaluations WHERE partial_id = ? ORDER BY position",
     )
     .bind(partial_id)
@@ -33,9 +35,11 @@ pub async fn load_gradebook(
         .iter()
         .map(|row| {
             let source: String = row.try_get("max_score_source")?;
+            let kind: String = row.try_get("kind")?;
             Ok(EvaluationColumn {
                 index: row.try_get::<i64, _>("position")? as usize,
                 name: row.try_get("name")?,
+                kind: parse_evaluation_kind(&kind),
                 max_score: row.try_get("max_score")?,
                 max_score_source: parse_max_score_source(&source),
                 weight_percent: row.try_get("weight_percent")?,

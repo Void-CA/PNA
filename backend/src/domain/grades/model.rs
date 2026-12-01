@@ -57,6 +57,19 @@ pub enum AggregateKind {
     Other,
 }
 
+/// Identidad institucional de una evaluación.
+///
+/// El examen no es una evaluación ordinaria: es el instrumento que la
+/// institución usa para cerrar y ponderar el parcial. Esta identidad se
+/// persiste y se consume; no se vuelve a inferir desde el nombre en cada
+/// módulo.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluationKind {
+    Ordinary,
+    Exam,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AggregateColumn {
     pub name: String,
@@ -81,6 +94,7 @@ pub enum MaxScoreSource {
 pub struct EvaluationColumn {
     pub name: String,
     pub index: usize,
+    pub kind: EvaluationKind,
     pub max_score: Option<f64>,
     pub max_score_source: MaxScoreSource,
     pub weight_percent: Option<f64>,
@@ -194,7 +208,7 @@ impl ParsedGradebook {
     /// ¿El parcial tiene al menos una nota de examen mayor que 0?
     ///
     /// Es la señal que usa PNA para considerar cerrado un parcial. Se revisan
-    /// tanto una evaluación llamada «Examen» como el agregado `EXA`, porque
+    /// tanto la evaluación con identidad `Exam` como el agregado `EXA`, porque
     /// algunos archivos solo traen el agregado. Un examen con todas las notas
     /// en 0 sigue pendiente.
     pub fn has_positive_exam_grade(&self) -> bool {
@@ -221,7 +235,7 @@ impl ParsedGradebook {
         self.evaluations
             .iter()
             .enumerate()
-            .filter(|(_, evaluation)| evaluation.name.to_lowercase().contains("examen"))
+            .filter(|(_, evaluation)| evaluation.kind == EvaluationKind::Exam)
             .any(|(index, _)| {
                 self.records.iter().any(|record| {
                     record

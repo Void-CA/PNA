@@ -123,6 +123,10 @@ pub struct Evaluation {
     pub partial_id: i64,
     pub name: String,
     pub position: i64,
+    /// Identidad institucional: `ordinary` o `exam`.
+    pub kind: String,
+    /// Importación que produjo esta evaluación. Puede ser nula en datos legacy.
+    pub import_id: Option<i64>,
     pub max_score: Option<f64>,
     pub max_score_source: String,
     pub weight_percent: Option<f64>,
@@ -186,6 +190,8 @@ pub struct AttendanceSessionRow {
     pub label: String,
     pub position: i64,
     pub held: bool,
+    /// Importación que produjo esta sesión. Puede ser nula en datos legacy.
+    pub import_id: Option<i64>,
 }
 
 #[derive(MagicModel, Debug, Clone)]

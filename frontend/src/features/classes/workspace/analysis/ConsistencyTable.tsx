@@ -29,7 +29,7 @@ const BAND: Record<
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
   insufficient_sample: 'Menos de tres evaluaciones utilizables',
-  low_coverage: 'Cobertura menor al 60% de las evaluaciones',
+  low_coverage: 'Participación menor al 60% de las evaluaciones',
   max_inferred: 'Algún máximo se infirió por observación',
   max_unknown: 'Algún máximo no está disponible',
   zero_variance: 'Sin variación entre evaluaciones',
@@ -73,7 +73,8 @@ export function ConsistencyTable({
       <CardHeader>
         <CardTitle>Consistencia del rendimiento</CardTitle>
         <p className="text-xs text-slate-500">
-          Desviación estándar de los porcentajes normalizados por evaluación.
+          Desviación estándar de los porcentajes normalizados de las evaluaciones
+          ordinarias. El examen se analiza aparte como checkpoint integrador.
           Estable ≤ 10, moderada 10–20, variable &gt; 20. El percentil indica la
           posición de la desviación dentro del grupo: mayor percentil, más
           variable que el resto.
@@ -124,7 +125,7 @@ export function ConsistencyTable({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="font-mono">
-                        {student.evaluations_used}/{student.instrument_count}
+                        {student.evaluations_used}/{student.ordinary_count}
                       </div>
                       <div className="text-[10px] text-slate-400">
                         {fmtPercent(student.coverage * 100, 0)}

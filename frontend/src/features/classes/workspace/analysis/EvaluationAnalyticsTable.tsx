@@ -26,25 +26,26 @@ const NOTE_LABELS: Record<MetricNote, string> = {
   floor: 'Suelo: al menos la mitad del grupo está en el mínimo',
   max_inferred: 'Máximo inferido por observación, no declarado',
   max_unknown: 'Máximo desconocido',
-  low_coverage: 'Cobertura menor al 60% del grupo',
+  low_coverage: 'Participación menor al 60% del grupo',
   insufficient_sample: 'Muestra insuficiente para interpretar',
   ci_includes_zero: 'El intervalo de confianza incluye cero',
   weight_assumed: 'Se usaron pesos iguales porque no había una escala común',
   weight_from_max_score: 'Puntos en juego tomados del máximo de la evaluación',
-  excluded_component: 'Componente excluido de concentración y alineación',
+  excluded_component: 'Componente excluido de concentración y asociación',
   heterogeneous_max: 'Los totales de las celdas no son homogéneos',
   out_of_range: 'Hay puntuaciones fuera del rango 0–100%',
   no_loss: 'No se observaron puntos perdidos',
-  too_few_evaluations: 'Se necesitan al menos cuatro evaluaciones independientes',
-  negative_alignment: 'Alineación negativa: revisar el constructo antes de concluir',
+  too_few_evaluations: 'No hay suficientes evaluaciones ordinarias para comparar',
+  negative_alignment: 'Asociación negativa: revisar el constructo antes de concluir',
   all_zero: 'Todos los puntajes están en cero: es probable que la evaluación aún no se haya realizado',
   pending_evaluations: 'Hay evaluaciones pendientes: la participación es provisional',
   planned_mismatch: 'El total observado no coincide con el total planificado',
   structure_unknown: 'No se declaró el total planificado del parcial',
   sensitive_to_weights: 'La participación cambia según la escala de pesos',
   sensitive_to_composition: 'La participación cambia al excluir otra evaluación',
-  sensitive_to_reference: 'La alineación cambia de signo según la referencia',
+  sensitive_to_reference: 'La asociación cambia de signo según la referencia',
   missing_not_at_random: 'Los estudiantes sin nota en esta evaluación rinden distinto',
+  exam_without_instrument: 'Solo se dispone del agregado oficial del examen; no hay detalle del instrumento',
 };
 
 const VALIDITY_LABEL: Record<Validity, string> = {
@@ -75,7 +76,7 @@ export function EvaluationAnalyticsTable({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Concentración y alineación por evaluación</CardTitle>
+          <CardTitle>Concentración y asociación por evaluación</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-slate-500">
@@ -87,6 +88,9 @@ export function EvaluationAnalyticsTable({
   }
 
   const rows = [...data.evaluations].sort((left, right) => {
+    if (left.kind !== right.kind) {
+      return left.kind === 'exam' ? -1 : 1;
+    }
     const leftShare = left.concentration?.share ?? -1;
     const rightShare = right.concentration?.share ?? -1;
     return rightShare - leftShare;
@@ -95,13 +99,14 @@ export function EvaluationAnalyticsTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Concentración y alineación por evaluación</CardTitle>
+        <CardTitle>Concentración y asociación por evaluación</CardTitle>
         <p className="text-xs text-slate-500">
           Ordenada por participación en la pérdida observada. La concentración usa
-          la pérdida por estudiante matriculado; la alineación es la correlación de
-          Spearman entre la evaluación y la media ponderada de las demás (o media
-          igual si no hay una escala común), con IC 95% por bootstrap (2,000
-          remuestreos).
+          la pérdida por estudiante matriculado; la asociación es la correlación de
+          Spearman entre la evaluación y la media ponderada de las evaluaciones
+          ordinarias restantes (o media igual si no hay una escala común), con IC
+          95% por bootstrap (2,000 remuestreos). El examen se contrasta contra el
+          composite ordinario, no contra sí mismo.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -111,10 +116,10 @@ export function EvaluationAnalyticsTable({
             <TableRow>
               <TableHead>Evaluación</TableHead>
               <TableHead className="text-right">Peso</TableHead>
-              <TableHead className="text-right">Cobertura</TableHead>
+              <TableHead className="text-right">Participación</TableHead>
               <TableHead className="text-right">Déficit</TableHead>
               <TableHead className="text-right">Pérdida</TableHead>
-              <TableHead className="text-right">Alineación</TableHead>
+              <TableHead className="text-right">Asociación</TableHead>
               <TableHead>Estado</TableHead>
             </TableRow>
           </TableHeader>
@@ -140,6 +145,9 @@ export function EvaluationAnalyticsTable({
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-slate-700">{row.name}</span>
+                      {row.kind === 'exam' && (
+                        <Badge variant="info">Examen</Badge>
+                      )}
                       {row.role === 'component' && (
                         <Badge variant="secondary">Componente</Badge>
                       )}
@@ -243,7 +251,7 @@ export function EvaluationAnalyticsTable({
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    <AlignmentCell row={row} />
+                    <AssociationCell row={row} />
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1.5">
@@ -279,8 +287,8 @@ export function EvaluationAnalyticsTable({
           composición aparecen en el tooltip. Válida describe la calidad
           del dato, no la significancia estadística: el intervalo de confianza
           sigue siendo la referencia. Provisional significa que el resultado es
-          usable con salvedades; Insuficiente, que no hay muestra o cobertura para
-          interpretarlo. Una correlación negativa no es una alerta automática:
+          usable con salvedades; Insuficiente, que no hay muestra o participación
+          para interpretarlo. Una asociación negativa no es una alerta automática:
           puede indicar un constructo distinto o un efecto de techo/suelo en las
           demás evaluaciones.
         </p>
@@ -289,7 +297,7 @@ export function EvaluationAnalyticsTable({
   );
 }
 
-function AlignmentCell({ row }: { row: EvaluationAnalytics }) {
+function AssociationCell({ row }: { row: EvaluationAnalytics }) {
   const alignment = row.alignment;
   if (!alignment || alignment.rho === null) {
     return (

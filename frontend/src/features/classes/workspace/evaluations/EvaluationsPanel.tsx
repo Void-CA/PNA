@@ -55,6 +55,12 @@ export function EvaluationsPanel({
     ? applied.reduce((sum, evaluation) => sum + (evaluation.average ?? 0), 0) / applied.length
     : null;
   const chartData = buildEvaluationAverageData(partial.evaluations);
+  const orderedEvaluations = [...partial.evaluations].sort((left, right) => {
+    if (left.kind !== right.kind) {
+      return left.kind === 'exam' ? -1 : 1;
+    }
+    return left.position - right.position;
+  });
 
   const openEvaluation = (datum: EvaluationAverageDatum) => {
     const evaluation = partial.evaluations.find((item) => item.id === datum.id);
@@ -129,14 +135,21 @@ export function EvaluationsPanel({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {partial.evaluations.map((evaluation) => (
+            {orderedEvaluations.map((evaluation) => (
               <TableRow
                 key={evaluation.id}
                 className="cursor-pointer hover:bg-indigo-50/40"
                 onClick={() => onSelect(evaluation)}
               >
-                <TableCell className="font-semibold text-slate-800">
-                  {evaluation.name}
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-800">
+                      {evaluation.name}
+                    </span>
+                    {evaluation.kind === 'exam' && (
+                      <Badge variant="info">Examen</Badge>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right font-mono">
                   {fmtNumber(evaluation.average, 2)}

@@ -17,7 +17,7 @@ const BAND: Record<ConsistencyBand, string> = {
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
   insufficient_sample: 'Menos de tres evaluaciones utilizables',
-  low_coverage: 'Cobertura menor al 60% de las evaluaciones',
+  low_coverage: 'Participación menor al 60% de las evaluaciones',
   max_inferred: 'Algún máximo se infirió por observación',
   max_unknown: 'Algún máximo no está disponible',
   zero_variance: 'Sin variación entre evaluaciones',
@@ -104,9 +104,9 @@ export function StudentConsistencyCard({
         </div>
 
         <p className="mt-2 text-[11px] text-slate-500">
-          {consistency.evaluations_used}/{consistency.instrument_count}{' '}
+          {consistency.evaluations_used}/{consistency.ordinary_count}{' '}
           evaluaciones utilizables ·{' '}
-          {fmtPercent(consistency.coverage * 100, 0)} de cobertura
+          {fmtPercent(consistency.coverage * 100, 0)} de participación
         </p>
       </CardContent>
     </Card>

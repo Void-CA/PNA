@@ -1,4 +1,13 @@
-use crate::domain::{AggregateKind, GradeRecord, GradeValue, MaxScoreSource, ParsedGradebook};
+use crate::domain::{
+    AggregateKind, EvaluationKind, GradeRecord, GradeValue, MaxScoreSource, ParsedGradebook,
+};
+
+pub(super) fn evaluation_kind_to_db(kind: EvaluationKind) -> &'static str {
+    match kind {
+        EvaluationKind::Ordinary => "ordinary",
+        EvaluationKind::Exam => "exam",
+    }
+}
 
 pub(super) fn max_score_source_to_db(source: MaxScoreSource) -> &'static str {
     match source {

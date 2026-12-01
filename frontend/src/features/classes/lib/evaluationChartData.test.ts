@@ -13,6 +13,7 @@ function evaluation(
 ): EvaluationSummary {
   return {
     position: 0,
+    kind: 'ordinary',
     max_score: 15,
     max_score_source: 'fraction',
     weight_percent: null,
@@ -80,5 +81,13 @@ describe('evaluation average chart data', () => {
     ]);
 
     expect(data).toEqual([]);
+  });
+
+  it('keeps the exam identity for visual differentiation', () => {
+    const data = buildEvaluationAverageData([
+      evaluation({ id: 'eval-1', name: 'Examen', kind: 'exam' }),
+    ]);
+
+    expect(data[0].kind).toBe('exam');
   });
 });
