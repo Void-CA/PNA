@@ -97,7 +97,17 @@ export function StudentsTable({
                 </TableHead>
               )}
               {availability.projection && (
-                <TableHead className="text-center">Proyección</TableHead>
+                <TableHead
+                  className="text-center"
+                  aria-sort={ariaSortFor(sort, 'projection')}
+                >
+                  <SortButton
+                    label="Proyección"
+                    direction={activeDirection('projection')}
+                    onClick={() => onSort('projection')}
+                    center
+                  />
+                </TableHead>
               )}
               {availability.risk && (
                 <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>

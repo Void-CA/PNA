@@ -19,21 +19,19 @@ import type {
   ProjectionStatus,
   StudentProjection,
 } from '@/features/classes/contracts/analytics';
+import {
+  PROJECTION_DOT_CLASSES,
+  PROJECTION_HINTS,
+  PROJECTION_LABELS,
+  fmtProjectionPoints,
+} from '@/features/classes/lib/projection';
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
-  pending_evaluations: 'Hay evaluaciones pendientes: la proyección es condicional',
+  pending_evaluations: 'Hay evaluaciones pendientes: el estado puede cambiar',
   structure_unknown: 'No hay una escala de puntos común para calcular la exigencia',
   planned_mismatch: 'El total observado no coincide con el total planificado',
   weight_assumed: 'No hay una escala de puntos común; no se puede calcular la exigencia',
   low_coverage: 'El estudiante no tiene registro completo en el segundo parcial',
-};
-
-const STATUS: Record<ProjectionStatus, { label: string; dot: string }> = {
-  definitive: { label: 'Definitivo', dot: 'bg-slate-400' },
-  feasible: { label: 'Asequible', dot: 'bg-emerald-500' },
-  conditional: { label: 'Condicional', dot: 'bg-amber-400' },
-  impossible: { label: 'Imposible', dot: 'bg-rose-500' },
-  unknown: { label: 'Sin datos', dot: 'bg-slate-300' },
 };
 
 export function ProjectionTable({
@@ -90,8 +88,10 @@ export function ProjectionTable({
     },
     {
       definitive: 0,
+      assured: 0,
       feasible: 0,
       conditional: 0,
+      risky: 0,
       impossible: 0,
       unknown: 0,
     } satisfies Record<ProjectionStatus, number>,
@@ -131,9 +131,13 @@ export function ProjectionTable({
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-2 text-[11px] text-slate-500">
           <span>Imposible {counts.impossible}</span>
           <span>·</span>
+          <span>Riesgoso {counts.risky}</span>
+          <span>·</span>
           <span>Condicional {counts.conditional}</span>
           <span>·</span>
           <span>Asequible {counts.feasible}</span>
+          <span>·</span>
+          <span>Asegurado {counts.assured}</span>
           <span>·</span>
           <span>Sin datos {counts.unknown}</span>
           <span>·</span>
@@ -167,7 +171,8 @@ export function ProjectionTable({
             </TableHeader>
             <TableBody>
               {projection.students.map((student) => {
-                const status = STATUS[student.status];
+                const label = PROJECTION_LABELS[student.status];
+                const dot = PROJECTION_DOT_CLASSES[student.status];
                 const notes = notesFor(student);
                 return (
                   <TableRow
@@ -217,7 +222,7 @@ export function ProjectionTable({
                     <TableCell className="text-right font-mono">
                       {student.status === 'definitive'
                         ? '—'
-                        : fmtScore(student.need_remaining)}
+                        : fmtProjectionPoints(student.need_remaining)}
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       {remainingLabel(student)}
@@ -249,12 +254,15 @@ export function ProjectionTable({
                     )}
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-700">
+                        <span
+                          title={PROJECTION_HINTS[student.status]}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-700"
+                        >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${status.dot}`}
+                            className={`h-1.5 w-1.5 rounded-full ${dot}`}
                             aria-hidden
                           />
-                          {status.label}
+                          {label}
                         </span>
                         {notes.length > 0 && (
                           <span
@@ -281,9 +289,12 @@ export function ProjectionTable({
           </Table>
         </div>
         <p className="px-4 py-3 text-[11px] text-slate-500">
-          Condicional significa que la aprobación depende de puntos que aún no se
-          han evaluado. Imposible significa que ni siquiera ganando todos los puntos
-          restantes se alcanza la suma 139. Abre la ficha de un estudiante para ver
+          Asegurado: ya suma los 139 puntos. Asequible: falta menos de 1 punto o
+          necesita hasta la mitad de los puntos que quedan. Condicional: necesita
+          más de la mitad y hasta tres cuartos. Riesgoso: necesita más de tres
+          cuartos, pero todavía puede alcanzar. Imposible: ni siquiera ganando
+          todos los puntos restantes llega a 139. La exigencia se calcula sobre
+          los puntos que aún puede ganar. Abre la ficha de un estudiante para ver
           los escenarios de cierre. El resultado es definitivo solo cuando ambos
           parciales tienen examen registrado.
         </p>
@@ -338,7 +349,7 @@ function ProjectionBanner({
           {projection.pending_weight === null
             ? ''
             : ` · ${fmtNumber(projection.pending_weight, 0)} pts pendientes`}
-          . La proyección es condicional.
+          . Los estados se recalculan con los puntos pendientes.
         </span>
       </div>
     );
@@ -377,8 +388,10 @@ function remainingLabel(student: StudentProjection): string {
   const minimum = student.remaining_min;
   const maximum = student.remaining_max;
   if (minimum === null || maximum === null) return '—';
-  if (Math.abs(minimum - maximum) < 0.5) return fmtScore(minimum);
-  return `${fmtScore(minimum)}–${fmtScore(maximum)}`;
+  if (Math.abs(minimum - maximum) < 0.01) {
+    return fmtProjectionPoints(minimum);
+  }
+  return `${fmtProjectionPoints(minimum)}–${fmtProjectionPoints(maximum)}`;
 }
 
 function rateLabel(student: StudentProjection): string {

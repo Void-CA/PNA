@@ -189,7 +189,7 @@ function projection(
     percentile_n: 0,
     percentile_provisional: false,
     scenarios: [],
-    status: 'conditional',
+    status: 'feasible',
     notes: [],
     ...patch,
   };
@@ -311,7 +311,7 @@ describe('buildStudentInsightFeed', () => {
     expect(item?.detail).toContain('2.º parcial: 2');
   });
 
-  it('turns a conditional projection into a warning insight', () => {
+  it('turns a feasible projection into a positive insight', () => {
     const feed = build({
       student: courseStudent({
         np1: 88,
@@ -324,7 +324,77 @@ describe('buildStudentInsightFeed', () => {
 
     const item = feed.find((insight) => insight.id === 'situation');
     expect(item?.title).toBe('Necesita 22 de 45 pts');
+    expect(item?.tone).toBe('positive');
+  });
+
+  it('turns a conditional projection into a warning insight', () => {
+    const feed = build({
+      student: courseStudent({
+        np1: 70,
+        np2: 30,
+        final_grade: 50,
+        final_is_definitive: false,
+      }),
+      projection: projection({
+        status: 'conditional',
+        np1: 70,
+        np2_current: 30,
+        need_total: 69,
+        need_remaining: 30,
+        required_rate_low: 30 / 45,
+      }),
+    });
+
+    const item = feed.find((insight) => insight.id === 'situation');
+    expect(item?.title).toBe('Necesita 30 de 45 pts');
     expect(item?.tone).toBe('warning');
+  });
+
+  it('turns a risky projection into a warning insight', () => {
+    const feed = build({
+      student: courseStudent({
+        np1: 40,
+        np2: 50,
+        final_grade: 45,
+        final_is_definitive: false,
+      }),
+      projection: projection({
+        status: 'risky',
+        np1: 40,
+        np2_current: 50,
+        need_total: 99,
+        need_remaining: 49,
+        remaining_max: 60,
+        required_rate_low: 49 / 60,
+      }),
+    });
+
+    const item = feed.find((insight) => insight.id === 'situation');
+    expect(item?.title).toBe('Necesita 49 de 60 pts');
+    expect(item?.tone).toBe('warning');
+  });
+
+  it('turns an assured projection into a positive insight', () => {
+    const feed = build({
+      student: courseStudent({
+        np1: 80,
+        np2: 60,
+        final_grade: 70,
+        final_is_definitive: false,
+      }),
+      projection: projection({
+        status: 'assured',
+        np1: 80,
+        np2_current: 60,
+        need_total: 59,
+        need_remaining: 0,
+        required_rate_low: 0,
+      }),
+    });
+
+    const item = feed.find((insight) => insight.id === 'situation');
+    expect(item?.title).toBe('Mínimo asegurado');
+    expect(item?.tone).toBe('positive');
   });
 
   it('adds the class rank only when the final is definitive', () => {

@@ -53,7 +53,7 @@ function projection(
     percentile_n: 0,
     percentile_provisional: false,
     scenarios: [],
-    status: 'conditional',
+    status: 'feasible',
     notes: [],
     ...patch,
   };
@@ -69,12 +69,73 @@ describe('buildStudentSituation', () => {
     expect(situation.lost).toBe(26);
     expect(situation.pending).toBe(45);
     expect(situation.maxAchievable).toBe(74);
+    expect(situation.tone).toBe('feasible');
+  });
+
+  it('marks an already sufficient score as assured', () => {
+    const situation = buildStudentSituation(
+      student({ np1: 80, np2: 60, final_grade: 70 }),
+      projection({
+        status: 'assured',
+        np1: 80,
+        np2_current: 60,
+        need_total: 59,
+        need_remaining: 0,
+        required_rate_low: 0,
+      }),
+    );
+
+    expect(situation.tone).toBe('assured');
+    expect(situation.headline).toBe('Mínimo asegurado');
+    expect(situation.detail).toContain('139');
+  });
+
+  it('marks a mid required rate as conditional', () => {
+    const situation = buildStudentSituation(
+      student({ np1: 70, np2: 30 }),
+      projection({
+        status: 'conditional',
+        np1: 70,
+        np2_current: 30,
+        need_total: 69,
+        need_remaining: 39,
+        remaining_max: 55,
+        required_rate_low: 39 / 55,
+      }),
+    );
+
+    expect(situation.tone).toBe('conditional');
+    expect(situation.headline).toBe('Necesita 39 de 55 pts');
+  });
+
+  it('marks a high required rate as risky', () => {
+    const situation = buildStudentSituation(
+      student({ np1: 40, np2: 50 }),
+      projection({
+        status: 'risky',
+        np1: 40,
+        np2_current: 50,
+        need_total: 99,
+        need_remaining: 49,
+        remaining_max: 60,
+        required_rate_low: 49 / 60,
+      }),
+    );
+
+    expect(situation.tone).toBe('risky');
+    expect(situation.detail).toContain('Exigencia alta');
   });
 
   it('marks an unreachable threshold as impossible', () => {
     const situation = buildStudentSituation(
       student({ np1: 40 }),
-      projection({ np1: 40, need_total: 99, need_remaining: 70, remaining_max: 45 }),
+      projection({
+        status: 'impossible',
+        np1: 40,
+        need_total: 99,
+        need_remaining: 70,
+        remaining_max: 45,
+      }),
     );
 
     expect(situation.headline).toBe('No alcanza');

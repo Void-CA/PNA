@@ -443,7 +443,7 @@ fn exam_identity_does_not_depend_on_the_name() {
 }
 
 #[test]
-fn projection_separates_conditional_and_impossible() {
+fn projection_distinguishes_risk_bands() {
     let p1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
     let p2 = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
     let course = CourseAnalysis::build(Some(&p1), Some(&p2), None, None);
@@ -467,7 +467,7 @@ fn projection_separates_conditional_and_impossible() {
     assert_eq!(first.need_remaining, Some(31.0));
     assert_eq!(first.remaining_min, Some(0.0));
     assert_eq!(first.remaining_max, Some(35.0));
-    assert_eq!(first.status, ProjectionStatus::Conditional);
+    assert_eq!(first.status, ProjectionStatus::Risky);
     assert!((first.required_rate_low.unwrap() - 31.0 / 35.0).abs() < 1e-9);
     assert!(first.required_rate_high.is_none());
     assert!(
@@ -902,7 +902,7 @@ fn projection_uses_100_points_and_reports_remaining_points() {
     assert_eq!(student.remaining_min, Some(10.0));
     assert_eq!(student.remaining_max, Some(55.0));
     assert!((student.required_rate_low.unwrap() - 22.0 / 55.0).abs() < 1e-9);
-    assert_eq!(student.status, ProjectionStatus::Conditional);
+    assert_eq!(student.status, ProjectionStatus::Feasible);
 
     let threshold = student
         .scenarios

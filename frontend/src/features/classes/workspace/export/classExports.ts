@@ -4,12 +4,23 @@ import autoTable from 'jspdf-autotable';
 import { saveCsv, savePdf } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
+import type {
+  ClassProjection,
+  StudentProjection,
+} from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   classTitle,
   gradeValueText,
   partialLabel,
 } from '@/features/classes/lib/format';
+import {
+  fmtProjectionPoints,
+  projectionCounts,
+  projectionLabel,
+  projectionNeedShortLabel,
+  projectionRateShortLabel,
+} from '@/features/classes/lib/projection';
 import {
   ATTENDANCE_MIN_PCT,
   academicRiskLabel,
@@ -31,7 +42,11 @@ import {
   scoreOrEmpty,
 } from './helpers';
 
-export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
+export async function exportClassCsv(
+  course: CourseAnalysis,
+  projection: ClassProjection | null = null,
+): Promise<boolean> {
+  const projected = projectionByCarnet(projection);
   const rows: unknown[][] = [
     [
       'Carnet',
@@ -41,26 +56,37 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
       course.class.finals_are_definitive ? 'Final' : 'Final provisional',
       'Resultado',
       'Riesgo académico',
+      'Proyección',
+      'Puntos necesarios',
+      'Puntos disponibles',
+      'Exigencia',
       `Asistencia · ${partialLabel(1).toLowerCase()}`,
       `Asistencia · ${partialLabel(2).toLowerCase()}`,
       'Derecho a examen',
     ],
-    ...course.students.map((student) => [
-      student.carnet,
-      student.name,
-      scoreOrEmpty(student.np1),
-      scoreOrEmpty(student.np2),
-      finalScoreOrEmpty(student),
-      student.final_is_definitive
-        ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
-        : 'Provisional',
-      `${academicRiskLabel(student.risk)}${
-        student.final_is_definitive ? '' : ' (provisional)'
-      }`,
-      fmtPercent(attendancePctFor(course, 1, student.carnet), 1),
-      fmtPercent(attendancePctFor(course, 2, student.carnet), 1),
-      attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
-    ]),
+    ...course.students.map((student) => {
+      const projectedStudent = projected.get(student.carnet);
+      return [
+        student.carnet,
+        student.name,
+        scoreOrEmpty(student.np1),
+        scoreOrEmpty(student.np2),
+        finalScoreOrEmpty(student),
+        student.final_is_definitive
+          ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+          : 'Provisional',
+        `${academicRiskLabel(student.risk)}${
+          student.final_is_definitive ? '' : ' (provisional)'
+        }`,
+        projectionStatusCell(projectedStudent),
+        projectionNeedPointsCell(projectedStudent),
+        projectionAvailablePointsCell(projectedStudent),
+        projectionRateCell(projectedStudent),
+        fmtPercent(attendancePctFor(course, 1, student.carnet), 1),
+        fmtPercent(attendancePctFor(course, 2, student.carnet), 1),
+        attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
+      ];
+    }),
   ];
 
   return saveCsv(`${baseName(course)}_final.csv`, rows);
@@ -69,10 +95,13 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
 export async function exportPartialCsv(
   course: CourseAnalysis,
   ordinal: 1 | 2,
+  projection: ClassProjection | null = null,
 ): Promise<boolean> {
   const partial = ordinal === 1 ? course.partial1 : course.partial2;
   if (!partial) return false;
 
+  const projected = projectionByCarnet(projection);
+  const includeProjection = ordinal === 2 && projection !== null;
   const rows: unknown[][] = [
     [
       'Carnet',
@@ -81,15 +110,36 @@ export async function exportPartialCsv(
       'NP',
       'NP oficial',
       'Riesgo académico',
+      ...(includeProjection
+        ? [
+            'Proyección',
+            'Puntos necesarios',
+            'Puntos disponibles',
+            'Exigencia',
+          ]
+        : []),
     ],
-    ...partial.students.map((student) => [
-      student.carnet,
-      student.name,
-      ...partial.evaluations.map((_, index) => gradeValueText(student.grades[index])),
-      fmtScore(student.np),
-      scoreOrEmpty(student.official_np),
-      academicRiskLabel(phaseAcademicRisk(course, student.carnet, ordinal)),
-    ]),
+    ...partial.students.map((student) => {
+      const projectedStudent = projected.get(student.carnet);
+      return [
+        student.carnet,
+        student.name,
+        ...partial.evaluations.map((_, index) =>
+          gradeValueText(student.grades[index]),
+        ),
+        fmtScore(student.np),
+        scoreOrEmpty(student.official_np),
+        academicRiskLabel(phaseAcademicRisk(course, student.carnet, ordinal)),
+        ...(includeProjection
+          ? [
+              projectionStatusCell(projectedStudent),
+              projectionNeedPointsCell(projectedStudent),
+              projectionAvailablePointsCell(projectedStudent),
+              projectionRateCell(projectedStudent),
+            ]
+          : []),
+      ];
+    }),
   ];
 
   return saveCsv(`${baseName(course)}_parcial${ordinal}.csv`, rows);
@@ -124,9 +174,16 @@ export async function exportAttendanceCsv(
   return saveCsv(`${baseName(course)}_asistencia_parcial${ordinal}.csv`, rows);
 }
 
-export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
+export async function exportClassPdf(
+  course: CourseAnalysis,
+  projection: ClassProjection | null = null,
+): Promise<boolean> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const title = classTitle(course.metadata);
+  const projected = projectionByCarnet(projection);
+  const projectedCounts = projection
+    ? projectionCounts(projection.students)
+    : null;
 
   doc.setFontSize(18);
   doc.text(`Reporte de clase — ${title}`, 40, 42);
@@ -146,11 +203,21 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
     `En curso: ${course.class.in_progress_count}`,
     `Sin derecho a examen: ${countAttendanceRisk(course)}`,
   ];
+  const projectionSummary = projectedCounts
+    ? `Proyección: ${projectedCounts.assured} asegurados · ${projectedCounts.feasible} asequibles · ${projectedCounts.conditional} condicionales · ${projectedCounts.risky} riesgosos · ${projectedCounts.impossible} imposibles${
+        projectedCounts.unknown > 0
+          ? ` · ${projectedCounts.unknown} sin datos`
+          : ''
+      }`
+    : null;
   doc.setFontSize(9);
   doc.text(summary.join('   |   '), 40, 78);
+  if (projectionSummary) {
+    doc.text(projectionSummary, 40, 92);
+  }
 
   autoTable(doc, {
-    startY: 94,
+    startY: projectionSummary ? 106 : 94,
     head: [
       [
         'Carnet',
@@ -160,25 +227,34 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
         course.class.finals_are_definitive ? 'Final' : 'Final provisional',
         'Resultado',
         'Riesgo académico',
+        'Proyección',
+        'Necesita / quedan',
+        'Exigencia',
         'Asistencia · primer y segundo parcial',
         'Derecho',
       ],
     ],
-    body: course.students.map((student) => [
-      student.carnet,
-      student.name,
-      scoreOrEmpty(student.np1),
-      scoreOrEmpty(student.np2),
-      finalScoreOrEmpty(student),
-      student.final_is_definitive
-        ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
-        : 'Provisional',
-      `${academicRiskLabel(student.risk)}${
-        student.final_is_definitive ? '' : ' (provisional)'
-      }`,
-      attendanceDetailFor(course, student.carnet),
-      attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
-    ]),
+    body: course.students.map((student) => {
+      const projectedStudent = projected.get(student.carnet) ?? null;
+      return [
+        student.carnet,
+        student.name,
+        scoreOrEmpty(student.np1),
+        scoreOrEmpty(student.np2),
+        finalScoreOrEmpty(student),
+        student.final_is_definitive
+          ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+          : 'Provisional',
+        `${academicRiskLabel(student.risk)}${
+          student.final_is_definitive ? '' : ' (provisional)'
+        }`,
+        projectedStudent ? projectionLabel(projectedStudent.status) : '—',
+        projectionNeedShortLabel(projectedStudent),
+        projectionRateShortLabel(projectedStudent),
+        attendanceDetailFor(course, student.carnet),
+        attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
+      ];
+    }),
     styles: { fontSize: 7, cellPadding: 3 },
     headStyles: { fillColor: [79, 70, 229], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
@@ -266,6 +342,40 @@ export async function exportAttendancePdf(
 
   addFooter(doc);
   return savePdf(`${baseName(course)}_asistencia_parcial${ordinal}.pdf`, doc);
+}
+
+function projectionByCarnet(
+  projection: ClassProjection | null,
+): Map<string, StudentProjection> {
+  return new Map(
+    (projection?.students ?? []).map((student) => [student.carnet, student]),
+  );
+}
+
+function projectionStatusCell(student: StudentProjection | undefined): string {
+  return student ? projectionLabel(student.status) : '';
+}
+
+function projectionNeedPointsCell(
+  student: StudentProjection | undefined,
+): string {
+  return student?.need_remaining !== null &&
+    student?.need_remaining !== undefined
+    ? fmtProjectionPoints(student.need_remaining)
+    : '';
+}
+
+function projectionAvailablePointsCell(
+  student: StudentProjection | undefined,
+): string {
+  return student?.remaining_max !== null &&
+    student?.remaining_max !== undefined
+    ? fmtProjectionPoints(student.remaining_max)
+    : '';
+}
+
+function projectionRateCell(student: StudentProjection | undefined): string {
+  return student ? projectionRateShortLabel(student) : '';
 }
 
 function finalScoreOrEmpty(student: CourseAnalysis['students'][number]): string {

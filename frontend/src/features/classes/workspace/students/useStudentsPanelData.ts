@@ -116,7 +116,7 @@ export function useStudentsPanelData(
 
   const statusSummary =
     statusMode === 'projection'
-      ? `${projectionCounts.feasible} asequibles, ${projectionCounts.conditional} condicionales, ${projectionCounts.impossible} imposibles${
+      ? `${projectionCounts.assured} asegurados, ${projectionCounts.feasible} asequibles, ${projectionCounts.conditional} condicionales, ${projectionCounts.risky} riesgosos, ${projectionCounts.impossible} imposibles${
           projectionCounts.unknown > 0
             ? ` · ${projectionCounts.unknown} sin datos`
             : ''

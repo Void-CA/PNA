@@ -39,7 +39,14 @@ export function EvaluationDistributionCard({
               margin={{ top: 8, right: 12, left: 0, bottom: 8 }}
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 10 }}
+                interval={0}
+                angle={-20}
+                dy={8}
+                height={42}
+              />
               <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
               <Tooltip />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>

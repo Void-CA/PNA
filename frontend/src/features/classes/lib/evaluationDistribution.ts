@@ -13,9 +13,9 @@ import { mean, median, stdDev } from '@/shared/lib/metrics';
  * Contrato estadístico canónico para las evaluaciones.
  *
  * Esta capa clasifica los datos, calcula diagnósticos y construye los bins
- * canónicos. No conoce React, rutas ni componentes visuales. La UI actual
- * todavía consume `evaluationChartData`; la migración visual queda pendiente
- * hasta validar este contrato.
+ * canónicos. No conoce React, rutas ni componentes visuales. Es la fuente
+ * estadística del overview y la tabla; el detalle conserva su histograma de
+ * 10 bins mientras migra el resto de sus métricas.
  */
 
 export const CANONICAL_BIN_COUNT = 10;

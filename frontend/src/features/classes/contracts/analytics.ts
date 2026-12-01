@@ -151,8 +151,10 @@ export interface PartialEvaluationAnalytics {
 
 export type ProjectionStatus =
   | 'definitive'
+  | 'assured'
   | 'feasible'
   | 'conditional'
+  | 'risky'
   | 'impossible'
   | 'unknown';
 

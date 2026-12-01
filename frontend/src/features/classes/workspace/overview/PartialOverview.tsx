@@ -8,7 +8,7 @@ import type {
   PartialEvaluationAnalytics,
 } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import type { EvaluationChartDatum } from '@/features/classes/lib/evaluationChartData';
+import type { EvaluationDistribution } from '@/features/classes/lib/evaluationDistribution';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import { AttentionList } from './AttentionList';
 import { PartialEvaluationChart } from './PartialEvaluationChart';
@@ -62,7 +62,7 @@ export function PartialOverview({
     projection,
   );
 
-  const openEvaluation = (datum: EvaluationChartDatum) => {
+  const openEvaluation = (datum: EvaluationDistribution) => {
     navigate(evaluationPath(classId, datum.id, { partial: ordinal }));
   };
 
@@ -73,7 +73,7 @@ export function PartialOverview({
 
   const note = [
     statusMode === 'projection'
-      ? 'Proyección calculada con los puntos que quedan; los estados son Asequible, Condicional o Imposible. No es una predicción.'
+      ? 'Proyección calculada con los puntos que quedan; los estados son Asegurado, Asequible, Condicional, Riesgoso o Imposible. No es una predicción.'
       : ordinal === 2 && riskBasis === 'partial'
         ? 'Riesgo calculado con el avance del segundo parcial; la nota final requiere el primer parcial.'
         : ordinal === 2 && riskBasis === 'mixed'
@@ -95,10 +95,10 @@ export function PartialOverview({
           : 'No se puede calcular el riesgo académico con las notas de este parcial. No hay estudiantes con pérdida de derecho a examen.'
         : attendanceForUi === null
           ? statusMode === 'projection'
-            ? 'Sin estudiantes condicionales o imposibles. No hay asistencia registrada para este parcial.'
+            ? 'Sin estudiantes que requieran atención por proyección. No hay asistencia registrada para este parcial.'
             : 'Sin estudiantes en riesgo académico. No hay asistencia registrada para este parcial.'
           : statusMode === 'projection'
-            ? 'Sin estudiantes condicionales, imposibles o con pérdida de derecho a examen.'
+            ? 'Sin estudiantes que requieran atención por proyección o con pérdida de derecho a examen.'
             : 'Sin estudiantes en riesgo académico o de asistencia.';
 
   return (

@@ -47,7 +47,11 @@ export function StudentPage() {
 
   const onReport = async () => {
     try {
-      const saved = await exportStudentPdf(course, data.student.carnet);
+      const saved = await exportStudentPdf(
+        course,
+        data.student.carnet,
+        data.projection,
+      );
       if (saved) toast.push('Reporte del estudiante generado');
     } catch (caught) {
       toast.push(

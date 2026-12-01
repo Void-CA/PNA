@@ -71,9 +71,11 @@ export function StudentsToolbar({
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Proyección: todas</option>
-            <option value="risk">Condicional o imposible</option>
+            <option value="risk">Requieren atención</option>
+            <option value="assured">Asegurado</option>
             <option value="feasible">Asequible</option>
             <option value="conditional">Condicional</option>
+            <option value="risky">Riesgoso</option>
             <option value="impossible">Imposible</option>
             <option value="unknown">Sin datos</option>
           </select>

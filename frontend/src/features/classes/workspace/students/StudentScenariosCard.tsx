@@ -7,7 +7,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table';
-import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
+import { fmtPercent, fmtScore } from '@/shared/lib/format';
+import { fmtProjectionPoints } from '@/features/classes/lib/projection';
 import type {
   ProjectionScenario,
   ScenarioKind,
@@ -83,16 +84,12 @@ export function StudentScenariosCard({
         <p className="text-xs text-slate-500">
           {remaining === null
             ? 'No hay una escala de puntos para calcular los escenarios.'
-            : `Quedan ${fmtNumber(
-                remaining,
-                0,
-              )} pts por definir${
+            : `Quedan ${fmtProjectionPoints(remaining)} pts por definir${
                 need === null || rate === null || need <= 0
                   ? ''
-                  : ` · el umbral exige ${fmtNumber(need, 0)} (${fmtPercent(
-                      rate * 100,
-                      0,
-                    )})`
+                  : ` · el umbral exige ${fmtProjectionPoints(
+                      need,
+                    )} (${fmtPercent(rate * 100, 0)})`
               }.`}{' '}
           No son predicciones: cada fila aplica una tasa a los puntos que quedan.
         </p>

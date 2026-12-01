@@ -4,12 +4,18 @@ import autoTable from 'jspdf-autotable';
 import { savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
+import type { StudentProjection } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   classTitle,
   gradeValueText,
   partialLabel,
 } from '@/features/classes/lib/format';
+import {
+  projectionLabel,
+  projectionNeedShortLabel,
+  projectionRateShortLabel,
+} from '@/features/classes/lib/projection';
 import {
   academicRiskLabel,
   attendanceRightShortLabel,
@@ -28,6 +34,7 @@ import {
 export async function exportStudentPdf(
   course: CourseAnalysis,
   carnet: string,
+  projection: StudentProjection | null = null,
 ): Promise<boolean> {
   const student = course.students.find((item) => item.carnet === carnet);
   if (!student) return false;
@@ -63,6 +70,18 @@ export async function exportStudentPdf(
       [partialLabel(2), fmtScore(student.np2)],
       ['Resultado', outcomeLabel],
       ['Riesgo académico', riskLabel],
+      [
+        'Proyección al cierre',
+        projection ? projectionLabel(projection.status) : '—',
+      ],
+      [
+        'Necesita / quedan',
+        projection ? projectionNeedShortLabel(projection) : '—',
+      ],
+      [
+        'Exigencia sobre lo que queda',
+        projection ? projectionRateShortLabel(projection) : '—',
+      ],
       ['Asistencia', attendanceDetailFor(course, student.carnet)],
       [
         `Derecho a examen · ${partialLabel(1).toLowerCase()}`,

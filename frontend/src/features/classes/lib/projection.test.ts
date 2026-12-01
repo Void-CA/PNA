@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { StudentProjection } from '../contracts/analytics';
 import {
   PROJECTION_LABELS,
+  fmtProjectionPoints,
   isProjectionAttention,
   projectionCounts,
   projectionNeedLabel,
+  projectionNeedShortLabel,
+  projectionRateShortLabel,
 } from './projection';
 
 function projection(
@@ -31,7 +34,7 @@ function projection(
     percentile_n: 0,
     percentile_provisional: false,
     scenarios: [],
-    status: 'conditional',
+    status: 'feasible',
     notes: [],
     ...patch,
   };
@@ -44,12 +47,16 @@ describe('projection ui helpers', () => {
       projection({ carnet: '2', status: 'impossible' }),
       projection({ carnet: '3', status: 'impossible' }),
       projection({ carnet: '4', status: 'feasible' }),
+      projection({ carnet: '5', status: 'assured' }),
+      projection({ carnet: '6', status: 'risky' }),
     ]);
 
     expect(counts).toMatchObject({
-      conditional: 1,
+      assured: 1,
+      feasible: 2,
+      conditional: 0,
+      risky: 1,
       impossible: 2,
-      feasible: 1,
       unknown: 0,
     });
   });
@@ -66,13 +73,41 @@ describe('projection ui helpers', () => {
     expect(
       projectionNeedLabel(projection({ need_remaining: 0 })),
     ).toBe('Mínimo asegurado');
+    expect(
+      projectionNeedLabel(
+        projection({
+          need_remaining: 0.5,
+          remaining_max: 10,
+          required_rate_low: 0.05,
+        }),
+      ),
+    ).toBe('Necesita 0.5 de 10 (5%)');
+    expect(fmtProjectionPoints(0.25)).toBe('0.25');
+    expect(fmtProjectionPoints(22)).toBe('22');
   });
 
-  it('marks only conditional and impossible as attention states', () => {
+  it('produces compact labels for exports', () => {
+    expect(projectionNeedShortLabel(projection())).toBe('22 / 45');
+    expect(projectionRateShortLabel(projection())).toBe('49%');
+    expect(
+      projectionNeedShortLabel(projection({ need_remaining: 0 })),
+    ).toBe('Asegurado');
+    expect(
+      projectionNeedShortLabel(
+        projection({ need_remaining: 50, remaining_max: 45 }),
+      ),
+    ).toBe('No alcanza');
+  });
+
+  it('marks risky, conditional and impossible as attention states', () => {
+    expect(isProjectionAttention('risky')).toBe(true);
     expect(isProjectionAttention('conditional')).toBe(true);
     expect(isProjectionAttention('impossible')).toBe(true);
+    expect(isProjectionAttention('assured')).toBe(false);
     expect(isProjectionAttention('feasible')).toBe(false);
     expect(isProjectionAttention('unknown')).toBe(false);
+    expect(PROJECTION_LABELS.risky).toBe('Riesgoso');
+    expect(PROJECTION_LABELS.assured).toBe('Asegurado');
     expect(PROJECTION_LABELS.conditional).toBe('Condicional');
   });
 });

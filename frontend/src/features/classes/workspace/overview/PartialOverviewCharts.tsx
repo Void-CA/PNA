@@ -58,7 +58,7 @@ export function PartialOverviewCharts({
           </CardTitle>
           <p className="text-xs text-slate-500">
             {statusMode === 'projection'
-              ? 'Asequible, Condicional o Imposible según los puntos que quedan. Haz clic en un estado para filtrar estudiantes.'
+              ? 'Asegurado, Asequible, Condicional, Riesgoso o Imposible según la exigencia sobre los puntos que quedan. Haz clic en un estado para filtrar estudiantes.'
               : 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado o la nota final. Haz clic en una banda para filtrar estudiantes.'}
           </p>
         </CardHeader>

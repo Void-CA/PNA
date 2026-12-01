@@ -241,8 +241,14 @@ pub struct PartialEvaluationAnalytics {
 #[serde(rename_all = "snake_case")]
 pub enum ProjectionStatus {
     Definitive,
+    /// Ya suma los 139 puntos necesarios entre ambos parciales.
+    Assured,
+    /// Puede aprobar con una exigencia baja sobre los puntos que quedan.
     Feasible,
+    /// Puede aprobar, pero necesita más de la mitad de los puntos que quedan.
     Conditional,
+    /// Puede aprobar, pero necesita casi todos los puntos que quedan.
+    Risky,
     Impossible,
     Unknown,
 }

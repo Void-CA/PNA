@@ -10,6 +10,19 @@ use super::model::{
 
 const EPSILON: f64 = 1e-9;
 
+/// Un déficit menor a un punto se considera prácticamente asequible cuando
+/// todavía quedan puntos por disputar.
+const ONE_POINT: f64 = 1.0;
+
+/// Hasta la mitad de los puntos restantes: el estudiante puede perder la otra
+/// mitad y aun así aprobar.
+const FEASIBLE_RATE_MAX: f64 = 0.50;
+
+/// Hasta tres cuartos de los puntos restantes: todavía tiene margen, pero
+/// necesita más de la mitad. Por encima de este umbral la aprobación es
+/// riesgosa.
+const RISKY_RATE_MIN: f64 = 0.75;
+
 /// Proyección de cierre del segundo parcial.
 ///
 /// No usa la nota final acumulada como si fuera definitiva: si algún parcial
@@ -185,19 +198,7 @@ pub fn build_projection(
             } else if inconsistent_partials || np1.is_none() || partial_student.is_none() {
                 ProjectionStatus::Unknown
             } else {
-                match (need_remaining, remaining_min, remaining_max) {
-                    (Some(0.0), _, _) => ProjectionStatus::Feasible,
-                    (Some(need), Some(min), Some(max)) => {
-                        if need > max + EPSILON {
-                            ProjectionStatus::Impossible
-                        } else if need <= min + EPSILON {
-                            ProjectionStatus::Feasible
-                        } else {
-                            ProjectionStatus::Conditional
-                        }
-                    }
-                    _ => ProjectionStatus::Unknown,
-                }
+                classify_projection(need_remaining, remaining_max)
             };
 
             StudentProjection {
@@ -434,13 +435,51 @@ fn percentile_of(sorted: &[f64], target: f64) -> f64 {
     }
 }
 
+/// Clasifica una proyección abierta según los puntos que faltan y el máximo
+/// que todavía puede ganar el estudiante.
+///
+/// La exigencia se calcula sobre `remaining_max`, no sobre los puntos ya
+/// evaluados. Un déficit menor a un punto se considera asequible cuando aún
+/// hay puntos en juego; si no queda nada por ganar, sigue siendo imposible.
+fn classify_projection(
+    need_remaining: Option<f64>,
+    remaining_max: Option<f64>,
+) -> ProjectionStatus {
+    let Some(need) = need_remaining else {
+        return ProjectionStatus::Unknown;
+    };
+    if need <= EPSILON {
+        return ProjectionStatus::Assured;
+    }
+    let Some(max) = remaining_max else {
+        return ProjectionStatus::Unknown;
+    };
+    if need > max + EPSILON {
+        return ProjectionStatus::Impossible;
+    }
+    if need < ONE_POINT {
+        return ProjectionStatus::Feasible;
+    }
+
+    let rate = need / max;
+    if rate <= FEASIBLE_RATE_MAX + EPSILON {
+        ProjectionStatus::Feasible
+    } else if rate <= RISKY_RATE_MIN + EPSILON {
+        ProjectionStatus::Conditional
+    } else {
+        ProjectionStatus::Risky
+    }
+}
+
 fn status_rank(status: ProjectionStatus) -> u8 {
     match status {
         ProjectionStatus::Impossible => 0,
-        ProjectionStatus::Conditional => 1,
-        ProjectionStatus::Unknown => 2,
-        ProjectionStatus::Feasible => 3,
-        ProjectionStatus::Definitive => 4,
+        ProjectionStatus::Risky => 1,
+        ProjectionStatus::Conditional => 2,
+        ProjectionStatus::Unknown => 3,
+        ProjectionStatus::Feasible => 4,
+        ProjectionStatus::Assured => 5,
+        ProjectionStatus::Definitive => 6,
     }
 }
 
@@ -503,9 +542,111 @@ mod tests {
 
     #[test]
     fn status_order_puts_at_risk_first() {
-        assert!(status_rank(ProjectionStatus::Impossible) < status_rank(ProjectionStatus::Conditional));
-        assert!(status_rank(ProjectionStatus::Conditional) < status_rank(ProjectionStatus::Unknown));
-        assert!(status_rank(ProjectionStatus::Feasible) < status_rank(ProjectionStatus::Definitive));
+        assert!(
+            status_rank(ProjectionStatus::Impossible) < status_rank(ProjectionStatus::Risky)
+        );
+        assert!(
+            status_rank(ProjectionStatus::Risky)
+                < status_rank(ProjectionStatus::Conditional)
+        );
+        assert!(
+            status_rank(ProjectionStatus::Conditional) < status_rank(ProjectionStatus::Unknown)
+        );
+        assert!(
+            status_rank(ProjectionStatus::Unknown) < status_rank(ProjectionStatus::Feasible)
+        );
+        assert!(
+            status_rank(ProjectionStatus::Feasible) < status_rank(ProjectionStatus::Assured)
+        );
+        assert!(
+            status_rank(ProjectionStatus::Assured) < status_rank(ProjectionStatus::Definitive)
+        );
+    }
+
+    #[test]
+    fn projection_status_uses_required_rate_bands() {
+        assert_eq!(
+            classify_projection(Some(0.0), Some(30.0)),
+            ProjectionStatus::Assured,
+            "sin déficit ya está asegurado"
+        );
+        assert_eq!(
+            classify_projection(Some(0.0), None),
+            ProjectionStatus::Assured,
+            "sin déficit no importa que falte la estructura de puntos"
+        );
+        assert_eq!(
+            classify_projection(Some(0.5), Some(10.0)),
+            ProjectionStatus::Feasible,
+            "un déficit menor a un punto es asequible"
+        );
+        assert_eq!(
+            classify_projection(Some(25.0), Some(50.0)),
+            ProjectionStatus::Feasible,
+            "hasta la mitad de los puntos restantes es asequible"
+        );
+        assert_eq!(
+            classify_projection(Some(30.0), Some(50.0)),
+            ProjectionStatus::Conditional,
+            "más de la mitad y menos de tres cuartos es condicional"
+        );
+        assert_eq!(
+            classify_projection(Some(37.5), Some(50.0)),
+            ProjectionStatus::Conditional,
+            "el límite de tres cuartos todavía es condicional"
+        );
+        assert_eq!(
+            classify_projection(Some(40.0), Some(50.0)),
+            ProjectionStatus::Risky,
+            "más de tres cuartos es riesgoso"
+        );
+        assert_eq!(
+            classify_projection(Some(50.0), Some(50.0)),
+            ProjectionStatus::Risky,
+            "necesitar todos los puntos restantes es riesgoso, no imposible"
+        );
+        assert_eq!(
+            classify_projection(Some(51.0), Some(50.0)),
+            ProjectionStatus::Impossible
+        );
+        assert_eq!(
+            classify_projection(Some(0.5), Some(0.0)),
+            ProjectionStatus::Impossible,
+            "sin puntos en juego no se puede alcanzar el umbral"
+        );
+        assert_eq!(
+            classify_projection(Some(10.0), None),
+            ProjectionStatus::Unknown
+        );
+    }
+
+    #[test]
+    fn projection_marks_a_sufficient_score_as_assured() {
+        let partial1 = gradebook(
+            vec![evaluation(0, "Examen", 100.0, 100.0)],
+            vec![record("1", vec![GradeValue::Numeric(100.0)])],
+        );
+        let partial2 = gradebook(
+            vec![
+                evaluation(0, "Práctica", 20.0, 20.0),
+                evaluation(1, "Examen", 80.0, 80.0),
+            ],
+            vec![record(
+                "1",
+                vec![GradeValue::Numeric(10.0), GradeValue::Numeric(29.0)],
+            )],
+        );
+        let course = CourseAnalysis::build(Some(&partial1), Some(&partial2), None, None);
+        let analytics1 =
+            PartialEvaluationAnalytics::build(&partial1, PartialStatus::Closed, Some(100.0));
+        let analytics2 =
+            PartialEvaluationAnalytics::build(&partial2, PartialStatus::Open, Some(100.0));
+
+        let projection = build_projection(&course, Some(&analytics1), &analytics2).unwrap();
+        let student = projection.students.first().unwrap();
+
+        assert_eq!(student.need_remaining, Some(0.0));
+        assert_eq!(student.status, ProjectionStatus::Assured);
     }
 
     #[test]
@@ -570,8 +711,8 @@ mod tests {
         );
         assert_eq!(
             student.status,
-            ProjectionStatus::Conditional,
-            "la evaluación probablemente no realizada deja la proyección condicional"
+            ProjectionStatus::Risky,
+            "necesita casi todos los puntos que quedan, aunque sigan disponibles"
         );
         assert_eq!(student.np2_evaluated, Some(20.0));
     }

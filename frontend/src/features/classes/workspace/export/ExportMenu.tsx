@@ -24,14 +24,16 @@ import {
   exportClassPdf,
   exportPartialCsv,
 } from './classExports';
+import type { ClassProjection } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 
 interface ExportMenuProps {
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
+  projection: ClassProjection | null;
 }
 
-export function ExportMenu({ course, partial }: ExportMenuProps) {
+export function ExportMenu({ course, partial, projection }: ExportMenuProps) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const ordinal = partial === 'final' ? null : partial;
@@ -65,11 +67,15 @@ export function ExportMenu({ course, partial }: ExportMenuProps) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem onSelect={() => void run(() => exportClassPdf(course))}>
+        <DropdownMenuItem
+          onSelect={() => void run(() => exportClassPdf(course, projection))}
+        >
           <FileText size={15} className="text-slate-500" aria-hidden />
           Reporte de clase (PDF)
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void run(() => exportClassCsv(course))}>
+        <DropdownMenuItem
+          onSelect={() => void run(() => exportClassCsv(course, projection))}
+        >
           <FileSpreadsheet size={15} className="text-slate-500" aria-hidden />
           Notas finales (CSV)
         </DropdownMenuItem>
@@ -77,7 +83,9 @@ export function ExportMenu({ course, partial }: ExportMenuProps) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onSelect={() => void run(() => exportPartialCsv(course, ordinal))}
+              onSelect={() =>
+                void run(() => exportPartialCsv(course, ordinal, projection))
+              }
             >
               <FileSpreadsheet size={15} className="text-slate-500" aria-hidden />
               Notas del {partialLabel(ordinal).toLowerCase()} (CSV)

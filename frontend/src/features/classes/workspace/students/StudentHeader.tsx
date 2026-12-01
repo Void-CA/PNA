@@ -2,7 +2,9 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
 import { classTitle } from '@/features/classes/lib/format';
+import type { ProjectionStatus } from '@/features/classes/contracts/analytics';
 import type { StudentPageData } from './useStudentPageData';
 
 export function StudentHeader({
@@ -19,6 +21,9 @@ export function StudentHeader({
   onReport: () => void;
 }) {
   const { course, student, previous, next } = data;
+  const projectionStatus: ProjectionStatus | null =
+    data.projection?.status ??
+    (student.final_is_definitive ? 'definitive' : null);
 
   return (
     <PageHeader
@@ -30,6 +35,16 @@ export function StudentHeader({
       ]}
       title={student.name}
       description={`${student.carnet}${student.program ? ` · ${student.program}` : ''}`}
+      metadata={
+        projectionStatus ? (
+          <>
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+              Proyección
+            </span>
+            <ProjectionStatusBadge status={projectionStatus} />
+          </>
+        ) : undefined
+      }
       actions={
         <>
           <Button

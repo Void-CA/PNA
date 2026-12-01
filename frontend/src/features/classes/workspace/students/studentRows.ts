@@ -19,10 +19,20 @@ import type {
   ClassProjection,
   ProjectionStatus,
 } from '@/features/classes/contracts/analytics';
-import { projectionLabel } from '@/features/classes/lib/projection';
+import {
+  PROJECTION_ORDER,
+  projectionLabel,
+} from '@/features/classes/lib/projection';
 import type { PartialSelection } from '../../contracts/selection';
 
-export type SortKey = 'name' | 'np1' | 'np2' | 'final' | 'risk' | 'attendance';
+export type SortKey =
+  | 'name'
+  | 'np1'
+  | 'np2'
+  | 'final'
+  | 'projection'
+  | 'risk'
+  | 'attendance';
 export type RiskFilter = AcademicRisk | 'risk' | 'all';
 export type ProjectionFilter = ProjectionStatus | 'risk' | 'all';
 export type AttendanceFilter = AttendanceRight | 'all';
@@ -80,7 +90,15 @@ export interface StudentTableAvailability {
   missingPartial: 1 | 2 | null;
 }
 
-export const SORT_KEYS: SortKey[] = ['name', 'np1', 'np2', 'final', 'risk', 'attendance'];
+export const SORT_KEYS: SortKey[] = [
+  'name',
+  'np1',
+  'np2',
+  'final',
+  'projection',
+  'risk',
+  'attendance',
+];
 export const RISK_FILTERS: RiskFilter[] = [
   'all',
   'on_track',
@@ -93,8 +111,10 @@ export const RISK_FILTERS: RiskFilter[] = [
 export const PROJECTION_FILTERS: ProjectionFilter[] = [
   'all',
   'risk',
+  'assured',
   'feasible',
   'conditional',
+  'risky',
   'impossible',
   'unknown',
 ];
@@ -327,7 +347,8 @@ export function selectStudentRows(
       statusMode === 'projection'
         ? projectionFilter === 'all' ||
           (projectionFilter === 'risk'
-            ? student.projectionStatus === 'conditional' ||
+            ? student.projectionStatus === 'risky' ||
+              student.projectionStatus === 'conditional' ||
               student.projectionStatus === 'impossible'
             : student.projectionStatus === projectionFilter)
         : statusMode === 'risk'
@@ -385,6 +406,11 @@ export function selectStudentRows(
         return ((a.np1 ?? -1) - (b.np1 ?? -1)) * direction;
       case 'np2':
         return ((a.np2 ?? -1) - (b.np2 ?? -1)) * direction;
+      case 'projection':
+        return (
+          (a.projectionStatus ? PROJECTION_ORDER[a.projectionStatus] : 9) -
+          (b.projectionStatus ? PROJECTION_ORDER[b.projectionStatus] : 9)
+        ) * direction;
       case 'risk':
         return (
           (RISK_ORDER[a.academicRisk] ?? 9) -
@@ -426,8 +452,10 @@ export function countStudentProjections(
 ): Record<ProjectionStatus, number> {
   const counts: Record<ProjectionStatus, number> = {
     definitive: 0,
+    assured: 0,
     feasible: 0,
     conditional: 0,
+    risky: 0,
     impossible: 0,
     unknown: 0,
   };

@@ -52,12 +52,14 @@ const MAX_INSIGHTS = 7;
 function situationTone(tone: SituationTone): StudentInsightTone {
   switch (tone) {
     case 'approved':
+    case 'assured':
     case 'feasible':
       return 'positive';
     case 'failed':
     case 'impossible':
       return 'negative';
     case 'conditional':
+    case 'risky':
       return 'warning';
     default:
       return 'neutral';

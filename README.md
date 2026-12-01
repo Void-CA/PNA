@@ -18,7 +18,7 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
 - Análisis por evaluación: concentración de la pérdida, dificultad y asociación con el rendimiento ordinario (DG01/DG02), con intervalos y sensibilidad a los supuestos.
 - Estado automático del parcial: se cierra cuando el examen tiene al menos una nota mayor que 0; cada parcial vale 100 puntos.
-- Proyección al cierre del segundo parcial: puntos restantes, exigencia y estados asequible/condicional/imposible.
+- Proyección al cierre del segundo parcial: puntos restantes, exigencia y estados definitivo/asegurado/asequible/condicional/riesgoso/imposible/sin datos, calculados según la exigencia sobre los puntos que aún se pueden ganar.
 - Densidad cómoda/compacta y ventana adaptada al monitor.
 - Base SQLite local con respaldo consistente (`VACUUM INTO`).
 

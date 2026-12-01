@@ -1,5 +1,5 @@
 import { TableCell, TableRow } from '@/shared/ui/table';
-import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
+import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import {
   academicRiskLabel,
   academicRiskText,
@@ -9,6 +9,8 @@ import {
   courseOutcomeLabel,
   PASSING_SCORE,
 } from '@/features/classes/lib/risk';
+import { fmtProjectionPoints } from '@/features/classes/lib/projection';
+import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
 import type { StudentRow } from './studentRows';
 
 export function StudentRowView({
@@ -109,7 +111,7 @@ export function StudentRowView({
           ) : (
             <>
               <div className="font-mono font-bold">
-                {fmtNumber(need, 0)} / {fmtNumber(remaining, 0)}
+                {fmtProjectionPoints(need)} / {fmtProjectionPoints(remaining)}
               </div>
               {rate !== null && (
                 <div className="text-[10px] text-slate-400">
@@ -122,9 +124,11 @@ export function StudentRowView({
       )}
       {showProjection && (
         <TableCell className="text-center">
-          <span className="text-xs font-semibold text-slate-700">
-            {student.projectionLabel ?? '—'}
-          </span>
+          {student.projectionStatus ? (
+            <ProjectionStatusBadge status={student.projectionStatus} />
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
+          )}
         </TableCell>
       )}
       {showRisk && (

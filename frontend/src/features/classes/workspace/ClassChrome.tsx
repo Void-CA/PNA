@@ -58,6 +58,7 @@ export function ClassChrome() {
         metadata={metadata}
         course={course}
         selectedPartial={selectedPartial}
+        projection={detail?.analytics?.projection ?? null}
         isQuick={isQuick}
         archived={detail?.archived ?? false}
         pinned={actions.pinned}

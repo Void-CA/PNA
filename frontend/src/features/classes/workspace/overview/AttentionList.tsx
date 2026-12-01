@@ -16,6 +16,7 @@ import {
   attendanceRightShortLabel,
   attendanceRightText,
 } from '@/features/classes/lib/risk';
+import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
 
 import type { AttentionItem } from './overviewData';
 
@@ -98,9 +99,15 @@ export function AttentionList({
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         {academicMode === 'projection' ? (
-                          <span className="text-xs font-bold text-slate-700">
-                            {student.projectionLabel ?? 'Sin datos'}
-                          </span>
+                          student.projectionStatus ? (
+                            <ProjectionStatusBadge
+                              status={student.projectionStatus}
+                            />
+                          ) : (
+                            <span className="text-xs font-bold text-slate-700">
+                              {student.projectionLabel ?? 'Sin datos'}
+                            </span>
+                          )
                         ) : (
                           <span
                             title={academicRiskTitle(student)}

@@ -1,5 +1,6 @@
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import { PASSING_SCORE } from '@/features/classes/lib/risk';
+import { fmtProjectionPoints } from '@/features/classes/lib/projection';
 import type { StudentProjection } from '@/features/classes/contracts/analytics';
 import type { CourseStudentSummary } from '@/features/classes/contracts/course';
 
@@ -9,8 +10,10 @@ export const MIN_PASSING_SUM = 139;
 export type SituationTone =
   | 'approved'
   | 'failed'
+  | 'assured'
   | 'feasible'
   | 'conditional'
+  | 'risky'
   | 'impossible'
   | 'unknown';
 
@@ -91,44 +94,53 @@ export function buildStudentSituation(
       };
     }
 
-    if (need <= 0) {
+    if (projection.status === 'assured' || need <= 0) {
       return {
         ...base,
         kind: 'projection',
-        tone: 'feasible',
+        tone: 'assured',
         title: 'Proyección al cierre',
-        headline: 'Aprobado',
-        detail: 'El estudiante ya aprobó la clase.',
+        headline: 'Mínimo asegurado',
+        detail:
+          'Ya suma los 139 puntos necesarios entre ambos parciales; no depende de lo que quede por evaluar.',
       };
     }
 
-    if (need > remaining) {
+    if (projection.status === 'impossible' || need > remaining) {
       return {
         ...base,
         kind: 'projection',
         tone: 'impossible',
         title: 'Proyección al cierre',
         headline: 'No alcanza',
-        detail: `Necesita ${fmtNumber(need, 0)} y solo quedan ${fmtNumber(
-          remaining,
-          0,
-        )} puntos.`,
+        detail: `Necesita ${fmtProjectionPoints(
+          need,
+        )} y solo quedan ${fmtProjectionPoints(remaining)} puntos.`,
       };
     }
+
+    const tone: SituationTone =
+      projection.status === 'risky'
+        ? 'risky'
+        : projection.status === 'conditional'
+          ? 'conditional'
+          : 'feasible';
+    const riskNote =
+      tone === 'risky'
+        ? ' · Exigencia alta: necesita casi todos los puntos que quedan'
+        : '';
 
     return {
       ...base,
       kind: 'projection',
-      tone: 'conditional',
+      tone,
       title: 'Proyección al cierre',
-      headline: `Necesita ${fmtNumber(need, 0)} de ${fmtNumber(
-        remaining,
-        0,
-      )} pts`,
-      detail: `${fmtNumber((rate ?? 0) * 100, 0)}% de lo que queda · NP2 máximo ${fmtNumber(
+      headline: `Necesita ${fmtProjectionPoints(
+        need,
+      )} de ${fmtProjectionPoints(remaining)} pts`,
+      detail: `${fmtNumber((rate ?? 0) * 100, 0)}% de lo que queda · NP2 máximo ${fmtScore(
         max,
-        0,
-      )}${maxFinal === null ? '' : ` · final máxima ${maxFinal}`}`,
+      )}${maxFinal === null ? '' : ` · final máxima ${maxFinal}`}${riskNote}`,
     };
   }
 

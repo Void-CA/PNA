@@ -40,7 +40,11 @@ export function buildRows(
 
 export function buildDistribution(scores: number[]) {
   const ranges = [
-    { label: '0-50%', min: 0, max: 50 },
+    { label: '0-10%', min: 0, max: 10 },
+    { label: '10-20%', min: 10, max: 20 },
+    { label: '20-30%', min: 20, max: 30 },
+    { label: '30-40%', min: 30, max: 40 },
+    { label: '40-50%', min: 40, max: 50 },
     { label: '50-60%', min: 50, max: 60 },
     { label: '60-70%', min: 60, max: 70 },
     { label: '70-80%', min: 70, max: 80 },

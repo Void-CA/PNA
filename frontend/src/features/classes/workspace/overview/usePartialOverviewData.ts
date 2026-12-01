@@ -24,7 +24,7 @@ import type {
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
-import { buildEvaluationChartData } from '@/features/classes/lib/evaluationChartData';
+import { buildEvaluationDistributions } from '@/features/classes/lib/evaluationDistribution';
 import {
   RISK_COLORS,
   RISK_ORDER,
@@ -127,6 +127,12 @@ export function usePartialOverviewData(
       statusMode === 'projection'
         ? [
             {
+              name: PROJECTION_LABELS.assured,
+              value: projectionSummary.assured,
+              color: PROJECTION_COLORS.assured,
+              key: 'assured',
+            },
+            {
               name: PROJECTION_LABELS.feasible,
               value: projectionSummary.feasible,
               color: PROJECTION_COLORS.feasible,
@@ -137,6 +143,12 @@ export function usePartialOverviewData(
               value: projectionSummary.conditional,
               color: PROJECTION_COLORS.conditional,
               key: 'conditional',
+            },
+            {
+              name: PROJECTION_LABELS.risky,
+              value: projectionSummary.risky,
+              color: PROJECTION_COLORS.risky,
+              key: 'risky',
             },
             {
               name: PROJECTION_LABELS.impossible,
@@ -186,21 +198,37 @@ export function usePartialOverviewData(
     [statusMode, projectionSummary, risks],
   );
 
+  const evaluationRoles = useMemo(
+    () =>
+      new Map(
+        (analytics?.evaluations ?? []).map((evaluation) => [
+          evaluation.id,
+          evaluation.role,
+        ]),
+      ),
+    [analytics],
+  );
+
   const evaluationData = useMemo(
-    () => buildEvaluationChartData(analysis.evaluations),
-    [analysis],
+    () =>
+      buildEvaluationDistributions(analysis, {
+        roleByEvaluationId: evaluationRoles,
+      }),
+    [analysis, evaluationRoles],
   );
 
   const academicRiskCount = risks.attention + risks.at_risk + risks.high_risk;
   const statusCount =
     statusMode === 'projection'
-      ? projectionSummary.conditional + projectionSummary.impossible
+      ? projectionSummary.conditional +
+        projectionSummary.risky +
+        projectionSummary.impossible
       : academicRiskCount;
   const statusLabel =
     statusMode === 'projection' ? 'Proyección' : 'Riesgo académico';
   const statusSummary =
     statusMode === 'projection'
-      ? `${projectionSummary.feasible} asequibles · ${projectionSummary.conditional} condicionales · ${projectionSummary.impossible} imposibles${
+      ? `${projectionSummary.assured} asegurados · ${projectionSummary.feasible} asequibles · ${projectionSummary.conditional} condicionales · ${projectionSummary.risky} riesgosos · ${projectionSummary.impossible} imposibles${
           projectionSummary.unknown > 0
             ? ` · ${projectionSummary.unknown} sin datos`
             : ''
@@ -221,7 +249,7 @@ export function usePartialOverviewData(
           const status: ProjectionStatus = studentProjection?.status ?? 'unknown';
           const right = record?.right ?? 'no_data';
           const mappedRisk: AcademicRisk =
-            status === 'impossible'
+            status === 'impossible' || status === 'risky'
               ? 'high_risk'
               : status === 'conditional'
                 ? 'at_risk'

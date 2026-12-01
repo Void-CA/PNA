@@ -150,8 +150,8 @@ function projectionFixture(): ClassProjection {
         need_total: 51,
         need_remaining: 22,
         remaining_min: 0,
-        remaining_max: 45,
-        required_rate_low: 22 / 45,
+        remaining_max: 35,
+        required_rate_low: 22 / 35,
         required_rate_high: null,
         required_percentile: null,
         percentile_n: 0,
@@ -285,12 +285,14 @@ describe('student rows with a projection', () => {
       projectionStatus: 'conditional',
       projectionLabel: 'Condicional',
       needRemaining: 22,
-      remainingMax: 45,
+      remainingMax: 35,
       final_is_definitive: false,
     });
     expect(countStudentProjections(rows)).toMatchObject({
+      assured: 0,
       conditional: 1,
       feasible: 0,
+      risky: 0,
       impossible: 0,
       unknown: 0,
     });
@@ -320,6 +322,68 @@ describe('student rows with a projection', () => {
       sort: { key: 'name', direction: 'asc' },
     });
     expect(feasible).toHaveLength(0);
+  });
+
+  it('sorts rows by projection severity', () => {
+    const p2Base = partial2();
+    const p2 = {
+      ...p2Base,
+      students: [
+        p2Base.students[0],
+        {
+          ...p2Base.students[0],
+          carnet: '00-0000-1001',
+          name: 'Bruno',
+          np: 10,
+          progress_pct: 10,
+        },
+      ],
+      class: { ...p2Base.class, student_count: 2 },
+    };
+    const projection = projectionFixture();
+    projection.students = [
+      projection.students[0],
+      {
+        ...projection.students[0],
+        carnet: '00-0000-1001',
+        name: 'Bruno',
+        status: 'impossible',
+        need_remaining: 90,
+        remaining_max: 35,
+      },
+    ];
+
+    const rows = buildStudentRows(
+      course(
+        [
+          courseStudent(),
+          courseStudent({ carnet: '00-0000-1001', name: 'Bruno' }),
+        ],
+        p2,
+        partial2({ np: 88, progress_pct: 88 }),
+      ),
+      2,
+      p2,
+      null,
+      projection,
+    );
+
+    const sorted = selectStudentRows(rows, {
+      search: '',
+      riskFilter: 'all',
+      projectionFilter: 'all',
+      statusMode: 'projection',
+      attendanceFilter: 'all',
+      rangeKey: null,
+      range: null,
+      deltaFilter: null,
+      sort: { key: 'projection', direction: 'asc' },
+    });
+
+    expect(sorted.map((row) => row.carnet)).toEqual([
+      '00-0000-1001',
+      '00-0000-1000',
+    ]);
   });
 });
 

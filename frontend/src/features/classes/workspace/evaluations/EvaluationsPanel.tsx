@@ -3,7 +3,7 @@ import { ArrowUpDown, ClipboardList, Maximize2 } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Alert } from '@/shared/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent } from '@/shared/ui/card';
 import {
   Table,
   TableBody,
@@ -13,20 +13,22 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
-import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
-import {
-  buildEvaluationChartData,
-  type EvaluationChartDatum,
-} from '@/features/classes/lib/evaluationChartData';
-import { EvaluationRangeChart } from '@/features/classes/workspace/EvaluationRangeChart';
+import type {
+  EvaluationSummary,
+  PartialAnalysis,
+} from '@/features/classes/contracts/gradebook';
+import type { PartialEvaluationAnalytics } from '@/features/classes/contracts/analytics';
+import { buildEvaluationDistributions } from '@/features/classes/lib/evaluationDistribution';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;
+  analytics: PartialEvaluationAnalytics | null;
   onSelect: (evaluation: EvaluationSummary) => void;
 }
 
 export function EvaluationsPanel({
   partial,
+  analytics,
   onSelect,
 }: EvaluationsPanelProps) {
   if (!partial) {
@@ -47,25 +49,40 @@ export function EvaluationsPanel({
     );
   }
 
-  const applied = partial.evaluations.filter((evaluation) => evaluation.applied);
-  const likelyNotApplied = partial.evaluations.filter(
-    (evaluation) => evaluation.all_zero,
+  const roles = new Map(
+    (analytics?.evaluations ?? []).map((evaluation) => [
+      evaluation.id,
+      evaluation.role,
+    ]),
+  );
+  const isComponent = (evaluation: EvaluationSummary) =>
+    roles.get(evaluation.id) === 'component';
+
+  const distributions = buildEvaluationDistributions(partial, {
+    roleByEvaluationId: roles,
+  });
+  const distributionById = new Map(
+    distributions.map((distribution) => [distribution.id, distribution]),
+  );
+
+  const applied = partial.evaluations.filter(
+    (evaluation) => evaluation.applied && !isComponent(evaluation),
+  );
+  const allZero = partial.evaluations.filter(
+    (evaluation) => evaluation.all_zero && !isComponent(evaluation),
   );
   const average = applied.length
-    ? applied.reduce((sum, evaluation) => sum + (evaluation.average ?? 0), 0) / applied.length
+    ? applied.reduce(
+        (sum, evaluation) => sum + (evaluation.average ?? 0),
+        0,
+      ) / applied.length
     : null;
-  const chartData = buildEvaluationChartData(partial.evaluations);
   const orderedEvaluations = [...partial.evaluations].sort((left, right) => {
     if (left.kind !== right.kind) {
       return left.kind === 'exam' ? -1 : 1;
     }
     return left.position - right.position;
   });
-
-  const openEvaluation = (datum: EvaluationChartDatum) => {
-    const evaluation = partial.evaluations.find((item) => item.id === datum.id);
-    if (evaluation) onSelect(evaluation);
-  };
 
   return (
     <div className="space-y-6">
@@ -84,43 +101,19 @@ export function EvaluationsPanel({
         </div>
       </div>
 
-      {likelyNotApplied.length > 0 && (
+      {allZero.length > 0 && (
         <Alert
           tone="warning"
           compact
-          title="Evaluaciones probablemente no realizadas"
+          title="Evaluaciones con todos los puntajes en 0"
         >
-          {likelyNotApplied.map((evaluation) => evaluation.name).join(', ')}:{' '}
-          todos los estudiantes tienen 0. Confirma si ya se aplicaron antes de
-          interpretar sus promedios o incluirlas en el avance.
+          {allZero.map((evaluation) => evaluation.name).join(', ')}: todos los
+          estudiantes tienen 0. Puede ser una evaluación realizada con
+          resultados 0, una evaluación no realizada o una importación
+          incompleta. Revisá la fuente antes de interpretar sus promedios o
+          incluirla en el avance.
         </Alert>
       )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Promedio y rango por evaluación</CardTitle>
-          <p className="text-xs text-slate-500">
-            La barra sólida es el promedio; la banda clara va de la nota
-            mínima a la máxima observada, en % del máximo de la evaluación. El
-            examen se muestra en azul. Haz clic en una fila para abrir la
-            evaluación.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {applied.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">
-              Todavía no hay evaluaciones aplicadas en este parcial. Cuando se
-              registre al menos una nota, aparecerá aquí el promedio y el rango
-              por evaluación.
-            </div>
-          ) : (
-            <EvaluationRangeChart
-              data={chartData}
-              onOpenEvaluation={openEvaluation}
-            />
-          )}
-        </CardContent>
-      </Card>
 
       <div className="space-y-2">
         <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
@@ -138,74 +131,94 @@ export function EvaluationsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orderedEvaluations.map((evaluation) => (
-                <TableRow
-                  key={evaluation.id}
-                  className="cursor-pointer hover:bg-indigo-50/40"
-                  onClick={() => onSelect(evaluation)}
-                >
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-800">
-                        {evaluation.name}
-                      </span>
-                      {evaluation.kind === 'exam' && (
-                        <Badge variant="info">Examen</Badge>
+              {orderedEvaluations.map((evaluation) => {
+                const component = isComponent(evaluation);
+                const diagnostics = distributionById.get(
+                  evaluation.id,
+                )?.diagnostics;
+                const missing = diagnostics?.missingCount ?? evaluation.missing_count;
+                const labels = diagnostics?.labelCount ?? 0;
+                const withdrawn = diagnostics?.withdrawnCount ?? 0;
+                const anomalies = diagnostics?.anomalyCount ?? 0;
+
+                return (
+                  <TableRow
+                    key={evaluation.id}
+                    className="cursor-pointer hover:bg-indigo-50/40"
+                    onClick={() => onSelect(evaluation)}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-800">
+                          {evaluation.name}
+                        </span>
+                        {evaluation.kind === 'exam' && (
+                          <Badge variant="info">Examen</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {fmtNumber(evaluation.average, 2)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-slate-500">
+                      {fmtNumber(evaluation.std_dev, 2)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {fmtScore(evaluation.max_score)}
+                      {evaluation.max_score_source === 'observed' && (
+                        <span
+                          className="ml-0.5 text-amber-600"
+                          title="Máximo inferido del mejor puntaje observado"
+                        >
+                          *
+                        </span>
                       )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {fmtNumber(evaluation.average, 2)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-slate-500">
-                    {fmtNumber(evaluation.std_dev, 2)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {fmtScore(evaluation.max_score)}
-                    {evaluation.max_score_source === 'observed' && (
-                      <span
-                        className="ml-0.5 text-amber-600"
-                        title="Máximo inferido del mejor puntaje observado"
-                      >
-                        *
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {evaluation.evaluated_count}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-slate-500">
-                    {evaluation.missing_count}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Badge
-                      variant={
-                        evaluation.applied
-                          ? 'success'
-                          : evaluation.all_zero
-                            ? 'warning'
-                            : 'secondary'
-                      }
-                      title={
-                        evaluation.all_zero
-                          ? 'Todos los puntajes están en 0. Es probable que la evaluación aún no se haya realizado.'
-                          : undefined
-                      }
-                    >
-                      {evaluation.applied
-                        ? 'Aplicada'
-                        : evaluation.all_zero
-                          ? 'Posiblemente no realizada'
-                          : 'Pendiente'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm">
-                      <Maximize2 size={14} />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {evaluation.evaluated_count}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-slate-500">
+                      {missing}
+                      {labels > 0 && (
+                        <span className="ml-1 text-[10px] text-slate-400">
+                          {labels} etiq.
+                        </span>
+                      )}
+                      {withdrawn > 0 && (
+                        <span className="ml-1 text-[10px] text-slate-400">
+                          {withdrawn} RM
+                        </span>
+                      )}
+                      {anomalies > 0 && (
+                        <span className="ml-1 text-[10px] text-amber-600">
+                          {anomalies} anom.
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {component ? (
+                        <Badge variant="info">Componente</Badge>
+                      ) : evaluation.applied ? (
+                        <Badge variant="success">Aplicada</Badge>
+                      ) : evaluation.all_zero ? (
+                        <Badge
+                          variant="warning"
+                          title="Puede ser una evaluación realizada con resultados 0, no realizada o una importación incompleta."
+                        >
+                          Todos en 0
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">Sin notas</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm">
+                        <Maximize2 size={14} />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
