@@ -52,10 +52,11 @@ export function StatusChart({
     name: string;
     value: number;
     color: string;
+    key?: string;
     risk?: string;
     range?: string;
   }[];
-  onSelect?: (datum: { risk?: string; range?: string }) => void;
+  onSelect?: (datum: { key?: string; risk?: string; range?: string }) => void;
 }) {
   return (
     <div className="h-64 w-full">
@@ -77,7 +78,9 @@ export function StatusChart({
             cursor={onSelect ? 'pointer' : undefined}
             onClick={(entry) => {
               const payload = (
-                entry as { payload?: { risk?: string; range?: string } }
+                entry as {
+                  payload?: { key?: string; risk?: string; range?: string };
+                }
               ).payload;
               if (payload) onSelect?.(payload);
             }}

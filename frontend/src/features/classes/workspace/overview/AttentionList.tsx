@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
-import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
   Table,
@@ -12,10 +11,10 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import {
-  academicRiskClass,
   academicRiskLabel,
-  attendanceRightClass,
+  academicRiskText,
   attendanceRightShortLabel,
+  attendanceRightText,
 } from '@/features/classes/lib/risk';
 
 import type { AttentionItem } from './overviewData';
@@ -26,6 +25,7 @@ export function AttentionList({
   items,
   emptyText,
   emptyAction,
+  academicMode = 'risk',
   showAcademic = true,
   showAttendance = true,
   onOpen,
@@ -35,6 +35,7 @@ export function AttentionList({
   items: AttentionItem[];
   emptyText: string;
   emptyAction?: ReactNode;
+  academicMode?: 'risk' | 'projection';
   showAcademic?: boolean;
   showAttendance?: boolean;
   onOpen: (carnet: string) => void;
@@ -58,7 +59,13 @@ export function AttentionList({
             <TableHeader>
               <TableRow>
                 <TableHead>Estudiante</TableHead>
-                {showAcademic && <TableHead>Riesgo académico</TableHead>}
+                {showAcademic && (
+                  <TableHead>
+                    {academicMode === 'projection'
+                      ? 'Proyección'
+                      : 'Riesgo académico'}
+                  </TableHead>
+                )}
                 {showAttendance && <TableHead>Asistencia</TableHead>}
                 <TableHead className="w-8" />
               </TableRow>
@@ -90,13 +97,20 @@ export function AttentionList({
                   {showAcademic && (
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          title={academicRiskTitle(student)}
-                          className={academicRiskClass(student.academicRisk)}
-                        >
-                          {academicRiskLabel(student.academicRisk)}
-                        </Badge>
+                        {academicMode === 'projection' ? (
+                          <span className="text-xs font-bold text-slate-700">
+                            {student.projectionLabel ?? 'Sin datos'}
+                          </span>
+                        ) : (
+                          <span
+                            title={academicRiskTitle(student)}
+                            className={`text-xs font-bold ${academicRiskText(
+                              student.academicRisk,
+                            )}`}
+                          >
+                            {academicRiskLabel(student.academicRisk)}
+                          </span>
+                        )}
                         <span className="text-xs text-slate-500">
                           {student.academicDetail}
                         </span>
@@ -106,12 +120,13 @@ export function AttentionList({
                   {showAttendance && (
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className={attendanceRightClass(student.attendanceRight)}
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wide ${attendanceRightText(
+                            student.attendanceRight,
+                          )}`}
                         >
                           {attendanceRightShortLabel(student.attendanceRight)}
-                        </Badge>
+                        </span>
                         <span className="text-xs text-slate-500">
                           {student.attendanceDetail}
                         </span>

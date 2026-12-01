@@ -2,26 +2,27 @@ import { useNavigate } from 'react-router-dom';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { studentsPath } from '@/features/classes/lib/paths';
-import type { AcademicRisk } from '@/features/classes/lib/risk';
 import { Histogram, StatusChart } from './OverviewCharts';
 
 export function PartialOverviewCharts({
   classId,
   ordinal,
   distribution,
-  riskData,
-  riskBasis,
+  statusMode,
+  statusData,
+  expectedTotal,
 }: {
   classId: string;
   ordinal: 1 | 2;
   distribution: { label: string; count: number; range: string }[];
-  riskData: {
+  statusMode: 'risk' | 'projection';
+  statusData: {
     name: string;
     value: number;
     color: string;
-    risk: AcademicRisk;
+    key: string;
   }[];
-  riskBasis: 'partial' | 'final' | 'mixed';
+  expectedTotal: number;
 }) {
   const navigate = useNavigate();
 
@@ -31,7 +32,7 @@ export function PartialOverviewCharts({
         <CardHeader>
           <CardTitle>Distribución del parcial</CardTitle>
           <p className="text-xs text-slate-500">
-            Porcentaje de avance de cada estudiante sobre los puntos evaluados.
+            Porcentaje de avance de cada estudiante sobre {expectedTotal} puntos.
             Haz clic en un rango para ver esos estudiantes.
           </p>
         </CardHeader>
@@ -49,37 +50,31 @@ export function PartialOverviewCharts({
       <Card className="lg:col-span-3">
         <CardHeader>
           <CardTitle>
-            {ordinal === 1
-              ? 'Riesgo académico del parcial'
-              : riskBasis === 'partial'
-                ? 'Riesgo académico del segundo parcial'
-                : riskBasis === 'mixed'
-                  ? 'Riesgo académico acumulado o del parcial'
-                  : 'Riesgo académico desde el segundo parcial'}
+            {statusMode === 'projection'
+              ? 'Proyección del segundo parcial'
+              : ordinal === 1
+                ? 'Riesgo académico del parcial'
+                : 'Riesgo académico desde el segundo parcial'}
           </CardTitle>
           <p className="text-xs text-slate-500">
-            {ordinal === 1
-              ? 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado. No es el resultado final del curso.'
-              : riskBasis === 'partial'
-                ? 'Bandas 70 / 60 / 50 sobre el avance del segundo parcial. La nota final todavía requiere el primer parcial.'
-                : riskBasis === 'mixed'
-                  ? 'Bandas 70 / 60 / 50 sobre la nota final cuando existe; si falta, sobre el avance del segundo parcial.'
-                  : 'Bandas 70 / 60 / 50 sobre la nota final (promedio de los dos parciales).'}{' '}
-            Haz clic en una banda para filtrar estudiantes.
+            {statusMode === 'projection'
+              ? 'Asequible, Condicional o Imposible según los puntos que quedan. Haz clic en un estado para filtrar estudiantes.'
+              : 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado o la nota final. Haz clic en una banda para filtrar estudiantes.'}
           </p>
         </CardHeader>
         <CardContent>
           <StatusChart
-            data={riskData}
+            data={statusData}
             onSelect={(datum) => {
-              if (datum.risk) {
-                navigate(
-                  studentsPath(classId, {
-                    partial: ordinal,
-                    risk: datum.risk,
-                  }),
-                );
-              }
+              if (!datum.key) return;
+              navigate(
+                studentsPath(
+                  classId,
+                  statusMode === 'projection'
+                    ? { partial: ordinal, projection: datum.key }
+                    : { partial: ordinal, risk: datum.key },
+                ),
+              );
             }}
           />
         </CardContent>

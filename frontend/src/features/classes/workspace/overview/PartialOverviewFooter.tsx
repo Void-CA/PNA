@@ -9,17 +9,24 @@ export function PartialOverviewFooter({
   classId,
   ordinal,
   analysis,
+  expectedTotal,
+  pendingTotal,
 }: {
   classId: string;
   ordinal: 1 | 2;
   analysis: PartialAnalysis;
+  expectedTotal: number;
+  pendingTotal: number | null;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
       <span>
-        {partialLabel(ordinal)} · máximo evaluado{' '}
-        {fmtScore(analysis.class.declared_total)} puntos · promedio de clase{' '}
-        {fmtNumber(analysis.class.overall_average, 1)}
+        {partialLabel(ordinal)} · {fmtScore(analysis.class.declared_total)} de{' '}
+        {fmtScore(expectedTotal)} puntos
+        {pendingTotal !== null && pendingTotal > 0
+          ? ` · ${fmtNumber(pendingTotal, 0)} pendientes`
+          : ''}{' '}
+        · promedio de clase {fmtNumber(analysis.class.overall_average, 1)}
       </span>
       <Link
         to={importsPath(classId, { partial: ordinal })}

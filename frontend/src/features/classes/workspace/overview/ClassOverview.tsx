@@ -2,6 +2,7 @@ import { ClipboardList } from 'lucide-react';
 
 import { Card, CardContent } from '@/shared/ui/card';
 import { partialLabel } from '@/features/classes/lib/format';
+import type { ClassAnalytics } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 
 import { FinalOverview } from './FinalOverview';
@@ -11,9 +12,15 @@ interface ClassOverviewProps {
   classId: string;
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
+  analytics: ClassAnalytics | null;
 }
 
-export function ClassOverview({ classId, course, partial }: ClassOverviewProps) {
+export function ClassOverview({
+  classId,
+  course,
+  partial,
+  analytics,
+}: ClassOverviewProps) {
   const analysis = partial === 1 ? course.partial1 : partial === 2 ? course.partial2 : null;
   const attendance = partial === 1 ? course.attendance1 : partial === 2 ? course.attendance2 : null;
 
@@ -37,6 +44,8 @@ export function ClassOverview({ classId, course, partial }: ClassOverviewProps) 
       analysis={analysis}
       attendance={attendance}
       ordinal={partial}
+      analytics={partial === 1 ? analytics?.partial1 ?? null : analytics?.partial2 ?? null}
+      projection={analytics?.projection ?? null}
     />
   );
 }

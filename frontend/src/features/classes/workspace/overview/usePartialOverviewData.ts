@@ -9,7 +9,21 @@ import {
   attendanceRightFromPct,
   isAcademicRisk,
   isAttendanceRisk,
+  type AcademicRisk,
 } from '@/features/classes/lib/risk';
+import {
+  PROJECTION_COLORS,
+  PROJECTION_LABELS,
+  PROJECTION_ORDER,
+  isProjectionAttention,
+  projectionCounts,
+  projectionNeedLabel,
+} from '@/features/classes/lib/projection';
+import type {
+  ClassProjection,
+  PartialEvaluationAnalytics,
+  ProjectionStatus,
+} from '@/features/classes/contracts/analytics';
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
@@ -27,17 +41,26 @@ export function usePartialOverviewData(
   analysis: PartialAnalysis,
   attendance: AttendanceAnalysis | null,
   ordinal: 1 | 2,
+  analytics: PartialEvaluationAnalytics | null = null,
+  projection: ClassProjection | null = null,
 ) {
   const applied = analysis.evaluations.filter((evaluation) => evaluation.applied).length;
+  const expectedTotal = analytics?.planned_total ?? 100;
+  const pendingTotal = analytics?.pending_weight ?? null;
+  const statusMode: 'risk' | 'projection' =
+    ordinal === 2 && !course.class.finals_are_definitive && projection !== null
+      ? 'projection'
+      : 'risk';
+
   const distribution = useMemo(
     () =>
       bucketize(
         analysis.students
           .filter((student) => student.status !== 'InProgress')
           .map((student) => student.np),
-        analysis.class.declared_total,
+        expectedTotal,
       ),
-    [analysis],
+    [analysis, expectedTotal],
   );
 
   const finalByCarnet = useMemo(
@@ -47,11 +70,26 @@ export function usePartialOverviewData(
       ),
     [course.students],
   );
+  const projectionByCarnet = useMemo(
+    () =>
+      new Map(
+        (projection?.students ?? []).map((student) => [
+          student.carnet,
+          student,
+        ]),
+      ),
+    [projection],
+  );
 
   const risks = useMemo(
     () => countAcademicRisks(analysis.students, finalByCarnet, ordinal),
     [analysis.students, finalByCarnet, ordinal],
   );
+  const projectionSummary = useMemo(
+    () => projectionCounts(projection?.students ?? []),
+    [projection],
+  );
+
   const finalKnownCount = course.students.filter(
     (student) => student.final_grade !== null,
   ).length;
@@ -64,6 +102,17 @@ export function usePartialOverviewData(
           ? 'final'
           : 'mixed';
   const knownRiskCount = analysis.students.length - risks.no_data;
+  const knownStatusCount =
+    statusMode === 'projection'
+      ? analysis.students.filter((student) => {
+          const studentProjection = projectionByCarnet.get(student.carnet);
+          return (
+            studentProjection !== undefined &&
+            studentProjection.status !== 'unknown'
+          );
+        }).length
+      : knownRiskCount;
+
   const attendanceByCarnet = useMemo(
     () =>
       new Map(
@@ -72,40 +121,68 @@ export function usePartialOverviewData(
     [attendance],
   );
 
-  const riskData = useMemo(
-    () => [
-      {
-        name: 'Al día',
-        value: risks.on_track,
-        color: RISK_COLORS.on_track,
-        risk: 'on_track' as const,
-      },
-      {
-        name: 'Atención',
-        value: risks.attention,
-        color: RISK_COLORS.attention,
-        risk: 'attention' as const,
-      },
-      {
-        name: 'En riesgo',
-        value: risks.at_risk,
-        color: RISK_COLORS.at_risk,
-        risk: 'at_risk' as const,
-      },
-      {
-        name: 'Riesgo alto',
-        value: risks.high_risk,
-        color: RISK_COLORS.high_risk,
-        risk: 'high_risk' as const,
-      },
-      {
-        name: 'Sin datos',
-        value: risks.no_data,
-        color: RISK_COLORS.no_data,
-        risk: 'no_data' as const,
-      },
-    ],
-    [risks],
+  const statusData = useMemo(
+    () =>
+      statusMode === 'projection'
+        ? [
+            {
+              name: PROJECTION_LABELS.feasible,
+              value: projectionSummary.feasible,
+              color: PROJECTION_COLORS.feasible,
+              key: 'feasible',
+            },
+            {
+              name: PROJECTION_LABELS.conditional,
+              value: projectionSummary.conditional,
+              color: PROJECTION_COLORS.conditional,
+              key: 'conditional',
+            },
+            {
+              name: PROJECTION_LABELS.impossible,
+              value: projectionSummary.impossible,
+              color: PROJECTION_COLORS.impossible,
+              key: 'impossible',
+            },
+            {
+              name: PROJECTION_LABELS.unknown,
+              value: projectionSummary.unknown,
+              color: PROJECTION_COLORS.unknown,
+              key: 'unknown',
+            },
+          ]
+        : [
+            {
+              name: 'Al día',
+              value: risks.on_track,
+              color: RISK_COLORS.on_track,
+              key: 'on_track',
+            },
+            {
+              name: 'Atención',
+              value: risks.attention,
+              color: RISK_COLORS.attention,
+              key: 'attention',
+            },
+            {
+              name: 'En riesgo',
+              value: risks.at_risk,
+              color: RISK_COLORS.at_risk,
+              key: 'at_risk',
+            },
+            {
+              name: 'Riesgo alto',
+              value: risks.high_risk,
+              color: RISK_COLORS.high_risk,
+              key: 'high_risk',
+            },
+            {
+              name: 'Sin datos',
+              value: risks.no_data,
+              color: RISK_COLORS.no_data,
+              key: 'no_data',
+            },
+          ],
+    [statusMode, projectionSummary, risks],
   );
 
   const evaluationData = useMemo(
@@ -114,11 +191,75 @@ export function usePartialOverviewData(
   );
 
   const academicRiskCount = risks.attention + risks.at_risk + risks.high_risk;
+  const statusCount =
+    statusMode === 'projection'
+      ? projectionSummary.conditional + projectionSummary.impossible
+      : academicRiskCount;
+  const statusLabel =
+    statusMode === 'projection' ? 'Proyección' : 'Riesgo académico';
+  const statusSummary =
+    statusMode === 'projection'
+      ? `${projectionSummary.feasible} asequibles · ${projectionSummary.conditional} condicionales · ${projectionSummary.impossible} imposibles${
+          projectionSummary.unknown > 0
+            ? ` · ${projectionSummary.unknown} sin datos`
+            : ''
+        }`
+      : `${risks.attention} atención · ${
+          risks.at_risk + risks.high_risk
+        } en riesgo`;
+
   const attendanceRiskCount = (attendance?.students ?? []).filter(
     (student) => student.pct !== null && student.pct < ATTENDANCE_MIN_PCT,
   ).length;
 
   const attention = useMemo<AttentionItem[]>(() => {
+    if (statusMode === 'projection') {
+      return analysis.students
+        .map((student) => {
+          const record = attendanceByCarnet.get(student.carnet) ?? null;
+          const studentProjection =
+            projectionByCarnet.get(student.carnet) ?? null;
+          const status: ProjectionStatus = studentProjection?.status ?? 'unknown';
+          const right = attendanceRightFromPct(record?.pct);
+          const mappedRisk: AcademicRisk =
+            status === 'impossible'
+              ? 'high_risk'
+              : status === 'conditional'
+                ? 'at_risk'
+                : 'no_data';
+          return {
+            carnet: student.carnet,
+            name: student.name,
+            academicRisk: mappedRisk,
+            academicRiskBasis: null,
+            academicDetail:
+              projectionNeedLabel(studentProjection) ??
+              'Sin datos para proyectar',
+            projectionStatus: status,
+            projectionLabel: PROJECTION_LABELS[status],
+            attendanceRight: right,
+            attendanceDetail:
+              record?.pct !== null && record?.pct !== undefined
+                ? fmtPercent(record.pct, 1)
+                : 'Sin datos',
+            sortValue: record?.pct ?? 101,
+            projectionOrder: PROJECTION_ORDER[status],
+          };
+        })
+        .filter(
+          (student) =>
+            isProjectionAttention(student.projectionStatus) ||
+            isAttendanceRisk(student.attendanceRight),
+        )
+        .sort(
+          (a, b) =>
+            a.projectionOrder - b.projectionOrder ||
+            a.sortValue - b.sortValue,
+        )
+        .slice(0, 10)
+        .map(({ sortValue: _sortValue, projectionOrder: _order, ...item }) => item);
+    }
+
     return analysis.students
       .map((student) => {
         const record = attendanceByCarnet.get(student.carnet) ?? null;
@@ -167,16 +308,32 @@ export function usePartialOverviewData(
       )
       .slice(0, 10)
       .map(({ sortValue: _sortValue, ...item }) => item);
-  }, [analysis, attendanceByCarnet, finalByCarnet, ordinal]);
+  }, [
+    analysis.students,
+    attendanceByCarnet,
+    finalByCarnet,
+    ordinal,
+    projectionByCarnet,
+    statusMode,
+    expectedTotal,
+  ]);
 
   return {
     applied,
+    expectedTotal,
+    pendingTotal,
+    statusMode,
     distribution,
     risks,
-    riskData,
+    projectionSummary,
+    statusData,
     evaluationData,
     academicRiskCount,
+    statusCount,
+    statusLabel,
+    statusSummary,
     knownRiskCount,
+    knownStatusCount,
     riskBasis,
     attendanceRiskCount,
     attention,

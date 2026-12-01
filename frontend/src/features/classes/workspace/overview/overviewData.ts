@@ -6,6 +6,7 @@ import {
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
+import type { ProjectionStatus } from '@/features/classes/contracts/analytics';
 
 export const RISK_COLORS: Record<AcademicRisk, string> = {
   on_track: '#10b981',
@@ -27,6 +28,8 @@ export interface AttentionItem {
   academicRisk: AcademicRisk;
   academicRiskBasis: AcademicRiskBasis | null;
   academicDetail: string;
+  projectionStatus?: ProjectionStatus;
+  projectionLabel?: string;
   attendanceRight: AttendanceRight;
   attendanceDetail: string;
 }
