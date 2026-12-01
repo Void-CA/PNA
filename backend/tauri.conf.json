@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PNA",
-  "version": "0.1.0",
+  "version": "0.3.0-beta",
   "identifier": "com.void.pna",
   "build": {
     "beforeDevCommand": {
@@ -35,6 +35,12 @@
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "windows": {
+      "wix": {
+        "upgradeCode": "2dbd0029-1a8f-55ff-8918-7e61390659d3",
+        "version": "0.3.0"
+      }
+    }
   }
 }

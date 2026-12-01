@@ -1,0 +1,79 @@
+name: Windows MSI
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop_v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-msi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-msi:
+    name: Build Windows MSI
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          cache-on-failure: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare release metadata
+        id: release
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^desktop_v', ''
+          $name = "Desktop v$version"
+          $name = $name -replace '-beta$', ' (beta)'
+          $name = $name -replace '-rc$', ' (RC)'
+          $prerelease = if ($version -match '-(alpha|beta|rc)') { 'true' } else { 'false' }
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+
+      - name: Build MSI
+        run: pnpm tauri build --bundles msi
+
+      - name: Upload MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: pna-msi-${{ github.run_number }}
+          path: backend/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.release.outputs.name }}
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          generate_release_notes: true
+          files: backend/target/release/bundle/msi/*.msi
+          fail_on_unmatched_files: true
