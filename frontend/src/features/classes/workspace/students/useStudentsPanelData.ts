@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
 
 import { partialLabel } from '@/features/classes/lib/format';
+import { commonRemainingMax } from '@/features/classes/lib/projection';
 import type { ClassProjection } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
 import {
   buildStudentRows,
-  countStudentProjections,
-  countStudentRisks,
   selectStudentRows,
   type StudentRiskBasis,
   type StudentStatusMode,
@@ -27,13 +26,15 @@ export function useStudentsPanelData(
     partial === 1 ? course.attendance1 : partial === 2 ? course.attendance2 : null;
 
   const statusMode: StudentStatusMode =
-    partial === 1
-      ? 'risk'
-      : course.class.finals_are_definitive
+    partial === 'final'
+      ? course.class.finals_are_definitive
         ? 'final'
         : projection !== null
           ? 'projection'
-          : 'risk';
+          : 'risk'
+      : projection !== null && projection.phase !== 'definitive'
+        ? 'projection'
+        : 'risk';
 
   const rows = useMemo(
     () =>
@@ -80,15 +81,16 @@ export function useStudentsPanelData(
     ],
   );
 
-  const risks = useMemo(() => countStudentRisks(rows), [rows]);
-  const projectionCounts = useMemo(() => countStudentProjections(rows), [rows]);
-
   const showNeeded =
     statusMode === 'projection' ||
     (partial === 1 &&
       course.students.some(
         (student) => student.np1 !== null && student.np2 === null,
       ));
+
+  const remainingPoints = showNeeded
+    ? commonRemainingMax(rows.map((row) => row.remainingMax))
+    : null;
 
   const finalKnown = course.students.some(
     (student) => student.final_grade !== null,
@@ -108,22 +110,11 @@ export function useStudentsPanelData(
           : 'partial';
 
   const riskLabel =
-    statusMode === 'projection'
-      ? 'Proyección'
-      : statusMode === 'final'
-        ? 'Resultado final'
-        : 'Riesgo · primer parcial';
-
-  const statusSummary =
-    statusMode === 'projection'
-      ? `${projectionCounts.assured} asegurados, ${projectionCounts.feasible} asequibles, ${projectionCounts.conditional} condicionales, ${projectionCounts.risky} riesgosos, ${projectionCounts.impossible} imposibles${
-          projectionCounts.unknown > 0
-            ? ` · ${projectionCounts.unknown} sin datos`
-            : ''
-        }`
-      : statusMode === 'final'
-        ? `${rows.filter((row) => row.final_grade !== null && row.final_grade >= 70).length} aprobados, ${rows.filter((row) => row.final_grade !== null && row.final_grade < 70).length} reprobados`
-        : undefined;
+    statusMode === 'final'
+      ? 'Resultado final'
+      : partial === 'final'
+        ? 'Rendimiento final'
+        : `Rendimiento · ${partialLabel(partial).toLowerCase()}`;
 
   const missingPartial: 1 | 2 | null = !course.partial1
     ? 1
@@ -152,7 +143,9 @@ export function useStudentsPanelData(
     final:
       course.class.finals_are_definitive &&
       rows.some((row) => row.final_grade !== null),
-    risk: statusMode === 'risk' && rows.some((row) => row.academicRisk !== 'no_data'),
+    risk:
+      statusMode !== 'final' &&
+      rows.some((row) => row.academicRisk !== 'no_data'),
     projection: statusMode === 'projection',
     statusMode,
     attendance: rows.some((row) => row.attendanceSort !== null),
@@ -162,12 +155,12 @@ export function useStudentsPanelData(
     missingPartial,
   };
 
-  const rangeBase = statusMode === 'final' ? 'Nota final' : 'Avance';
+  const rangeBase = statusMode === 'final' ? 'Nota final' : 'Rendimiento';
   const rangeChipLabel =
     filters.rangeKey === 'none'
       ? statusMode === 'final'
         ? 'Sin nota final'
-        : 'Sin avance'
+        : 'Sin rendimiento'
       : filters.rangeKey === 'pass'
         ? `${rangeBase} ≥70`
         : filters.rangeKey === 'fail'
@@ -177,11 +170,8 @@ export function useStudentsPanelData(
   return {
     rows,
     filtered,
-    risks,
-    projectionCounts,
-    statusLabel: riskLabel,
-    statusSummary,
     showNeeded,
+    remainingPoints,
     rangeChipLabel,
     availability,
   };

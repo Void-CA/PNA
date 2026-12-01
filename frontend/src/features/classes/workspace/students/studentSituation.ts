@@ -87,7 +87,7 @@ export function buildStudentSituation(
         ...base,
         kind: 'projection',
         tone: 'unknown',
-        title: 'Proyección al cierre',
+        title: 'Proyección del curso',
         headline: 'Sin datos suficientes',
         detail:
           'No hay una base consistente para proyectar. Revisa el estado de los parciales.',
@@ -99,7 +99,7 @@ export function buildStudentSituation(
         ...base,
         kind: 'projection',
         tone: 'assured',
-        title: 'Proyección al cierre',
+        title: 'Proyección del curso',
         headline: 'Mínimo alcanzado',
         detail:
           'La aprobación ya no depende de lo que quede por evaluar.',
@@ -111,7 +111,7 @@ export function buildStudentSituation(
         ...base,
         kind: 'projection',
         tone: 'impossible',
-        title: 'Proyección al cierre',
+        title: 'Proyección del curso',
         headline: 'No alcanza',
         detail: `Necesita ${fmtProjectionPoints(
           need,
@@ -134,7 +134,7 @@ export function buildStudentSituation(
       ...base,
       kind: 'projection',
       tone,
-      title: 'Proyección al cierre',
+      title: 'Proyección del curso',
       headline: `Necesita ${fmtProjectionPoints(
         need,
       )} de ${fmtProjectionPoints(remaining)} pts`,

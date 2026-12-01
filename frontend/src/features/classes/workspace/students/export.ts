@@ -15,6 +15,7 @@ import {
   projectionLabel,
   projectionNeedShortLabel,
   projectionRateShortLabel,
+  projectionRemainingLabel,
 } from '@/features/classes/lib/projection';
 import {
   academicRiskLabel,
@@ -69,14 +70,18 @@ export async function exportStudentPdf(
       [partialLabel(1), fmtScore(student.np1)],
       [partialLabel(2), fmtScore(student.np2)],
       ['Resultado', outcomeLabel],
-      ['Riesgo académico', riskLabel],
+      ['Rendimiento final', riskLabel],
       [
-        'Proyección al cierre',
+        'Proyección del curso',
         projection ? projectionLabel(projection.status) : '—',
       ],
       [
-        'Necesita / quedan',
+        'Necesita',
         projection ? projectionNeedShortLabel(projection) : '—',
+      ],
+      [
+        'Quedan por definir',
+        projection ? projectionRemainingLabel(projection) : '—',
       ],
       [
         'Exigencia sobre lo que queda',

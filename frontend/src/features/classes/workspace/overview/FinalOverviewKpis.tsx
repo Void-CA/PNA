@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldAlert, TrendingUp, Users } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, ShieldAlert, TrendingUp } from 'lucide-react';
 
 import { StatCard } from '@/shared/components/StatCard';
 import { fmtNumber } from '@/shared/lib/format';
@@ -10,8 +10,6 @@ import type { CourseAnalysis } from '@/features/classes/contracts/course';
 export function FinalOverviewKpis({
   classId,
   course,
-  academicRiskCount,
-  academicNoDataCount,
   finalKnownCount,
   missingPartial,
   attendanceRiskCount,
@@ -19,8 +17,6 @@ export function FinalOverviewKpis({
 }: {
   classId: string;
   course: CourseAnalysis;
-  academicRiskCount: number;
-  academicNoDataCount: number;
   finalKnownCount: number;
   missingPartial: 1 | 2 | null;
   attendanceRiskCount: number;
@@ -30,14 +26,6 @@ export function FinalOverviewKpis({
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <StatCard
-        icon={Users}
-        label="Estudiantes"
-        value={String(course.class.student_count)}
-        hint={`${course.class.partial1_students} en el primer parcial · ${course.class.partial2_students} en el segundo`}
-        tone="indigo"
-        to={studentsPath(classId, { partial: 'final' })}
-      />
       <StatCard
         icon={TrendingUp}
         label={
@@ -67,26 +55,34 @@ export function FinalOverviewKpis({
         }
       />
       <StatCard
+        icon={ClipboardCheck}
+        label="Cobertura de nota final"
+        value={`${finalKnownCount}/${course.class.student_count}`}
+        hint={`${course.class.in_progress_count} estudiantes en curso`}
+        tone="indigo"
+        to={studentsPath(classId, { partial: 'final', range: 'none' })}
+      />
+      <StatCard
         icon={AlertTriangle}
-        label="Riesgo académico"
-        value={hasKnownFinals ? String(academicRiskCount) : '—'}
+        label="Reprobados"
+        value={hasKnownFinals ? String(course.class.failed_count) : '—'}
         hint={
           hasKnownFinals
-            ? `${course.class.approved_count} aprobados · ${
-                course.class.in_progress_count
-              } en curso${
-                academicNoDataCount > 0
-                  ? ` · ${academicNoDataCount} sin nota final`
-                  : ''
-              }`
+            ? `${course.class.approved_count} aprobados · ${course.class.in_progress_count} en curso`
             : missingPartial
               ? `sin nota final: falta el ${partialLabel(missingPartial).toLowerCase()}`
               : 'sin datos suficientes para clasificar'
         }
-        tone={!hasKnownFinals ? 'slate' : academicRiskCount > 0 ? 'amber' : 'emerald'}
+        tone={
+          !hasKnownFinals
+            ? 'slate'
+            : course.class.failed_count > 0
+              ? 'rose'
+              : 'emerald'
+        }
         to={
           hasKnownFinals
-            ? studentsPath(classId, { partial: 'final', risk: 'risk' })
+            ? studentsPath(classId, { partial: 'final', range: 'fail' })
             : undefined
         }
       />

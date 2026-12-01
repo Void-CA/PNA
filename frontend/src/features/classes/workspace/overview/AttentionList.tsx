@@ -15,6 +15,7 @@ import {
   academicRiskText,
   attendanceRightShortLabel,
   attendanceRightText,
+  courseOutcomeLabel,
 } from '@/features/classes/lib/risk';
 import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
 
@@ -36,7 +37,7 @@ export function AttentionList({
   items: AttentionItem[];
   emptyText: string;
   emptyAction?: ReactNode;
-  academicMode?: 'risk' | 'projection';
+  academicMode?: 'risk' | 'projection' | 'outcome';
   showAcademic?: boolean;
   showAttendance?: boolean;
   onOpen: (carnet: string) => void;
@@ -64,7 +65,9 @@ export function AttentionList({
                   <TableHead>
                     {academicMode === 'projection'
                       ? 'Proyección'
-                      : 'Riesgo académico'}
+                      : academicMode === 'outcome'
+                        ? 'Resultado'
+                        : 'Rendimiento'}
                   </TableHead>
                 )}
                 {showAttendance && <TableHead>Asistencia</TableHead>}
@@ -108,6 +111,20 @@ export function AttentionList({
                               {student.projectionLabel ?? 'Sin datos'}
                             </span>
                           )
+                        ) : academicMode === 'outcome' ? (
+                          <span
+                            className={`text-xs font-bold ${
+                              student.outcome === 'approved'
+                                ? 'text-emerald-700'
+                                : student.outcome === 'failed'
+                                  ? 'text-rose-700'
+                                  : 'text-slate-500'
+                            }`}
+                          >
+                            {student.outcome
+                              ? courseOutcomeLabel(student.outcome)
+                              : 'Sin datos'}
+                          </span>
                         ) : (
                           <span
                             title={academicRiskTitle(student)}
@@ -159,6 +176,6 @@ export function AttentionList({
 function academicRiskTitle(student: AttentionItem): string | undefined {
   if (student.academicRisk === 'no_data') return undefined;
   return student.academicRiskBasis === 'final'
-    ? 'Riesgo calculado con la nota final'
-    : 'Riesgo calculado con el avance del parcial';
+    ? 'Rendimiento calculado con la nota final'
+    : 'Rendimiento calculado con los puntos evaluados del parcial';
 }

@@ -46,7 +46,7 @@ function courseStudent(
     passed: null,
     points_needed_in_p2: null,
     mathematically_possible: null,
-    status: 'InProgress',
+    outcome: 'InProgress',
     risk: 'no_data',
     attendance_right: 'no_data',
     official_final: null,
@@ -73,9 +73,9 @@ function partialStudent(
     declared_total: 100,
     grades: [],
     lost_points: null,
-    progress_pct: null,
+    performance_pct: null,
     percentile: null,
-    status: 'InProgress',
+    in_progress: false,
     risk: 'no_data',
     official_final: null,
     points_needed_in_p2: 0,
@@ -118,13 +118,10 @@ function partial(
       student_count: students.length,
       evaluation_count: evaluations.length,
       declared_total: 100,
+      evaluated_total: 100,
       overall_average: 70,
+      overall_performance: 70,
       overall_std_dev: null,
-      approved_count: 0,
-      failed_count: 0,
-      on_track_count: 0,
-      warning_count: 0,
-      critical_count: 0,
       in_progress_count: 0,
     },
     warnings: [],
@@ -183,11 +180,6 @@ function course(patch: Partial<CourseAnalysis> = {}): CourseAnalysis {
       approved_count: 0,
       failed_count: 0,
       in_progress_count: 1,
-      attention_count: 0,
-      at_risk_count: 0,
-      high_risk_count: 0,
-      risk_count: 0,
-      no_data_count: 1,
       attendance_right_lost_count: 0,
       average_final: null,
       finals_are_definitive: false,
@@ -316,8 +308,7 @@ describe('buildPartialView', () => {
       partial1: partial([
         partialStudent({
           np: 72,
-          progress_pct: 72,
-          status: 'OnTrack',
+          performance_pct: 72,
           risk: 'on_track',
         }),
       ]),
@@ -359,7 +350,7 @@ describe('buildPartialView', () => {
 
   it('exposes the stored partial status when the class detail is available', () => {
     const current = course({
-      partial1: partial([partialStudent({ np: 72, status: 'OnTrack' })]),
+      partial1: partial([partialStudent({ np: 72 })]),
     });
     const detail = classDetail(current, [
       partialInfo(1, {
@@ -420,8 +411,7 @@ describe('buildPartialComparison', () => {
         [
           partialStudent({
             np: 72,
-            progress_pct: 72,
-            status: 'OnTrack',
+            performance_pct: 72,
             percentile: 70,
             grades: [{ status: 'numeric', value: 72 }],
           }),
@@ -432,8 +422,7 @@ describe('buildPartialComparison', () => {
         [
           partialStudent({
             np: 64,
-            progress_pct: 64,
-            status: 'Warning',
+            performance_pct: 64,
             percentile: 40,
             grades: [{ status: 'numeric', value: 64 }],
           }),
@@ -492,7 +481,7 @@ describe('buildPartialComparison', () => {
 
   it('uses dashes and a null change when a partial is missing', () => {
     const current = course({
-      partial1: partial([partialStudent({ np: 72, status: 'OnTrack' })]),
+      partial1: partial([partialStudent({ np: 72 })]),
       students: [courseStudent({ np1: 72 })],
     });
 

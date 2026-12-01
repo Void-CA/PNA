@@ -69,14 +69,15 @@ export function PartialSwitcher({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          <span>
-            {course.class.student_count} estudiantes ·{' '}
-            {selected === 'final'
-              ? course.class.finals_are_definitive
-                ? 'resultado final: promedio de los dos parciales'
-                : 'vista final: promedio provisional'
-              : partialSummary(course, partials, selected)}
-          </span>
+          {selected === 'final' && (
+            <span>
+              {course.class.finals_are_definitive
+                ? 'Resultado final · promedio de los dos parciales'
+                : course.class.average_final !== null
+                  ? 'Resultado provisional · promedio acumulado'
+                  : 'Resultado provisional · falta un parcial'}
+            </span>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -91,7 +92,7 @@ export function PartialSwitcher({
             }
             className="font-semibold text-indigo-700 transition-colors hover:text-indigo-900"
           >
-            {selected === 'final' ? 'Volver a parciales' : 'Resumen final →'}
+            {selected === 'final' ? 'Volver a parciales' : 'Ver resumen final'}
           </button>
         </div>
       </div>
@@ -103,40 +104,6 @@ export function PartialSwitcher({
       ))}
     </div>
   );
-}
-
-function partialSummary(
-  course: NonNullable<ReturnType<typeof useClassData>['course']>,
-  partials: PartialInfo[],
-  selected: 1 | 2 | 'final',
-): string {
-  if (selected === 'final') {
-    return course.class.finals_are_definitive
-      ? 'Resultado final: promedio de los dos parciales'
-      : 'Vista final: promedio provisional';
-  }
-
-  const partial = selected === 1 ? course.partial1 : course.partial2;
-  if (!partial) return partialLabel(selected === 2 ? 2 : 1);
-
-  const info = partials.find((item) => item.ordinal === selected);
-  if (!info) return `100 pts esperados`;
-
-  const observed = info.observed_total ?? partial.class.declared_total;
-  const pending = info.pending_total;
-  const status =
-    info.status === 'closed'
-      ? info.status_reason === 'exam'
-        ? 'cerrado por examen'
-        : 'cerrado'
-      : 'en curso (sin examen)';
-
-  const points =
-    pending !== null
-      ? `${fmtNumber(observed, 0)} / ${fmtNumber(info.expected_total, 0)} pts · ${fmtNumber(pending, 0)} pendientes`
-      : `${fmtNumber(observed, 0)} pts registrados`;
-
-  return `${points} · ${status}`;
 }
 
 export function ClassSkeleton() {

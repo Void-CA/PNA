@@ -6,14 +6,12 @@ import {
   partialShortLabel,
 } from '@/features/classes/lib/format';
 import {
-  academicRiskBasisForPhase,
-  isAcademicRisk,
+  courseOutcomeFromFinal,
   isAttendanceRisk,
 } from '@/features/classes/lib/risk';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   OUTCOME_COLORS,
-  RISK_ORDER,
   bucketize,
   type AttentionItem,
 } from './overviewData';
@@ -99,8 +97,6 @@ export function useFinalOverviewData(course: CourseAnalysis) {
       ? 2
       : null;
 
-  const academicRiskCount = course.class.risk_count;
-  const academicNoDataCount = course.class.no_data_count;
   const attendanceRiskCount = course.class.attendance_right_lost_count;
   const hasAttendance = [course.attendance1, course.attendance2].some((analysis) =>
     (analysis?.students ?? []).some((student) => student.pct !== null),
@@ -109,7 +105,7 @@ export function useFinalOverviewData(course: CourseAnalysis) {
   const attention = useMemo<AttentionItem[]>(() => {
     return course.students
       .map((student) => {
-        const risk = student.risk;
+        const outcome = courseOutcomeFromFinal(student.final_grade);
         const right = student.attendance_right;
         const first = attendanceByCarnet.p1.get(student.carnet) ?? null;
         const second = attendanceByCarnet.p2.get(student.carnet) ?? null;
@@ -127,14 +123,15 @@ export function useFinalOverviewData(course: CourseAnalysis) {
         return {
           carnet: student.carnet,
           name: student.name,
-          academicRisk: risk,
-          academicRiskBasis: academicRiskBasisForPhase('final', student.final_grade),
+          academicRisk: student.risk,
+          academicRiskBasis: null,
           academicDetail:
             student.final_grade !== null
               ? `Final ${fmtScore(student.final_grade)}${
                   student.final_is_definitive ? '' : ' prov.'
                 } / 70`
               : 'Sin nota final',
+          outcome,
           attendanceRight: right,
           attendanceDetail,
           sortValue: student.final_grade ?? 101,
@@ -142,12 +139,12 @@ export function useFinalOverviewData(course: CourseAnalysis) {
       })
       .filter(
         (student) =>
-          isAcademicRisk(student.academicRisk) ||
+          student.outcome === 'failed' ||
           isAttendanceRisk(student.attendanceRight),
       )
       .sort(
         (a, b) =>
-          RISK_ORDER[a.academicRisk] - RISK_ORDER[b.academicRisk] ||
+          Number(b.outcome === 'failed') - Number(a.outcome === 'failed') ||
           a.sortValue - b.sortValue,
       )
       .slice(0, 10)
@@ -158,8 +155,6 @@ export function useFinalOverviewData(course: CourseAnalysis) {
     distribution,
     outcomeData,
     comparison,
-    academicRiskCount,
-    academicNoDataCount,
     finalKnownCount,
     missingPartial,
     attendanceRiskCount,

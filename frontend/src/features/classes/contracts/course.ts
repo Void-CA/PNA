@@ -18,7 +18,8 @@ export interface CourseStudentSummary {
   passed: boolean | null;
   points_needed_in_p2: number | null;
   mathematically_possible: boolean | null;
-  status: AcademicStatus;
+  outcome: AcademicStatus;
+  /** Banda descriptiva de rendimiento de la nota final. */
   risk: AcademicRisk;
   attendance_right: AttendanceRight;
   official_final: number | null;
@@ -35,11 +36,6 @@ export interface CourseClassSummary {
   approved_count: number;
   failed_count: number;
   in_progress_count: number;
-  attention_count: number;
-  at_risk_count: number;
-  high_risk_count: number;
-  risk_count: number;
-  no_data_count: number;
   attendance_right_lost_count: number;
   average_final: number | null;
   finals_are_definitive: boolean;

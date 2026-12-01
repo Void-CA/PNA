@@ -2,13 +2,7 @@ import type { AcademicRisk } from '@/features/classes/lib/risk';
 
 import type { ClassMetadata, ParseWarning } from './metadata';
 
-export type AcademicStatus =
-  | 'Approved'
-  | 'OnTrack'
-  | 'Warning'
-  | 'Critical'
-  | 'Failed'
-  | 'InProgress';
+export type AcademicStatus = 'Approved' | 'Failed' | 'InProgress';
 
 export type GradeValue =
   | { status: 'numeric'; value: number }
@@ -53,10 +47,11 @@ export interface StudentPartialSummary {
   declared_total: number;
   grades: GradeValue[];
   lost_points: number | null;
-  progress_pct: number | null;
+  performance_pct: number | null;
   percentile: number | null;
+  /** Banda descriptiva de rendimiento; no es riesgo de aprobación. */
   risk: AcademicRisk;
-  status: AcademicStatus;
+  in_progress: boolean;
   official_final: number | null;
   points_needed_in_p2: number;
   mathematically_possible: boolean;
@@ -66,13 +61,10 @@ export interface PartialClassSummary {
   student_count: number;
   evaluation_count: number;
   declared_total: number;
+  evaluated_total: number;
   overall_average: number | null;
+  overall_performance: number | null;
   overall_std_dev: number | null;
-  approved_count: number;
-  failed_count: number;
-  on_track_count: number;
-  warning_count: number;
-  critical_count: number;
   in_progress_count: number;
 }
 

@@ -36,9 +36,7 @@ export function StudentsPanel({
   const {
     filtered,
     showNeeded,
-    risks,
-    statusLabel,
-    statusSummary,
+    remainingPoints,
     rangeChipLabel,
     availability,
   } = useStudentsPanelData(course, partial, projection, filters);
@@ -67,12 +65,8 @@ export function StudentsPanel({
         missingPartial={availability.missingPartial}
       />
       <StudentsSummary
-        filteredCount={filtered.length}
-        totalCount={course.class.student_count}
-        risks={risks}
-        riskLabel={availability.riskLabel}
-        statusLabel={statusLabel}
-        statusSummary={statusSummary}
+        showNeeded={showNeeded}
+        remainingPoints={remainingPoints}
         rangeKey={filters.rangeKey}
         rangeChipLabel={rangeChipLabel}
         deltaFilter={filters.deltaFilter}
@@ -83,6 +77,7 @@ export function StudentsPanel({
         students={filtered}
         compact={compact}
         showNeeded={showNeeded}
+        commonRemaining={remainingPoints}
         partial={partial}
         availability={availability}
         sort={filters.sort}

@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { StudentProjection } from '../contracts/analytics';
 import {
   PROJECTION_LABELS,
+  commonRemainingMax,
+  commonRemainingRange,
   fmtProjectionPoints,
+  fmtRemainingRange,
   isProjectionAttention,
   projectionCounts,
   projectionNeedLabel,
   projectionNeedShortLabel,
   projectionRateShortLabel,
+  projectionRemainingLabel,
 } from './projection';
 
 function projection(
@@ -17,6 +21,7 @@ function projection(
   return {
     carnet: '1',
     name: 'Estudiante',
+    phase: 'partial2',
     np1: 88,
     np2_current: 29,
     np2_evaluated: 55,
@@ -24,7 +29,6 @@ function projection(
     np2_max_achievable: 74,
     final_grade: 59,
     passed: false,
-    need_total: 51,
     need_remaining: 22,
     remaining_min: 0,
     remaining_max: 45,
@@ -87,7 +91,7 @@ describe('projection ui helpers', () => {
   });
 
   it('produces compact labels for exports', () => {
-    expect(projectionNeedShortLabel(projection())).toBe('22 / 45');
+    expect(projectionNeedShortLabel(projection())).toBe('22');
     expect(projectionRateShortLabel(projection())).toBe('49%');
     expect(
       projectionNeedShortLabel(projection({ need_remaining: 0 })),
@@ -97,6 +101,41 @@ describe('projection ui helpers', () => {
         projection({ need_remaining: 50, remaining_max: 45 }),
       ),
     ).toBe('No alcanza');
+    expect(
+      projectionNeedShortLabel(projection({ remaining_max: null })),
+    ).toBe('22');
+    expect(projectionNeedShortLabel(null)).toBe('—');
+  });
+
+  it('detects when the group shares the same remaining points', () => {
+    expect(commonRemainingMax([45, 45, null])).toBe(45);
+    expect(commonRemainingMax([45, 30])).toBeNull();
+    expect(commonRemainingMax([null, null])).toBeNull();
+    expect(commonRemainingMax([0, 0])).toBe(0);
+  });
+
+  it('detects when the group shares the same remaining range', () => {
+    expect(
+      commonRemainingRange([projection(), projection({ carnet: '2' })]),
+    ).toEqual({ min: 0, max: 45 });
+    expect(
+      commonRemainingRange([
+        projection(),
+        projection({ carnet: '2', remaining_max: 30 }),
+      ]),
+    ).toBeNull();
+    expect(
+      commonRemainingRange([
+        projection({ remaining_min: null, remaining_max: null }),
+      ]),
+    ).toBeNull();
+  });
+
+  it('formats remaining points and ranges', () => {
+    expect(fmtRemainingRange(45, 45)).toBe('45');
+    expect(fmtRemainingRange(0, 45)).toBe('0–45');
+    expect(projectionRemainingLabel(projection())).toBe('0–45');
+    expect(projectionRemainingLabel(null)).toBe('—');
   });
 
   it('marks risky, conditional and impossible as attention states', () => {

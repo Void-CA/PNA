@@ -21,6 +21,7 @@ export function StudentsTable({
   students,
   compact,
   showNeeded,
+  commonRemaining,
   partial,
   availability,
   sort,
@@ -30,6 +31,7 @@ export function StudentsTable({
   students: StudentRow[];
   compact: boolean;
   showNeeded: boolean;
+  commonRemaining: number | null;
   partial: PartialSelection;
   availability: StudentTableAvailability;
   sort: StudentSort;
@@ -93,7 +95,7 @@ export function StudentsTable({
               )}
               {showNeeded && (
                 <TableHead className="min-w-[150px] text-center">
-                  Necesita / quedan
+                  Necesita
                 </TableHead>
               )}
               {availability.projection && (
@@ -143,6 +145,7 @@ export function StudentsTable({
                 showNp2={showNp2}
                 showFinal={availability.final}
                 showNeeded={showNeeded}
+                showRemainingDenominator={commonRemaining === null}
                 showProjection={availability.projection}
                 showRisk={availability.risk}
                 showAttendance={availability.attendance}

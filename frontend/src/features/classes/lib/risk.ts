@@ -1,4 +1,4 @@
-/** Nota mínima del curso y de cada banda de riesgo académico. */
+/** Nota mínima del curso y de cada banda de rendimiento. */
 export const PASSING_SCORE = 70;
 /** Asistencia mínima por parcial para conservar el derecho a examen. */
 export const ATTENDANCE_MIN_PCT = 80;
@@ -14,10 +14,10 @@ export type AttendanceRight = 'preserved' | 'lost' | 'no_data';
 
 export type CourseOutcome = 'approved' | 'failed' | 'in_progress';
 
-/** Base usada para clasificar el riesgo académico. */
+/** Base usada para clasificar el rendimiento. */
 export type AcademicRiskBasis = 'partial' | 'final';
 
-/** Indica si el riesgo mostrado se calculó con la nota final o con el parcial. */
+/** Indica si el rendimiento mostrado se calculó con la nota final o con el parcial. */
 export function academicRiskBasisForPhase(
   phase: 1 | 2 | 'final',
   finalGrade: number | null | undefined,
@@ -38,9 +38,9 @@ export function academicRiskLabel(risk: AcademicRisk): string {
     case 'attention':
       return 'Atención';
     case 'at_risk':
-      return 'En riesgo';
+      return 'Bajo';
     case 'high_risk':
-      return 'Riesgo alto';
+      return 'Muy bajo';
     case 'no_data':
       return 'Sin datos';
   }

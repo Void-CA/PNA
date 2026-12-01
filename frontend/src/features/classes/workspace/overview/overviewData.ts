@@ -2,6 +2,7 @@ import {
   type AcademicRisk,
   type AcademicRiskBasis,
   type AttendanceRight,
+  type CourseOutcome,
 } from '@/features/classes/lib/risk';
 import type { CourseStudentSummary } from '@/features/classes/contracts/course';
 import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
@@ -27,6 +28,7 @@ export interface AttentionItem {
   academicRisk: AcademicRisk;
   academicRiskBasis: AcademicRiskBasis | null;
   academicDetail: string;
+  outcome?: CourseOutcome;
   projectionStatus?: ProjectionStatus;
   projectionLabel?: string;
   attendanceRight: AttendanceRight;

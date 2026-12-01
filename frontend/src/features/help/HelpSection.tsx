@@ -58,9 +58,10 @@ export function HelpSection() {
                 primer parcial, PNA indica cuántos puntos necesitas en el segundo.
               </Info>
               <Alert tone="info">
-                El riesgo académico se muestra por separado del resultado final. En el
-                primer parcial usa el porcentaje evaluado; desde el segundo parcial usa
-                la nota final.
+                El rendimiento, la proyección y el resultado final son conceptos
+                distintos. El rendimiento describe lo ya evaluado; la proyección usa
+                los puntos que quedan; el resultado se conoce cuando existe la nota
+                final.
               </Alert>
             </CardContent>
           </Card>
@@ -96,17 +97,34 @@ export function HelpSection() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Riesgo académico y resultado</CardTitle>
+            <CardTitle>Rendimiento, proyección y resultado</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <StatusRow status="Al día" variant="success" text="70% o más del máximo evaluado en el parcial, o nota final de 70 o más." />
-            <StatusRow status="Atención" variant="warning" text="Entre 60% y 69% en el parcial o la nota final." />
-            <StatusRow status="En riesgo" variant="destructive" text="Entre 50% y 59% en el parcial o la nota final." />
-            <StatusRow status="Riesgo alto" variant="destructive" text="Menos de 50% en el parcial o la nota final." />
-            <StatusRow status="En curso" variant="secondary" text="Todavía no hay notas suficientes para clasificar." />
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Rendimiento sobre puntos evaluados
+            </p>
+            <StatusRow status="Al día" variant="success" text="70% o más de los puntos evaluados." />
+            <StatusRow status="Atención" variant="warning" text="Entre 60% y 69% de los puntos evaluados." />
+            <StatusRow status="Bajo" variant="destructive" text="Entre 50% y 59% de los puntos evaluados." />
+            <StatusRow status="Muy bajo" variant="destructive" text="Menos de 50% de los puntos evaluados." />
+            <StatusRow status="Sin datos" variant="secondary" text="Todavía no hay evaluaciones aplicadas para el estudiante." />
             <div className="border-t border-slate-100 pt-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Proyección para aprobar
+              </p>
+              <StatusRow status="Asegurado" variant="success" text="Ya alcanzó la suma mínima para aprobar." />
+              <StatusRow status="Asequible" variant="success" text="Necesita hasta la mitad de los puntos que quedan." />
+              <StatusRow status="Condicional" variant="warning" text="Necesita más de la mitad y hasta tres cuartos de los puntos que quedan." />
+              <StatusRow status="Riesgoso" variant="destructive" text="Necesita más de tres cuartos de los puntos que quedan." />
+              <StatusRow status="Imposible" variant="destructive" text="Ni siquiera ganando todos los puntos restantes alcanza para 70." />
+            </div>
+            <div className="border-t border-slate-100 pt-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Resultado del curso
+              </p>
               <StatusRow status="Aprobado" variant="success" text="La nota final del curso llegó a 70." />
               <StatusRow status="Reprobado" variant="destructive" text="La nota final del curso no llegó a 70." />
+              <StatusRow status="En curso" variant="secondary" text="Todavía falta la nota final." />
             </div>
           </CardContent>
         </Card>

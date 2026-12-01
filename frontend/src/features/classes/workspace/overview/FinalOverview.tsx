@@ -23,8 +23,6 @@ export function FinalOverview({
     distribution,
     outcomeData,
     comparison,
-    academicRiskCount,
-    academicNoDataCount,
     finalKnownCount,
     missingPartial,
     attendanceRiskCount,
@@ -34,10 +32,10 @@ export function FinalOverview({
 
   const note = [
     finalKnownCount === 0 && missingPartial
-      ? `Falta el ${partialLabel(missingPartial).toLowerCase()}: sin esa nota no se puede calcular el riesgo final.`
+      ? `Falta el ${partialLabel(missingPartial).toLowerCase()}: sin esa nota no se puede calcular el resultado final.`
       : null,
-    finalKnownCount > 0 && academicNoDataCount > 0
-      ? `${academicNoDataCount} estudiantes todavía no tienen nota final.`
+    finalKnownCount > 0 && course.class.in_progress_count > 0
+      ? `${course.class.in_progress_count} estudiantes todavía no tienen nota final.`
       : null,
     !hasAttendance ? 'No hay asistencia registrada.' : null,
   ]
@@ -48,10 +46,10 @@ export function FinalOverview({
     finalKnownCount === 0 && !hasAttendance
       ? 'No hay nota final ni asistencia para priorizar la atención.'
       : finalKnownCount === 0
-        ? 'Riesgo académico no disponible: falta la nota final. No hay estudiantes con pérdida de derecho a examen.'
+        ? 'Resultado final no disponible: falta la nota final. No hay estudiantes con pérdida de derecho a examen.'
         : !hasAttendance
-          ? 'Sin estudiantes en riesgo académico. No hay asistencia registrada.'
-          : 'Sin estudiantes en riesgo académico o de asistencia.';
+          ? 'Sin estudiantes reprobados. No hay asistencia registrada.'
+          : 'Sin estudiantes reprobados o con pérdida de derecho a examen.';
 
   return (
     <div className="space-y-6">
@@ -75,8 +73,6 @@ export function FinalOverview({
       <FinalOverviewKpis
         classId={classId}
         course={course}
-        academicRiskCount={academicRiskCount}
-        academicNoDataCount={academicNoDataCount}
         finalKnownCount={finalKnownCount}
         missingPartial={missingPartial}
         attendanceRiskCount={attendanceRiskCount}
@@ -103,6 +99,7 @@ export function FinalOverview({
             </Button>
           ) : undefined
         }
+        academicMode="outcome"
         showAcademic={finalKnownCount > 0}
         showAttendance={hasAttendance}
         onOpen={(carnet) =>

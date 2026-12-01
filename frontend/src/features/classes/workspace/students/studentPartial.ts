@@ -220,7 +220,7 @@ function npCell(view: StudentPartialView): ComparisonCell {
   }
   return {
     text: `${fmtScore(view.student.np)} / ${fmtScore(view.expectedTotal)}`,
-    hint: view.student.status === 'InProgress' ? 'provisional' : undefined,
+    hint: view.student.in_progress ? 'provisional' : undefined,
   };
 }
 
@@ -328,8 +328,7 @@ function npChange(
     text: formatDelta(delta),
     tone: delta > 0 ? 'positive' : delta < 0 ? 'negative' : undefined,
     hint:
-      first.student.status === 'InProgress' ||
-      second.student.status === 'InProgress'
+      first.student.in_progress || second.student.in_progress
         ? 'provisional'
         : undefined,
   };
@@ -410,7 +409,7 @@ export function buildPartialComparison(
       },
       {
         id: 'risk',
-        label: 'Riesgo académico',
+        label: 'Rendimiento',
         first: riskCell(first),
         second: riskCell(second),
         change: null,

@@ -140,6 +140,7 @@ export interface PartialEvaluationAnalytics {
   roster_size: number;
   status: PartialStatus;
   planned_total: number | null;
+  evaluated_weight: number;
   observed_weight: number;
   pending_weight: number | null;
   data_status: DataStatus;
@@ -148,6 +149,8 @@ export interface PartialEvaluationAnalytics {
   consistency: StudentConsistency[];
   exam: ExamAnalytics | null;
 }
+
+export type ProjectionPhase = 'partial1' | 'partial2' | 'definitive';
 
 export type ProjectionStatus =
   | 'definitive'
@@ -176,6 +179,7 @@ export interface ProjectionScenario {
 export interface StudentProjection {
   carnet: string;
   name: string;
+  phase: ProjectionPhase;
   np1: number | null;
   np2_current: number | null;
   np2_evaluated: number | null;
@@ -183,7 +187,6 @@ export interface StudentProjection {
   np2_max_achievable: number | null;
   final_grade: number | null;
   passed: boolean | null;
-  need_total: number | null;
   need_remaining: number | null;
   remaining_min: number | null;
   remaining_max: number | null;
@@ -198,6 +201,7 @@ export interface StudentProjection {
 }
 
 export interface ClassProjection {
+  phase: ProjectionPhase;
   partial1_status: PartialStatus;
   partial2_status: PartialStatus;
   planned_total: number | null;

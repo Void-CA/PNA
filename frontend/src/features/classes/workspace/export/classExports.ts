@@ -15,11 +15,14 @@ import {
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
+  commonRemainingRange,
   fmtProjectionPoints,
+  fmtRemainingRange,
   projectionCounts,
   projectionLabel,
   projectionNeedShortLabel,
   projectionRateShortLabel,
+  projectionRemainingLabel,
 } from '@/features/classes/lib/projection';
 import {
   ATTENDANCE_MIN_PCT,
@@ -55,7 +58,7 @@ export async function exportClassCsv(
       partialLabel(2),
       course.class.finals_are_definitive ? 'Final' : 'Final provisional',
       'Resultado',
-      'Riesgo académico',
+      'Rendimiento final',
       'Proyección',
       'Puntos necesarios',
       'Puntos disponibles',
@@ -101,7 +104,7 @@ export async function exportPartialCsv(
   if (!partial) return false;
 
   const projected = projectionByCarnet(projection);
-  const includeProjection = ordinal === 2 && projection !== null;
+  const includeProjection = projection !== null;
   const rows: unknown[][] = [
     [
       'Carnet',
@@ -109,7 +112,7 @@ export async function exportPartialCsv(
       ...partial.evaluations.map((evaluation) => evaluation.name),
       'NP',
       'NP oficial',
-      'Riesgo académico',
+      'Rendimiento',
       ...(includeProjection
         ? [
             'Proyección',
@@ -184,6 +187,10 @@ export async function exportClassPdf(
   const projectedCounts = projection
     ? projectionCounts(projection.students)
     : null;
+  const commonRemaining = projection
+    ? commonRemainingRange(projection.students)
+    : null;
+  const showRemainingColumn = projection !== null && commonRemaining === null;
 
   doc.setFontSize(18);
   doc.text(`Reporte de clase — ${title}`, 40, 42);
@@ -208,6 +215,13 @@ export async function exportClassPdf(
         projectedCounts.unknown > 0
           ? ` · ${projectedCounts.unknown} sin datos`
           : ''
+      }${
+        commonRemaining
+          ? ` · quedan ${fmtRemainingRange(
+              commonRemaining.min,
+              commonRemaining.max,
+            )} pts en juego`
+          : ''
       }`
     : null;
   doc.setFontSize(9);
@@ -216,24 +230,25 @@ export async function exportClassPdf(
     doc.text(projectionSummary, 40, 92);
   }
 
+  const head = [
+    'Carnet',
+    'Nombre',
+    partialLabel(1),
+    partialLabel(2),
+    course.class.finals_are_definitive ? 'Final' : 'Final provisional',
+    'Resultado',
+    'Rendimiento final',
+    'Proyección',
+    'Necesita',
+    ...(showRemainingColumn ? ['Quedan'] : []),
+    'Exigencia',
+    'Asistencia · primer y segundo parcial',
+    'Derecho',
+  ];
+
   autoTable(doc, {
     startY: projectionSummary ? 106 : 94,
-    head: [
-      [
-        'Carnet',
-        'Nombre',
-        partialLabel(1),
-        partialLabel(2),
-        course.class.finals_are_definitive ? 'Final' : 'Final provisional',
-        'Resultado',
-        'Riesgo académico',
-        'Proyección',
-        'Necesita / quedan',
-        'Exigencia',
-        'Asistencia · primer y segundo parcial',
-        'Derecho',
-      ],
-    ],
+    head: [head],
     body: course.students.map((student) => {
       const projectedStudent = projected.get(student.carnet) ?? null;
       return [
@@ -250,6 +265,9 @@ export async function exportClassPdf(
         }`,
         projectedStudent ? projectionLabel(projectedStudent.status) : '—',
         projectionNeedShortLabel(projectedStudent),
+        ...(showRemainingColumn
+          ? [projectionRemainingLabel(projectedStudent)]
+          : []),
         projectionRateShortLabel(projectedStudent),
         attendanceDetailFor(course, student.carnet),
         attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),

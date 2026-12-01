@@ -80,6 +80,58 @@ export function fmtProjectionPoints(value: number | null | undefined): string {
   return String(Number(value.toFixed(2)));
 }
 
+/** Valor de puntos restantes compartido por todo el grupo, si existe. */
+export function commonRemainingMax(
+  values: Array<number | null>,
+): number | null {
+  let common: number | null = null;
+  for (const value of values) {
+    if (value === null) continue;
+    if (common === null) {
+      common = value;
+    } else if (Math.abs(common - value) > 1e-6) {
+      return null;
+    }
+  }
+  return common;
+}
+
+export interface RemainingRange {
+  min: number;
+  max: number;
+}
+
+/** Rango de puntos restantes compartido, si todo el grupo tiene el mismo. */
+export function commonRemainingRange(
+  students: StudentProjection[],
+): RemainingRange | null {
+  const min = commonRemainingMax(
+    students.map((student) => student.remaining_min),
+  );
+  const max = commonRemainingMax(
+    students.map((student) => student.remaining_max),
+  );
+  if (min === null || max === null) return null;
+  return { min, max };
+}
+
+/** Rango de puntos restantes en formato compacto: `45` o `0–45`. */
+export function fmtRemainingRange(min: number, max: number): string {
+  if (Math.abs(min - max) < 0.01) return fmtProjectionPoints(min);
+  return `${fmtProjectionPoints(min)}–${fmtProjectionPoints(max)}`;
+}
+
+/** Puntos que todavía puede ganar el estudiante: `45` o `0–45`. */
+export function projectionRemainingLabel(
+  projection: StudentProjection | null,
+): string {
+  if (!projection) return '—';
+  const min = projection.remaining_min;
+  const max = projection.remaining_max;
+  if (min === null || max === null) return '—';
+  return fmtRemainingRange(min, max);
+}
+
 export function projectionCounts(
   students: StudentProjection[],
 ): Record<ProjectionStatus, number> {
@@ -98,22 +150,19 @@ export function projectionCounts(
   return counts;
 }
 
-/** Texto compacto para tablas y exportaciones: puntos necesarios / disponibles. */
+/** Texto compacto para tablas y exportaciones: puntos necesarios. */
 export function projectionNeedShortLabel(
   projection: StudentProjection | null,
 ): string {
-  if (
-    !projection ||
-    projection.need_remaining === null ||
-    projection.remaining_max === null
-  ) {
-    return '—';
-  }
+  if (!projection || projection.need_remaining === null) return '—';
   if (projection.need_remaining <= 0) return 'Asegurado';
-  if (projection.need_remaining > projection.remaining_max) return 'No alcanza';
-  return `${fmtProjectionPoints(projection.need_remaining)} / ${fmtProjectionPoints(
-    projection.remaining_max,
-  )}`;
+  if (
+    projection.remaining_max !== null &&
+    projection.need_remaining > projection.remaining_max
+  ) {
+    return 'No alcanza';
+  }
+  return fmtProjectionPoints(projection.need_remaining);
 }
 
 /** Exigencia compacta para tablas y exportaciones. */

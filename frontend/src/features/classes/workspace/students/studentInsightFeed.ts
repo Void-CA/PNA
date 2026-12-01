@@ -215,8 +215,7 @@ function deltaInsight(
 
   const delta = second.student.np - first.student.np;
   const provisional =
-    first.student.status === 'InProgress' ||
-    second.student.status === 'InProgress';
+    first.student.in_progress || second.student.in_progress;
 
   return {
     id: 'delta',

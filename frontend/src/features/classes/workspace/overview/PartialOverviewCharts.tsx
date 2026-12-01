@@ -10,7 +10,6 @@ export function PartialOverviewCharts({
   distribution,
   statusMode,
   statusData,
-  expectedTotal,
 }: {
   classId: string;
   ordinal: 1 | 2;
@@ -22,7 +21,6 @@ export function PartialOverviewCharts({
     color: string;
     key: string;
   }[];
-  expectedTotal: number;
 }) {
   const navigate = useNavigate();
 
@@ -30,10 +28,10 @@ export function PartialOverviewCharts({
     <div className="grid lg:grid-cols-7 gap-5">
       <Card className="lg:col-span-4">
         <CardHeader>
-          <CardTitle>Distribución del parcial</CardTitle>
+          <CardTitle>Distribución del rendimiento</CardTitle>
           <p className="text-xs text-slate-500">
-            Porcentaje de avance de cada estudiante sobre {expectedTotal} puntos.
-            Haz clic en un rango para ver esos estudiantes.
+            Porcentaje de puntos obtenidos sobre los puntos evaluados. Haz clic
+            en un rango para ver esos estudiantes.
           </p>
         </CardHeader>
         <CardContent>
@@ -51,15 +49,13 @@ export function PartialOverviewCharts({
         <CardHeader>
           <CardTitle>
             {statusMode === 'projection'
-              ? 'Proyección del segundo parcial'
-              : ordinal === 1
-                ? 'Riesgo académico del parcial'
-                : 'Riesgo académico desde el segundo parcial'}
+              ? 'Proyección para aprobar'
+              : 'Rendimiento del parcial'}
           </CardTitle>
           <p className="text-xs text-slate-500">
             {statusMode === 'projection'
               ? 'Asegurado, Asequible, Condicional, Riesgoso o Imposible según la exigencia sobre los puntos que quedan. Haz clic en un estado para filtrar estudiantes.'
-              : 'Bandas 70 / 60 / 50 sobre el porcentaje evaluado o la nota final. Haz clic en una banda para filtrar estudiantes.'}
+              : 'Bandas 70 / 60 / 50 sobre el porcentaje de puntos evaluados. Haz clic en una banda para filtrar estudiantes.'}
           </p>
         </CardHeader>
         <CardContent>

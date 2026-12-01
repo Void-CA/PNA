@@ -65,6 +65,9 @@ export function ClassChromeHeader({
           <Badge variant="secondary">{metadata.period ?? 'Sin periodo'}</Badge>
           <Badge variant="outline">{metadata.course_code ?? 'Sin código'}</Badge>
           <Badge variant="outline">{metadata.group_label ?? 'Sin grupo'}</Badge>
+          <Badge variant="outline">
+            {course.class.student_count} estudiantes
+          </Badge>
           {metadata.year_label && <Badge variant="outline">{metadata.year_label}</Badge>}
           {metadata.program_label && (
             <Badge variant="info">{metadata.program_label}</Badge>

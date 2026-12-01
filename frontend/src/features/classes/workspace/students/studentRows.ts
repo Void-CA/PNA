@@ -170,13 +170,15 @@ export function buildStudentRows(
     (projection?.students ?? []).map((student) => [student.carnet, student]),
   );
   const statusMode: StudentStatusMode =
-    partial === 1
-      ? 'risk'
-      : course.class.finals_are_definitive
+    partial === 'final'
+      ? course.class.finals_are_definitive
         ? 'final'
         : projection !== null
           ? 'projection'
-          : 'risk';
+          : 'risk'
+      : projection !== null && projection.phase !== 'definitive'
+        ? 'projection'
+        : 'risk';
   const p1Pct = new Map(
     (course.attendance1?.students ?? []).map((student) => [
       student.carnet,
@@ -216,8 +218,8 @@ export function buildStudentRows(
     const p1Student = p1Students.get(student.carnet) ?? null;
     const p2Student = p2Students.get(student.carnet) ?? null;
     // Un estudiante sin notas aplicadas sigue "En curso": su NP no es 0.
-    const np1 = p1Student && p1Student.status !== 'InProgress' ? student.np1 : null;
-    const np2 = p2Student && p2Student.status !== 'InProgress' ? student.np2 : null;
+    const np1 = p1Student && !p1Student.in_progress ? student.np1 : null;
+    const np2 = p2Student && !p2Student.in_progress ? student.np2 : null;
     const finalGrade =
       np1 !== null && np2 !== null ? student.final_grade : null;
     const studentProjection = projectionByCarnet.get(student.carnet) ?? null;
@@ -258,7 +260,11 @@ export function buildStudentRows(
           : (partialStudent?.risk ?? 'no_data');
     const academicRiskBasis = academicRiskBasisForPhase(partial, finalGrade);
     const rangePct =
-      partial === 1 ? np1 : partial === 2 || partial === 'final' ? np2 : null;
+      partial === 'final'
+        ? finalGrade
+        : partialStudent && !partialStudent.in_progress
+          ? (partialStudent.performance_pct ?? null)
+          : null;
 
     const first = p1Pct.get(student.carnet) ?? null;
     const second = p2Pct.get(student.carnet) ?? null;
@@ -343,20 +349,20 @@ export function selectStudentRows(
       !term ||
       student.name.toLowerCase().includes(term) ||
       student.carnet.toLowerCase().includes(term);
-    const matchesStatus =
-      statusMode === 'projection'
-        ? projectionFilter === 'all' ||
-          (projectionFilter === 'risk'
-            ? student.projectionStatus === 'risky' ||
-              student.projectionStatus === 'conditional' ||
-              student.projectionStatus === 'impossible'
-            : student.projectionStatus === projectionFilter)
-        : statusMode === 'risk'
-          ? riskFilter === 'all' ||
-            (riskFilter === 'risk'
-              ? isAcademicRisk(student.academicRisk)
-              : student.academicRisk === riskFilter)
-          : true;
+    const matchesProjection =
+      statusMode !== 'projection' ||
+      projectionFilter === 'all' ||
+      (projectionFilter === 'risk'
+        ? student.projectionStatus === 'risky' ||
+          student.projectionStatus === 'conditional' ||
+          student.projectionStatus === 'impossible'
+        : student.projectionStatus === projectionFilter);
+    const matchesPerformance =
+      statusMode === 'final' ||
+      riskFilter === 'all' ||
+      (riskFilter === 'risk'
+        ? isAcademicRisk(student.academicRisk)
+        : student.academicRisk === riskFilter);
     const matchesAttendance =
       attendanceFilter === 'all' ||
       student.attendanceRight === attendanceFilter;
@@ -390,7 +396,8 @@ export function selectStudentRows(
 
     return (
       matchesSearch &&
-      matchesStatus &&
+      matchesProjection &&
+      matchesPerformance &&
       matchesAttendance &&
       matchesRange &&
       matchesDelta

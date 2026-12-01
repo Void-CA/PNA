@@ -43,9 +43,14 @@ export function usePartialOverviewData(
 ) {
   const applied = analysis.evaluations.filter((evaluation) => evaluation.applied).length;
   const expectedTotal = analytics?.planned_total ?? 100;
-  const pendingTotal = analytics?.pending_weight ?? null;
+  const observedTotal =
+    analytics?.evaluated_weight ?? analysis.class.evaluated_total;
+  const pendingTotal =
+    analytics?.planned_total != null
+      ? Math.max(0, analytics.planned_total - (analytics.evaluated_weight ?? 0))
+      : (analytics?.pending_weight ?? null);
   const statusMode: 'risk' | 'projection' =
-    ordinal === 2 && !course.class.finals_are_definitive && projection !== null
+    projection !== null && projection.phase !== 'definitive'
       ? 'projection'
       : 'risk';
 
@@ -53,11 +58,12 @@ export function usePartialOverviewData(
     () =>
       bucketize(
         analysis.students
-          .filter((student) => student.status !== 'InProgress')
-          .map((student) => student.np),
-        expectedTotal,
+          .filter((student) => !student.in_progress)
+          .map((student) => student.performance_pct)
+          .filter((value): value is number => value !== null),
+        100,
       ),
-    [analysis, expectedTotal],
+    [analysis],
   );
 
   const courseByCarnet = useMemo(
@@ -177,13 +183,13 @@ export function usePartialOverviewData(
               key: 'attention',
             },
             {
-              name: 'En riesgo',
+              name: 'Bajo',
               value: risks.at_risk,
               color: RISK_COLORS.at_risk,
               key: 'at_risk',
             },
             {
-              name: 'Riesgo alto',
+              name: 'Muy bajo',
               value: risks.high_risk,
               color: RISK_COLORS.high_risk,
               key: 'high_risk',
@@ -225,7 +231,7 @@ export function usePartialOverviewData(
         projectionSummary.impossible
       : academicRiskCount;
   const statusLabel =
-    statusMode === 'projection' ? 'Proyección' : 'Riesgo académico';
+    statusMode === 'projection' ? 'Proyección' : 'Rendimiento';
   const statusSummary =
     statusMode === 'projection'
       ? `${projectionSummary.assured} asegurados · ${projectionSummary.feasible} asequibles · ${projectionSummary.conditional} condicionales · ${projectionSummary.risky} riesgosos · ${projectionSummary.impossible} imposibles${
@@ -235,7 +241,7 @@ export function usePartialOverviewData(
         }`
       : `${risks.attention} atención · ${
           risks.at_risk + risks.high_risk
-        } en riesgo`;
+        } con rendimiento bajo`;
 
   const attendanceRiskCount = attendance?.class.lost_right_count ?? 0;
 
@@ -292,8 +298,9 @@ export function usePartialOverviewData(
         const record = attendanceByCarnet.get(student.carnet) ?? null;
         const finalGrade = finalByCarnet.get(student.carnet) ?? null;
         const courseStudent = courseByCarnet.get(student.carnet) ?? null;
-        const partialPercent =
-          student.status === 'InProgress' ? null : student.progress_pct;
+        const partialPercent = student.in_progress
+          ? null
+          : student.performance_pct;
         const risk =
           ordinal === 2 && finalGrade !== null
             ? (courseStudent?.risk ?? student.risk)
@@ -314,11 +321,11 @@ export function usePartialOverviewData(
               ? partialPercent === null
                 ? partialDetail
                 : `${fmtScore(student.np)}/${fmtScore(
-                    analysis.class.declared_total,
+                    analysis.class.evaluated_total,
                   )} · ${fmtPercent(partialPercent, 0)}`
               : finalGrade !== null
                 ? `${fmtScore(finalGrade)}/70 · ${partialDetail}`
-                : `${partialDetail} · riesgo del parcial`,
+                : `${partialDetail} · rendimiento del parcial`,
           attendanceRight: right,
           attendanceDetail:
             record?.pct !== null && record?.pct !== undefined
@@ -352,6 +359,7 @@ export function usePartialOverviewData(
   return {
     applied,
     expectedTotal,
+    observedTotal,
     pendingTotal,
     statusMode,
     distribution,

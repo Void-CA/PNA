@@ -54,7 +54,7 @@ function descriptionFor(view: StudentPartialView): string {
       ? 'Sin notas registradas para este estudiante en este parcial.'
       : 'Sin evaluaciones aplicadas todavía. Las notas aparecerán al importar o registrar evaluaciones.';
   }
-  if (view.student?.status === 'InProgress') {
+  if (view.student?.in_progress) {
     return 'Parcial en curso: la nota puede cambiar hasta registrar el examen.';
   }
   if (view.info?.status === 'closed') {
@@ -72,16 +72,10 @@ export function StudentPartialHero({
 }) {
   const view = ordinal === 1 ? data.partial1 : data.partial2;
   const status = statusFor(view);
-  const inProgress = view.student?.status === 'InProgress';
+  const inProgress = view.student?.in_progress ?? false;
   const showNp = view.hasGrades && view.hasStudentScores;
   const np = showNp ? fmtScore(view.student?.np) : '—';
-  const progress =
-    showNp && view.student
-      ? (view.student.progress_pct ??
-        (view.expectedTotal > 0
-          ? (view.student.np / view.expectedTotal) * 100
-          : null))
-      : null;
+  const progress = showNp && view.student ? view.student.performance_pct : null;
   const deliveriesValue =
     view.stats.applied === 0
       ? '—'
@@ -148,7 +142,7 @@ export function StudentPartialHero({
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <HeroMetric
-              label="Riesgo"
+              label="Rendimiento"
               value={academicRiskLabel(view.risk)}
               hint={riskHint(view)}
               tone={riskTone(view.risk)}

@@ -38,6 +38,7 @@ export function PartialOverview({
   const {
     applied,
     expectedTotal,
+    observedTotal,
     pendingTotal,
     statusMode,
     distribution,
@@ -73,11 +74,11 @@ export function PartialOverview({
 
   const note = [
     statusMode === 'projection'
-      ? 'Proyección calculada con los puntos que quedan; los estados son Asegurado, Asequible, Condicional, Riesgoso o Imposible. No es una predicción.'
+      ? 'Proyección calculada con los puntos que quedan, incluidos los pendientes del parcial abierto. Los estados son Asegurado, Asequible, Condicional, Riesgoso o Imposible. No es una predicción.'
       : ordinal === 2 && riskBasis === 'partial'
-        ? 'Riesgo calculado con el avance del segundo parcial; la nota final requiere el primer parcial.'
+        ? 'Rendimiento calculado con los puntos evaluados del segundo parcial.'
         : ordinal === 2 && riskBasis === 'mixed'
-          ? 'Riesgo calculado con la nota final cuando existe; si falta, con el avance del segundo parcial.'
+          ? 'Rendimiento calculado con la nota final cuando existe; si falta, con los puntos evaluados del segundo parcial.'
           : null,
     attendanceForUi === null
       ? 'No hay asistencia registrada para este parcial.'
@@ -92,14 +93,14 @@ export function PartialOverview({
       : knownStatusCount === 0
         ? statusMode === 'projection'
           ? 'No hay datos suficientes para proyectar este parcial. No hay estudiantes con pérdida de derecho a examen.'
-          : 'No se puede calcular el riesgo académico con las notas de este parcial. No hay estudiantes con pérdida de derecho a examen.'
+          : 'No se puede calcular el rendimiento con las notas de este parcial. No hay estudiantes con pérdida de derecho a examen.'
         : attendanceForUi === null
           ? statusMode === 'projection'
             ? 'Sin estudiantes que requieran atención por proyección. No hay asistencia registrada para este parcial.'
-            : 'Sin estudiantes en riesgo académico. No hay asistencia registrada para este parcial.'
+            : 'Sin estudiantes con rendimiento bajo. No hay asistencia registrada para este parcial.'
           : statusMode === 'projection'
             ? 'Sin estudiantes que requieran atención por proyección o con pérdida de derecho a examen.'
-            : 'Sin estudiantes en riesgo académico o de asistencia.';
+            : 'Sin estudiantes con rendimiento bajo o de asistencia.';
 
   return (
     <div className="space-y-6">
@@ -118,6 +119,7 @@ export function PartialOverview({
         statusLabel={statusLabel}
         statusSummary={statusSummary}
         expectedTotal={expectedTotal}
+        observedTotal={observedTotal}
         pendingTotal={pendingTotal}
         attendanceRiskCount={attendanceRiskCount}
         applied={applied}
@@ -128,7 +130,6 @@ export function PartialOverview({
         distribution={distribution}
         statusMode={statusMode}
         statusData={statusData}
-        expectedTotal={expectedTotal}
       />
       <PartialEvaluationChart
         data={evaluationData}
@@ -142,7 +143,7 @@ export function PartialOverview({
               ? 'Atención de asistencia'
               : statusMode === 'projection'
                 ? 'Proyección y asistencia'
-                : 'Atención académica y de asistencia'
+                : 'Rendimiento y asistencia'
         }
         note={note || undefined}
         items={attention}
@@ -161,13 +162,7 @@ export function PartialOverview({
           navigate(studentPath(classId, carnet, { partial: ordinal }))
         }
       />
-      <PartialOverviewFooter
-        classId={classId}
-        ordinal={ordinal}
-        analysis={analysis}
-        expectedTotal={expectedTotal}
-        pendingTotal={pendingTotal}
-      />
+      <PartialOverviewFooter classId={classId} ordinal={ordinal} />
     </div>
   );
 }

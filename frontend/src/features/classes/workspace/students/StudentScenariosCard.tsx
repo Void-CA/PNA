@@ -8,7 +8,10 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
-import { fmtProjectionPoints } from '@/features/classes/lib/projection';
+import {
+  fmtProjectionPoints,
+  projectionNeedLabel,
+} from '@/features/classes/lib/projection';
 import type {
   ProjectionScenario,
   ScenarioKind,
@@ -43,6 +46,24 @@ export function StudentScenariosCard({
         <CardContent>
           <p className="text-sm text-slate-500">
             No hay datos del segundo parcial para este estudiante.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (projection.phase === 'partial1') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Proyección del curso</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-slate-500">
+            {projectionNeedLabel(projection) ??
+              'No hay datos suficientes para proyectar.'}{' '}
+            Los escenarios de cierre se calculan cuando exista el segundo
+            parcial.
           </p>
         </CardContent>
       </Card>

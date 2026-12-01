@@ -39,7 +39,7 @@ function courseStudent(
     passed: null,
     points_needed_in_p2: null,
     mathematically_possible: null,
-    status: 'InProgress',
+    outcome: 'InProgress',
     risk: 'no_data',
     attendance_right: 'no_data',
     official_final: null,
@@ -70,10 +70,10 @@ function partial2(
         declared_total: 100,
         grades: [],
         lost_points: 35,
-        progress_pct: 65,
+        performance_pct: 65,
         percentile: 50,
-        status: 'Warning',
         risk: 'attention',
+        in_progress: false,
         official_final: null,
         points_needed_in_p2: 74,
         mathematically_possible: true,
@@ -84,13 +84,10 @@ function partial2(
       student_count: 1,
       evaluation_count: 0,
       declared_total: 100,
+      evaluated_total: 100,
       overall_average: 65,
+      overall_performance: 65,
       overall_std_dev: null,
-      approved_count: 0,
-      failed_count: 0,
-      on_track_count: 0,
-      warning_count: 1,
-      critical_count: 0,
       in_progress_count: 0,
     },
     warnings: [],
@@ -116,11 +113,6 @@ function course(
       approved_count: 0,
       failed_count: 0,
       in_progress_count: students.length,
-      attention_count: 0,
-      at_risk_count: 0,
-      high_risk_count: 0,
-      risk_count: 0,
-      no_data_count: students.length,
       attendance_right_lost_count: 0,
       average_final: null,
       finals_are_definitive: false,
@@ -130,6 +122,7 @@ function course(
 
 function projectionFixture(): ClassProjection {
   return {
+    phase: 'partial2',
     partial1_status: 'closed',
     partial2_status: 'open',
     planned_total: 100,
@@ -140,6 +133,7 @@ function projectionFixture(): ClassProjection {
       {
         carnet: '00-0000-1000',
         name: 'Ana López',
+        phase: 'partial2',
         np1: 88,
         np2_current: 29,
         np2_evaluated: 55,
@@ -147,7 +141,6 @@ function projectionFixture(): ClassProjection {
         np2_max_achievable: 74,
         final_grade: 59,
         passed: false,
-        need_total: 51,
         need_remaining: 22,
         remaining_min: 0,
         remaining_max: 35,
@@ -188,10 +181,10 @@ describe('student rows with only the second partial', () => {
     const rows = buildStudentRows(
       course(
         [courseStudent({ np2: 0 })],
-        partial2({ np: 0, progress_pct: 0, status: 'InProgress', risk: 'no_data' }),
+        partial2({ np: 0, performance_pct: 0, in_progress: true, risk: 'no_data' }),
       ),
       2,
-      partial2({ np: 0, progress_pct: 0, status: 'InProgress', risk: 'no_data' }),
+      partial2({ np: 0, performance_pct: 0, in_progress: true, risk: 'no_data' }),
       null,
     );
 
@@ -218,8 +211,8 @@ describe('student rows with only the second partial', () => {
               carnet: '00-0000-1001',
               name: 'Bruno',
               np: 0,
-              progress_pct: 0,
-              status: 'InProgress',
+              performance_pct: 0,
+              in_progress: true,
               risk: 'no_data',
             },
           ],
@@ -236,8 +229,8 @@ describe('student rows with only the second partial', () => {
             carnet: '00-0000-1001',
             name: 'Bruno',
             np: 0,
-            progress_pct: 0,
-            status: 'InProgress',
+            performance_pct: 0,
+            in_progress: true,
             risk: 'no_data',
           },
         ],
@@ -258,8 +251,8 @@ describe('student rows with only the second partial', () => {
 
 describe('student rows with a projection', () => {
   it('uses the remaining points instead of the raw final grade', () => {
-    const p1 = partial2({ np: 88, progress_pct: 88 });
-    const p2 = partial2({ np: 29, progress_pct: (29 / 55) * 100 });
+    const p1 = partial2({ np: 88, performance_pct: 88 });
+    const p2 = partial2({ np: 29, performance_pct: (29 / 55) * 100 });
     const rows = buildStudentRows(
       course(
         [
@@ -335,7 +328,7 @@ describe('student rows with a projection', () => {
           carnet: '00-0000-1001',
           name: 'Bruno',
           np: 10,
-          progress_pct: 10,
+          performance_pct: 10,
         },
       ],
       class: { ...p2Base.class, student_count: 2 },
@@ -360,7 +353,7 @@ describe('student rows with a projection', () => {
           courseStudent({ carnet: '00-0000-1001', name: 'Bruno' }),
         ],
         p2,
-        partial2({ np: 88, progress_pct: 88 }),
+        partial2({ np: 88, performance_pct: 88 }),
       ),
       2,
       p2,

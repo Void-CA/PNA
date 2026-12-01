@@ -19,6 +19,7 @@ export function StudentRowView({
   showNp2,
   showFinal,
   showNeeded,
+  showRemainingDenominator,
   showProjection,
   showRisk,
   showAttendance,
@@ -30,6 +31,7 @@ export function StudentRowView({
   showNp2: boolean;
   showFinal: boolean;
   showNeeded: boolean;
+  showRemainingDenominator: boolean;
   showProjection: boolean;
   showRisk: boolean;
   showAttendance: boolean;
@@ -101,21 +103,43 @@ export function StudentRowView({
         </TableCell>
       )}
       {showNeeded && (
-        <TableCell className="text-center text-xs text-slate-600">
-          {need === null || remaining === null ? (
+        <TableCell
+          className="text-center text-xs text-slate-600"
+          title={
+            need === null
+              ? undefined
+              : need <= 0
+                ? 'Ya alcanzó el mínimo para aprobar'
+                : remaining === null
+                  ? `Necesita ${fmtProjectionPoints(
+                      need,
+                    )} puntos; no se conocen los puntos restantes`
+                  : need > remaining
+                    ? `No alcanza: necesita ${fmtProjectionPoints(
+                        need,
+                      )} y quedan ${fmtProjectionPoints(remaining)}`
+                    : `Necesita ${fmtProjectionPoints(
+                        need,
+                      )} de ${fmtProjectionPoints(remaining)} puntos restantes`
+          }
+        >
+          {need === null ? (
             '—'
           ) : need <= 0 ? (
             'Asegurado'
-          ) : need > remaining ? (
+          ) : remaining !== null && need > remaining ? (
             'No alcanza'
           ) : (
             <>
               <div className="font-mono font-bold">
-                {fmtProjectionPoints(need)} / {fmtProjectionPoints(remaining)}
+                {fmtProjectionPoints(need)}
               </div>
               {rate !== null && (
                 <div className="text-[10px] text-slate-400">
-                  {fmtPercent(rate * 100, 0)} de lo que queda
+                  {fmtPercent(rate * 100, 0)}
+                  {showRemainingDenominator && remaining !== null
+                    ? ` de ${fmtProjectionPoints(remaining)}`
+                    : ' de lo que queda'}
                 </div>
               )}
             </>
@@ -166,6 +190,6 @@ export function StudentRowView({
 function riskTitle(student: StudentRow): string | undefined {
   if (student.academicRisk === 'no_data') return undefined;
   return student.academicRiskBasis === 'final'
-    ? 'Riesgo calculado con la nota final'
-    : 'Riesgo calculado con el avance del parcial';
+    ? 'Rendimiento calculado con la nota final'
+    : 'Rendimiento calculado con los puntos evaluados del parcial';
 }

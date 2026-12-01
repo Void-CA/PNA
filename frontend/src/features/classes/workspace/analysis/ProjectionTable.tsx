@@ -24,7 +24,11 @@ import {
   PROJECTION_DOT_CLASSES,
   PROJECTION_HINTS,
   PROJECTION_LABELS,
+  commonRemainingRange,
   fmtProjectionPoints,
+  fmtRemainingRange,
+  projectionRemainingLabel,
+  type RemainingRange,
 } from '@/features/classes/lib/projection';
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
@@ -71,11 +75,11 @@ export function ProjectionTable({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Proyección al cierre del segundo parcial</CardTitle>
+          <CardTitle>Proyección del curso</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-slate-500">
-            No hay datos del segundo parcial para proyectar.
+            No hay datos suficientes para proyectar el curso.
           </p>
         </CardContent>
       </Card>
@@ -102,17 +106,26 @@ export function ProjectionTable({
     projection.partial2_status === 'open'
       ? (analytics?.evaluations.filter((evaluation) => evaluation.all_zero).length ?? 0)
       : 0;
+  const commonRemaining = commonRemainingRange(projection.students);
+  const showRemainingColumn = commonRemaining === null;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Proyección al cierre del segundo parcial</CardTitle>
+        <CardTitle>
+          {projection.phase === 'partial1'
+            ? 'Proyección del curso'
+            : 'Proyección al cierre del segundo parcial'}
+        </CardTitle>
         <p className="text-xs text-slate-500">
           Necesita = puntos que faltan para alcanzar la nota mínima de
-          aprobación. Quedan = puntos que el estudiante todavía puede ganar.
-          Exigencia = necesidad sobre puntos restantes.{' '}
+          aprobación. Quedan = puntos que el estudiante todavía puede ganar; si
+          son iguales para todo el grupo se muestran una sola vez arriba y, si
+          varían, en su columna. Exigencia = necesidad sobre puntos restantes.{' '}
           {advanced
-            ? 'Percentil = posición del NP2 requerido en la distribución del segundo parcial; solo se calcula si el parcial está completo.'
+            ? projection.phase === 'partial1'
+              ? 'El percentil y los escenarios de cierre se calculan cuando exista el segundo parcial.'
+              : 'Percentil = posición del NP2 requerido en la distribución del segundo parcial; solo se calcula si el parcial está completo.'
             : 'Activa «Análisis avanzado» para ver la nota final y el percentil requerido.'}{' '}
           La proyección no es una predicción.
         </p>
@@ -121,6 +134,8 @@ export function ProjectionTable({
         <ProjectionBanner
           projection={projection}
           likelyNotApplied={likelyNotApplied}
+          commonRemaining={commonRemaining}
+          evaluatedWeight={analytics?.evaluated_weight ?? projection.observed_weight}
         />
         {likelyNotApplied > 0 && (
           <CollapsibleAlert
@@ -168,7 +183,9 @@ export function ProjectionTable({
                 <TableHead className="text-right">NP2</TableHead>
                 {advanced && <TableHead className="text-right">Final</TableHead>}
                 <TableHead className="text-right">Necesita</TableHead>
-                <TableHead className="text-right">Quedan</TableHead>
+                {showRemainingColumn && (
+                  <TableHead className="text-right">Quedan</TableHead>
+                )}
                 <TableHead className="text-right">Exigencia</TableHead>
                 {advanced && (
                   <TableHead className="text-right">Percentil</TableHead>
@@ -232,9 +249,11 @@ export function ProjectionTable({
                         ? '—'
                         : fmtProjectionPoints(student.need_remaining)}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
-                      {remainingLabel(student)}
-                    </TableCell>
+                    {showRemainingColumn && (
+                      <TableCell className="text-right font-mono">
+                        {projectionRemainingLabel(student)}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right font-mono">
                       {rateLabel(student)}
                     </TableCell>
@@ -315,15 +334,35 @@ export function ProjectionTable({
 function ProjectionBanner({
   projection,
   likelyNotApplied,
+  commonRemaining,
+  evaluatedWeight,
 }: {
   projection: ClassProjection;
   likelyNotApplied: number;
+  commonRemaining: RemainingRange | null;
+  evaluatedWeight: number;
 }) {
-  const observed = `${fmtNumber(projection.observed_weight, 0)} pts observados`;
+  const observed = `${fmtNumber(evaluatedWeight, 0)} pts evaluados`;
   const planned =
     projection.planned_total === null
       ? 'sin total planificado'
       : `de ${fmtNumber(projection.planned_total, 0)} pts planificados`;
+
+  if (projection.phase === 'partial1') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
+        <span className="font-semibold text-slate-700">
+          {projection.partial1_status === 'open'
+            ? 'Primer parcial en curso.'
+            : 'Primer parcial cerrado.'}
+        </span>
+        <span>
+          La proyección incluye los puntos pendientes del primer parcial y los
+          100 puntos del segundo. El resultado todavía no es definitivo.
+        </span>
+      </div>
+    );
+  }
 
   if (projection.partial2_status === 'closed') {
     const partial1Open = projection.partial1_status !== 'closed';
@@ -355,10 +394,13 @@ function ProjectionBanner({
         </span>
         <span>
           {observed} {planned}
-          {projection.pending_weight === null
-            ? ''
-            : ` · ${fmtNumber(projection.pending_weight, 0)} pts pendientes`}
-          . Los estados se recalculan con los puntos pendientes.
+          {commonRemaining !== null
+            ? ` · quedan ${fmtRemainingRange(
+                commonRemaining.min,
+                commonRemaining.max,
+              )} pts en juego`
+            : ' · los puntos restantes varían por estudiante'}
+          . Los estados se recalculan con los puntos restantes.
         </span>
       </div>
     );
@@ -388,19 +430,17 @@ function ProjectionBanner({
         {likelyNotApplied > 0
           ? 'Las evaluaciones con todos los puntajes en 0 se siguen considerando pendientes.'
           : 'No se esperan más puntos, pero el examen no tiene notas mayores que 0; el parcial sigue en curso.'}
+        {commonRemaining !== null && commonRemaining.max > 0 && (
+          <>
+            {' '}
+            Quedan{' '}
+            {fmtRemainingRange(commonRemaining.min, commonRemaining.max)} pts en
+            juego.
+          </>
+        )}
       </span>
     </div>
   );
-}
-
-function remainingLabel(student: StudentProjection): string {
-  const minimum = student.remaining_min;
-  const maximum = student.remaining_max;
-  if (minimum === null || maximum === null) return '—';
-  if (Math.abs(minimum - maximum) < 0.01) {
-    return fmtProjectionPoints(minimum);
-  }
-  return `${fmtProjectionPoints(minimum)}–${fmtProjectionPoints(maximum)}`;
 }
 
 function rateLabel(student: StudentProjection): string {
