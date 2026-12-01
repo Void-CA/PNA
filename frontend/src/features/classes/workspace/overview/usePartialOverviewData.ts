@@ -27,7 +27,7 @@ import type {
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
-import { buildEvaluationAverageData } from '@/features/classes/lib/evaluationChartData';
+import { buildEvaluationChartData } from '@/features/classes/lib/evaluationChartData';
 import {
   RISK_COLORS,
   RISK_ORDER,
@@ -186,7 +186,7 @@ export function usePartialOverviewData(
   );
 
   const evaluationData = useMemo(
-    () => buildEvaluationAverageData(analysis.evaluations),
+    () => buildEvaluationChartData(analysis.evaluations),
     [analysis],
   );
 

@@ -8,7 +8,7 @@ import type {
   PartialEvaluationAnalytics,
 } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import type { EvaluationAverageDatum } from '@/features/classes/lib/evaluationChartData';
+import type { EvaluationChartDatum } from '@/features/classes/lib/evaluationChartData';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import { AttentionList } from './AttentionList';
 import { PartialEvaluationChart } from './PartialEvaluationChart';
@@ -62,7 +62,7 @@ export function PartialOverview({
     projection,
   );
 
-  const openEvaluation = (datum: EvaluationAverageDatum) => {
+  const openEvaluation = (datum: EvaluationChartDatum) => {
     navigate(evaluationPath(classId, datum.id, { partial: ordinal }));
   };
 

@@ -3,43 +3,82 @@ import type {
   EvaluationSummary,
 } from '@/features/classes/contracts/gradebook';
 
-import { compactEvaluationLabels } from './evaluationLabels';
-
-export interface EvaluationAverageDatum {
+export interface EvaluationChartDatum {
   /** Identificador estable de la evaluación. */
   id: string;
-  /** Clave única usada por el eje X; nunca es el nombre visible. */
-  key: string;
-  /** Etiqueta compacta y única para el eje X. */
-  label: string;
-  /** Nombre completo para el tooltip. */
+  /** Nombre completo para la fila y el tooltip. */
   fullName: string;
   kind: EvaluationKind;
+  /** Promedio en la unidad de puntos de la evaluación. */
   promedio: number;
-  faltante: number;
-  maximo: number;
+  /** Menor puntaje observado, en la unidad de puntos de la evaluación. */
+  minimo: number | null;
+  /** Mayor puntaje observado, en la unidad de puntos de la evaluación. */
+  maximoObservado: number | null;
+  /** Máximo posible; null si no hay una fuente confiable. */
+  maximo: number | null;
+  /** Promedio como porcentaje del máximo. */
+  promedioPct: number | null;
+  /** Mínimo observado como porcentaje del máximo. */
+  minimoPct: number | null;
+  /** Máximo observado como porcentaje del máximo. */
+  maximoObservadoPct: number | null;
+  /** Puntos que le faltan al promedio para llegar al máximo. */
+  brecha: number | null;
+  /** Brecha como porcentaje del máximo. */
+  brechaPct: number | null;
+  /** El máximo se infirió del mejor puntaje observado. */
+  maxInferido: boolean;
+  /** No hay un máximo confiable para normalizar la evaluación. */
+  maxDesconocido: boolean;
+  evaluados: number;
+  sinNota: number;
+  peso: number | null;
 }
 
-export function buildEvaluationAverageData(
-  evaluations: EvaluationSummary[],
-): EvaluationAverageDatum[] {
-  const applied = evaluations.filter((evaluation) => evaluation.applied);
-  const labels = compactEvaluationLabels(
-    applied.map((evaluation) => evaluation.name),
-  );
+function percentage(value: number | null, max: number | null): number | null {
+  if (value === null || max === null || max <= 0) {
+    return null;
+  }
+  return Math.min(100, Math.max(0, (value / max) * 100));
+}
 
-  return applied.map((evaluation, index) => {
-    const maximo = evaluation.max_score ?? 0;
-    const promedio = evaluation.average ?? 0;
-    return {
-      id: evaluation.id,
-      key: `${evaluation.id}:${index}`,
-      label: labels[index],
-      fullName: evaluation.name,
-      kind: evaluation.kind,
-      promedio,
-      faltante: Math.max(0, maximo - promedio),
-      maximo,
-    };
-  });
+export function buildEvaluationChartData(
+  evaluations: EvaluationSummary[],
+): EvaluationChartDatum[] {
+  return evaluations
+    .filter((evaluation) => evaluation.applied)
+    .map((evaluation) => {
+      const promedio = evaluation.average ?? 0;
+      const maxDesconocido =
+        evaluation.max_score_source === 'unknown' ||
+        evaluation.max_score === null ||
+        evaluation.max_score <= 0;
+      const maximo = maxDesconocido ? null : evaluation.max_score;
+      const minimo = evaluation.lowest_score;
+      const maximoObservado = evaluation.highest_score;
+      const promedioPct = percentage(promedio, maximo);
+
+      return {
+        id: evaluation.id,
+        fullName: evaluation.name,
+        kind: evaluation.kind,
+        promedio,
+        minimo,
+        maximoObservado,
+        maximo,
+        promedioPct,
+        minimoPct: percentage(minimo, maximo),
+        maximoObservadoPct: percentage(maximoObservado, maximo),
+        brecha: maximo === null ? null : Math.max(0, maximo - promedio),
+        brechaPct:
+          promedioPct === null ? null : Math.max(0, 100 - promedioPct),
+        maxInferido:
+          !maxDesconocido && evaluation.max_score_source === 'observed',
+        maxDesconocido,
+        evaluados: evaluation.evaluated_count,
+        sinNota: evaluation.missing_count,
+        peso: evaluation.weight_percent,
+      };
+    });
 }
