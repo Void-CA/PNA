@@ -69,6 +69,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Riesgo académico**: en el parcial 1 se calcula con `NP1 / máximo evaluado × 100`; desde el parcial 2 se usa la nota final. Bandas: ≥70 al día, 60–69 atención, 50–59 en riesgo, <50 riesgo alto.
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
 - **Estado del parcial**: se cierra automáticamente cuando el examen tiene al menos una nota mayor que 0. Si el examen no existe o todas sus notas son 0, sigue en curso. Cada parcial vale 100 puntos; los pendientes son `100 − puntos observados`. Si el segundo parcial tiene datos y el primero no está cerrado, PNA muestra una inconsistencia en lugar de cerrarlo por su cuenta.
+- **Evaluación probablemente no realizada**: si todos los estudiantes de un grupo de al menos 5 tienen 0 en una evaluación, se marca como posiblemente no realizada. No cuenta como aplicada, no participa en promedios ni insights y, mientras el parcial siga abierto, sus puntos se consideran pendientes en la proyección en lugar de puntos perdidos.
 
 ## Datos
 
