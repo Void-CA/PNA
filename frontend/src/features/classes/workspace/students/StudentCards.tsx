@@ -80,10 +80,14 @@ export function StudentGradesCard({
   }
 
   const expected = info?.expected_total ?? 100;
+  const closed = info?.status === 'closed';
   const knownPending = analytics
     ? analytics.evaluations.reduce((sum, evaluation, index) => {
         const grade = student.grades[index];
-        return grade?.status === 'not_recorded' ? sum + evaluation.weight : sum;
+        const pending =
+          grade?.status === 'not_recorded' ||
+          (evaluation.all_zero && !closed);
+        return pending ? sum + evaluation.weight : sum;
       }, 0)
     : null;
   const pending =
@@ -94,7 +98,6 @@ export function StudentGradesCard({
     pending !== null && pending !== undefined
       ? Math.max(0, expected - pending)
       : analytics?.observed_weight;
-  const closed = info?.status === 'closed';
 
   return (
     <Card>
@@ -141,7 +144,13 @@ export function StudentGradesCard({
                     {max !== null && applied && (
                       <div className="text-[10px] text-slate-500">/ {fmtScore(max)}</div>
                     )}
-                    {!applied && <div className="text-[10px] text-amber-700">Pendiente</div>}
+                    {!applied && (
+                      <div className="text-[10px] text-amber-700">
+                        {evaluation.all_zero
+                          ? 'Posiblemente no realizada'
+                          : 'Pendiente'}
+                      </div>
+                    )}
                   </div>
                   <ChevronRight size={14} className="text-slate-300" />
                 </div>

@@ -109,8 +109,13 @@ export function EvaluationOverviewTable({
                     {row.role === 'component' && (
                       <Badge variant="secondary">Componente</Badge>
                     )}
-                    {row.concentration?.notes.includes('all_zero') ? (
-                      <Badge variant="outline">Todo en 0</Badge>
+                    {row.all_zero ? (
+                      <Badge
+                        variant="warning"
+                        title="Todos los puntajes están en 0. Es probable que la evaluación aún no se haya realizado."
+                      >
+                        Posiblemente no realizada
+                      </Badge>
                     ) : row.concentration?.notes.includes('zero_variance') ? (
                       <Badge variant="outline">Sin varianza</Badge>
                     ) : null}

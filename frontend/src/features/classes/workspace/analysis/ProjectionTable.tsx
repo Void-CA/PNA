@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, Info } from 'lucide-react';
 
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
@@ -16,36 +15,36 @@ import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import type {
   ClassProjection,
   MetricNote,
+  PartialEvaluationAnalytics,
   ProjectionStatus,
   StudentProjection,
 } from '@/features/classes/contracts/analytics';
 
 const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
   pending_evaluations: 'Hay evaluaciones pendientes: la proyección es condicional',
-  structure_unknown: 'No se declaró el total planificado del parcial',
+  structure_unknown: 'No hay una escala de puntos común para calcular la exigencia',
   planned_mismatch: 'El total observado no coincide con el total planificado',
   weight_assumed: 'No hay una escala de puntos común; no se puede calcular la exigencia',
   low_coverage: 'El estudiante no tiene registro completo en el segundo parcial',
 };
 
-const STATUS: Record<
-  ProjectionStatus,
-  { label: string; variant: 'success' | 'warning' | 'destructive' | 'secondary' | 'outline' }
-> = {
-  definitive: { label: 'Definitivo', variant: 'secondary' },
-  feasible: { label: 'Asequible', variant: 'success' },
-  conditional: { label: 'Condicional', variant: 'warning' },
-  impossible: { label: 'Imposible', variant: 'destructive' },
-  unknown: { label: 'Sin datos', variant: 'outline' },
+const STATUS: Record<ProjectionStatus, { label: string; dot: string }> = {
+  definitive: { label: 'Definitivo', dot: 'bg-slate-400' },
+  feasible: { label: 'Asequible', dot: 'bg-emerald-500' },
+  conditional: { label: 'Condicional', dot: 'bg-amber-400' },
+  impossible: { label: 'Imposible', dot: 'bg-rose-500' },
+  unknown: { label: 'Sin datos', dot: 'bg-slate-300' },
 };
 
 export function ProjectionTable({
   projection,
+  analytics,
   hasPartial1,
   advanced,
   onOpenStudent,
 }: {
   projection: ClassProjection | null;
+  analytics: PartialEvaluationAnalytics | null;
   hasPartial1: boolean;
   advanced: boolean;
   onOpenStudent: (carnet: string) => void;
@@ -98,6 +97,11 @@ export function ProjectionTable({
     } satisfies Record<ProjectionStatus, number>,
   );
 
+  const likelyNotApplied =
+    projection.partial2_status === 'open'
+      ? (analytics?.evaluations.filter((evaluation) => evaluation.all_zero).length ?? 0)
+      : 0;
+
   return (
     <Card>
       <CardHeader>
@@ -113,7 +117,17 @@ export function ProjectionTable({
         </p>
       </CardHeader>
       <CardContent className="p-0">
-        <ProjectionBanner projection={projection} />
+        <ProjectionBanner
+          projection={projection}
+          likelyNotApplied={likelyNotApplied}
+        />
+        {likelyNotApplied > 0 && (
+          <div className="border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
+            {likelyNotApplied === 1
+              ? 'Una evaluación tiene todos los puntajes en 0 y se trata como pendiente, no como puntos perdidos.'
+              : `${likelyNotApplied} evaluaciones tienen todos los puntajes en 0 y se tratan como pendientes, no como puntos perdidos.`}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-2 text-[11px] text-slate-500">
           <span>Imposible {counts.impossible}</span>
           <span>·</span>
@@ -235,12 +249,13 @@ export function ProjectionTable({
                     )}
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Badge
-                          variant={status.variant}
-                          className="whitespace-nowrap text-[10px]"
-                        >
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-700">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${status.dot}`}
+                            aria-hidden
+                          />
                           {status.label}
-                        </Badge>
+                        </span>
                         {notes.length > 0 && (
                           <span
                             title={notes.join('. ')}
@@ -277,7 +292,13 @@ export function ProjectionTable({
   );
 }
 
-function ProjectionBanner({ projection }: { projection: ClassProjection }) {
+function ProjectionBanner({
+  projection,
+  likelyNotApplied,
+}: {
+  projection: ClassProjection;
+  likelyNotApplied: number;
+}) {
   const observed = `${fmtNumber(projection.observed_weight, 0)} pts observados`;
   const planned =
     projection.planned_total === null
@@ -287,21 +308,20 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
   if (projection.partial2_status === 'closed') {
     const partial1Open = projection.partial1_status !== 'closed';
     return (
-      <div
-        className={`flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-xs ${
-          partial1Open
-            ? 'border-amber-100 bg-amber-50/60 text-amber-900'
-            : 'border-emerald-100 bg-emerald-50/60 text-emerald-800'
-        }`}
-      >
-        <Badge variant={partial1Open ? 'warning' : 'success'}>
-          Segundo parcial cerrado
-        </Badge>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
+        <span className="font-semibold text-slate-700">
+          Segundo parcial cerrado.
+        </span>
         <span>
           {observed} {planned}.{' '}
-          {partial1Open
-            ? 'El primer parcial no tiene examen registrado; el resultado final no es definitivo.'
-            : 'Las filas «Definitivo» muestran el resultado final.'}
+          {partial1Open ? (
+            <span className="text-amber-800">
+              El primer parcial no tiene examen registrado; el resultado final no
+              es definitivo.
+            </span>
+          ) : (
+            'Las filas «Definitivo» muestran el resultado final.'
+          )}
         </span>
       </div>
     );
@@ -309,8 +329,10 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
 
   if (projection.data_status === 'partial') {
     return (
-      <div className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
-        <Badge variant="warning">Segundo parcial en curso</Badge>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
+        <span className="font-semibold text-slate-700">
+          Segundo parcial en curso.
+        </span>
         <span>
           {observed} {planned}
           {projection.pending_weight === null
@@ -324,8 +346,10 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
 
   if (projection.data_status === 'unknown') {
     return (
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-        <Badge variant="outline">Sin escala de puntos</Badge>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
+        <span className="font-semibold text-slate-700">
+          Sin escala de puntos.
+        </span>
         <span>
           {observed}. No hay una escala de puntos común entre las evaluaciones; no
           se pueden calcular los puntos pendientes.
@@ -335,11 +359,15 @@ function ProjectionBanner({ projection }: { projection: ClassProjection }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
-      <Badge variant="info">Segundo parcial completo, sin examen</Badge>
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
+      <span className="font-semibold text-slate-700">
+        Segundo parcial completo, sin examen.
+      </span>
       <span>
-        {observed} {planned}. No se esperan más puntos, pero el examen no tiene
-        notas mayores que 0; el parcial sigue en curso.
+        {observed} {planned}.{' '}
+        {likelyNotApplied > 0
+          ? 'Las evaluaciones con todos los puntajes en 0 se siguen considerando pendientes.'
+          : 'No se esperan más puntos, pero el examen no tiene notas mayores que 0; el parcial sigue en curso.'}
       </span>
     </div>
   );

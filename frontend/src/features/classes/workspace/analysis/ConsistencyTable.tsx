@@ -35,7 +35,7 @@ const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
   zero_variance: 'Sin variación entre evaluaciones',
   ceiling: 'Al menos la mitad de las notas está en el máximo',
   floor: 'Al menos la mitad de las notas está en el mínimo',
-  all_zero: 'Incluye una evaluación con todos los puntajes en cero',
+  all_zero: 'Incluye una evaluación con todos los puntajes en cero (posiblemente no realizada)',
   pending_evaluations: 'Hay evaluaciones pendientes: la consistencia es provisional',
   structure_unknown: 'No se declaró el total planificado del parcial',
 };

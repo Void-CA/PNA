@@ -37,7 +37,7 @@ const NOTE_LABELS: Record<MetricNote, string> = {
   no_loss: 'No se observaron puntos perdidos',
   too_few_evaluations: 'Se necesitan al menos cuatro evaluaciones independientes',
   negative_alignment: 'Alineación negativa: revisar el constructo antes de concluir',
-  all_zero: 'Todos los puntajes de la evaluación están en cero: confirma si se aplicó',
+  all_zero: 'Todos los puntajes están en cero: es probable que la evaluación aún no se haya realizado',
   pending_evaluations: 'Hay evaluaciones pendientes: la participación es provisional',
   planned_mismatch: 'El total observado no coincide con el total planificado',
   structure_unknown: 'No se declaró el total planificado del parcial',
@@ -143,8 +143,13 @@ export function EvaluationAnalyticsTable({
                       {row.role === 'component' && (
                         <Badge variant="secondary">Componente</Badge>
                       )}
-                      {row.concentration?.notes.includes('all_zero') && (
-                        <Badge variant="outline">Todo en 0</Badge>
+                      {row.all_zero && (
+                        <Badge
+                          variant="warning"
+                          title="Todos los puntajes están en 0. Es probable que la evaluación aún no se haya realizado."
+                        >
+                          Posiblemente no realizada
+                        </Badge>
                       )}
                     </div>
                   </TableCell>

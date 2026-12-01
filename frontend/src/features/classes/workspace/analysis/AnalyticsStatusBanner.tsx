@@ -12,10 +12,6 @@ export function AnalyticsStatusBanner({
     data.planned_total === null
       ? 'sin total planificado'
       : `de ${fmtNumber(data.planned_total, 0)} pts planificados`;
-  const pending =
-    data.pending_weight === null
-      ? null
-      : `${fmtNumber(data.pending_weight, 0)} pts pendientes`;
   const mismatch =
     data.planned_total !== null &&
     Math.abs(data.observed_weight - data.planned_total) > 0.5
@@ -35,14 +31,8 @@ export function AnalyticsStatusBanner({
 
   if (data.data_status === 'partial') {
     return (
-      <div className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
+      <div className="flex items-center border-b border-amber-100 bg-amber-50/60 px-4 py-2">
         <Badge variant="warning">Parcial en curso</Badge>
-        <span>
-          {observed} {planned}
-          {pending ? ` · ${pending}` : ''}. Las métricas de participación y
-          alineación son provisionales hasta que el examen tenga notas
-          registradas.
-        </span>
       </div>
     );
   }
