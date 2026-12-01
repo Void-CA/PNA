@@ -171,6 +171,9 @@ pub struct EvaluationAnalytics {
     pub max_score_source: MaxScoreSource,
     pub evaluated_count: usize,
     pub coverage: f64,
+    /// Todos los estudiantes tienen 0. Es probable que la evaluación aún no
+    /// se haya realizado y no se trate como puntos perdidos en la proyección.
+    pub all_zero: bool,
     pub mean_pct: Option<f64>,
     pub deficit_pct: Option<f64>,
     pub concentration: Option<Concentration>,

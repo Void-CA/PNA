@@ -12,6 +12,12 @@ pub const MIN_PASSING_SUM: f64 = 139.0;
 /// Puntos máximos de un parcial (cada NP está expresada sobre 100).
 pub const TOTAL_PARTIAL_POINTS: f64 = 100.0;
 
+const SCORE_EPSILON: f64 = 1e-9;
+
+/// Un grupo muy pequeño no da evidencia suficiente: un 0 individual puede ser
+/// una nota real. La regla se activa con cursos de al menos este tamaño.
+const MIN_ALL_ZERO_ROSTER: usize = 5;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AcademicStatus {
     /// El curso ya está aprobado.
@@ -46,6 +52,19 @@ pub fn mathematically_possible(np1: f64) -> bool {
 
 pub fn final_passed(final_grade: f64) -> bool {
     final_grade >= PASSING_SCORE
+}
+
+/// ¿La evaluación probablemente todavía no se realizó?
+///
+/// Una columna con todos los estudiantes en 0 suele indicar que la evaluación
+/// aún no se aplicó, no que todo el grupo haya sacado cero. Se exige que la
+/// columna esté completa para no confundir este caso con notas faltantes.
+pub fn evaluation_likely_not_applied(scores: &[f64], roster: usize) -> bool {
+    roster >= MIN_ALL_ZERO_ROSTER
+        && scores.len() == roster
+        && scores
+            .iter()
+            .all(|score| score.abs() <= SCORE_EPSILON)
 }
 
 /// Clasificación de riesgo académico de un parcial según su avance.

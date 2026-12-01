@@ -94,13 +94,19 @@ pub fn build_projection(
                 let known_pending = partial_student
                     .map(|candidate| pending_points(candidate, partial2))
                     .unwrap_or(0.0);
+                let likely_pending = partial_student
+                    .map(|candidate| likely_pending_points(candidate, partial2))
+                    .unwrap_or(0.0);
                 let undeclared = partial2
                     .pending_weight
                     .unwrap_or_else(|| (100.0 - partial2.observed_weight).max(0.0));
                 if partial2.pending_weight.is_none() {
                     notes.push(MetricNote::StructureUnknown);
                 }
-                (Some(known_pending), Some(known_pending + undeclared))
+                (
+                    Some(known_pending),
+                    Some(known_pending + likely_pending + undeclared),
+                )
             };
 
             if partial2
@@ -262,6 +268,26 @@ fn pending_points(
         .sum()
 }
 
+/// Puntos de evaluaciones con todo el grupo en 0. No son puntos perdidos
+/// confirmados: se suman solo al máximo disponible de la proyección.
+fn likely_pending_points(
+    student: &crate::domain::analysis::StudentPartialSummary,
+    partial: &PartialEvaluationAnalytics,
+) -> f64 {
+    student
+        .grades
+        .iter()
+        .enumerate()
+        .filter_map(|(index, grade)| {
+            if matches!(grade, GradeValue::NotRecorded) {
+                return None;
+            }
+            let evaluation = partial.evaluations.get(index)?;
+            evaluation.all_zero.then_some(evaluation.weight)
+        })
+        .sum()
+}
+
 fn has_not_recorded(student: &crate::domain::analysis::StudentPartialSummary) -> bool {
     student
         .grades
@@ -360,7 +386,11 @@ fn graded_points(
             ) {
                 return None;
             }
-            partial.evaluations.get(index).map(|evaluation| evaluation.weight)
+            let evaluation = partial.evaluations.get(index)?;
+            if evaluation.all_zero {
+                return None;
+            }
+            Some(evaluation.weight)
         })
         .sum()
 }
@@ -415,12 +445,118 @@ fn dedupe(notes: Vec<MetricNote>) -> Vec<MetricNote> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::grades::model::{
+        EvaluationColumn, GradeRecord, MaxScoreSource, ParsedGradebook,
+    };
+    use crate::domain::parsing::metadata::ClassMetadata;
+
+    fn evaluation(position: usize, name: &str, max: f64, weight: f64) -> EvaluationColumn {
+        EvaluationColumn {
+            name: name.to_string(),
+            index: position,
+            max_score: Some(max),
+            max_score_source: MaxScoreSource::Fraction,
+            weight_percent: Some(weight),
+        }
+    }
+
+    fn record(carnet: &str, grades: Vec<GradeValue>) -> GradeRecord {
+        GradeRecord {
+            carnet: carnet.to_string(),
+            name: format!("Estudiante {carnet}"),
+            email: None,
+            program: None,
+            grades,
+            aggregates: Vec::new(),
+        }
+    }
+
+    fn gradebook(
+        evaluations: Vec<EvaluationColumn>,
+        records: Vec<GradeRecord>,
+    ) -> ParsedGradebook {
+        ParsedGradebook {
+            metadata: ClassMetadata::default(),
+            evaluations,
+            aggregates: Vec::new(),
+            records,
+            warnings: Vec::new(),
+        }
+    }
 
     #[test]
     fn status_order_puts_at_risk_first() {
         assert!(status_rank(ProjectionStatus::Impossible) < status_rank(ProjectionStatus::Conditional));
         assert!(status_rank(ProjectionStatus::Conditional) < status_rank(ProjectionStatus::Unknown));
         assert!(status_rank(ProjectionStatus::Feasible) < status_rank(ProjectionStatus::Definitive));
+    }
+
+    #[test]
+    fn all_zero_evaluation_remains_available_for_projection() {
+        let partial1 = gradebook(
+            vec![evaluation(0, "Examen", 100.0, 100.0)],
+            vec![record("1", vec![GradeValue::Numeric(50.0)])],
+        );
+        let partial2 = gradebook(
+            vec![
+                evaluation(0, "Práctica", 20.0, 20.0),
+                evaluation(1, "Examen", 80.0, 80.0),
+            ],
+            vec![
+                record(
+                    "1",
+                    vec![GradeValue::Numeric(10.0), GradeValue::Numeric(0.0)],
+                ),
+                record(
+                    "2",
+                    vec![GradeValue::Numeric(12.0), GradeValue::Numeric(0.0)],
+                ),
+                record(
+                    "3",
+                    vec![GradeValue::Numeric(8.0), GradeValue::Numeric(0.0)],
+                ),
+                record(
+                    "4",
+                    vec![GradeValue::Numeric(6.0), GradeValue::Numeric(0.0)],
+                ),
+                record(
+                    "5",
+                    vec![GradeValue::Numeric(4.0), GradeValue::Numeric(0.0)],
+                ),
+            ],
+        );
+        let course = CourseAnalysis::build(Some(&partial1), Some(&partial2), None, None);
+        let analytics1 =
+            PartialEvaluationAnalytics::build(&partial1, PartialStatus::Closed, Some(100.0));
+        let analytics2 =
+            PartialEvaluationAnalytics::build(&partial2, PartialStatus::Open, Some(100.0));
+
+        assert!(analytics2.evaluations[1].all_zero);
+
+        let projection = build_projection(&course, Some(&analytics1), &analytics2).unwrap();
+        let student = projection
+            .students
+            .iter()
+            .find(|student| student.carnet == "1")
+            .unwrap();
+
+        assert_eq!(student.need_remaining, Some(79.0));
+        assert_eq!(
+            student.remaining_min,
+            Some(0.0),
+            "los puntos de una evaluación probablemente no realizada no están garantizados"
+        );
+        assert_eq!(
+            student.remaining_max,
+            Some(80.0),
+            "el examen con todo en 0 sigue disponible como puntos por disputar"
+        );
+        assert_eq!(
+            student.status,
+            ProjectionStatus::Conditional,
+            "la evaluación probablemente no realizada deja la proyección condicional"
+        );
+        assert_eq!(student.np2_evaluated, Some(20.0));
     }
 
     #[test]

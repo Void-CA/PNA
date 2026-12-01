@@ -1,4 +1,5 @@
 use crate::domain::grades::model::{MaxScoreSource, ParsedGradebook};
+use crate::domain::grades::rules::evaluation_likely_not_applied;
 
 use super::context::{EvaluationContext, EvaluationSeries, clamp_pct, supported_weight_bases};
 use super::model::{
@@ -134,6 +135,7 @@ fn build_evaluation(
         max_score_source: series.max_score_source,
         evaluated_count: stats.n,
         coverage: stats.coverage,
+        all_zero: series_all_zero(series),
         mean_pct: stats.mean_pct,
         deficit_pct: stats.mean_pct.map(|mean| 100.0 - mean),
         concentration,
@@ -261,7 +263,7 @@ fn build_concentration(
     if stats.at_min >= 0.5 {
         notes.push(MetricNote::Floor);
     }
-    let all_zero = stats.n > 0 && stats.at_min >= 0.99;
+    let all_zero = series_all_zero(series);
     if all_zero {
         notes.push(MetricNote::AllZero);
     }
@@ -677,12 +679,12 @@ fn build_consistency(
 }
 
 fn series_all_zero(series: &EvaluationSeries) -> bool {
-    let values = series
+    let scores = series
         .pct
         .iter()
         .filter_map(|value| *value)
         .collect::<Vec<_>>();
-    !values.is_empty() && values.iter().all(|value| *value <= EPSILON)
+    evaluation_likely_not_applied(&scores, series.pct.len())
 }
 
 fn percentile_rank(sorted: &[f64], value: f64) -> f64 {

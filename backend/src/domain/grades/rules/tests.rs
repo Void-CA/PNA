@@ -40,6 +40,23 @@ fn partial_risk_uses_percentage_bands() {
 }
 
 #[test]
+fn all_zero_evaluation_is_likely_not_applied() {
+    assert!(evaluation_likely_not_applied(&[0.0, 0.0, 0.0, 0.0, 0.0], 5));
+    assert!(!evaluation_likely_not_applied(
+        &[0.0, 0.0, 4.0, 0.0, 0.0],
+        5
+    ));
+    assert!(
+        !evaluation_likely_not_applied(&[0.0, 0.0, 0.0, 0.0], 5),
+        "una columna incompleta no permite concluir que no se aplicó"
+    );
+    assert!(
+        !evaluation_likely_not_applied(&[0.0, 0.0], 2),
+        "un grupo demasiado pequeño no da evidencia suficiente"
+    );
+}
+
+#[test]
 fn course_outcome_uses_final_grade_not_partial_projection() {
     assert_eq!(
         course_status(Some(36.0), Some(72.0), 60.0, 100.0),
