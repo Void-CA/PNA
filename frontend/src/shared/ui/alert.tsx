@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 
 import { feedbackTone } from '@/shared/lib/feedback';
 import { cn } from '@/shared/lib/utils';
@@ -83,4 +83,84 @@ function Alert({
   );
 }
 
-export { Alert, alertVariants };
+export interface CollapsibleAlertProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>,
+    VariantProps<typeof alertVariants> {
+  title: React.ReactNode;
+  defaultOpen?: boolean;
+  compact?: boolean;
+}
+
+/**
+ * Aviso que arranca colapsado: el resumen queda visible y el detalle aparece
+ * solo cuando el usuario lo pide. Pensado para advertencias que no deben
+ * competir con el contenido principal.
+ */
+function CollapsibleAlert({
+  tone = 'warning',
+  title,
+  defaultOpen = false,
+  compact = false,
+  className,
+  children,
+  ...props
+}: CollapsibleAlertProps) {
+  const [open, setOpen] = React.useState(defaultOpen);
+  const contentId = React.useId();
+  const style = feedbackTone[tone ?? 'warning'];
+  const Icon = style.icon;
+
+  return (
+    <div
+      className={cn(alertVariants({ tone }), 'overflow-hidden p-0', className)}
+      {...props}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-controls={contentId}
+        className={cn(
+          'flex w-full items-start gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400/60',
+          compact && 'gap-2.5 px-3 py-2 text-xs',
+        )}
+      >
+        <Icon
+          size={compact ? 15 : 17}
+          className={cn('mt-0.5 shrink-0', style.iconClass)}
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              'block font-semibold text-slate-900',
+              compact && 'text-xs',
+            )}
+          >
+            {title}
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[11px] font-semibold text-slate-600">
+          {open ? 'Ocultar' : 'Ver detalle'}
+          <ChevronDown
+            size={14}
+            className={cn('transition-transform', open && 'rotate-180')}
+            aria-hidden
+          />
+        </span>
+      </button>
+      <div
+        id={contentId}
+        hidden={!open}
+        className={cn(
+          'px-4 pb-3 pl-10 text-slate-700',
+          compact && 'px-3 pb-2.5 pl-[2.125rem] text-xs',
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export { Alert, alertVariants, CollapsibleAlert };

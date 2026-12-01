@@ -150,7 +150,7 @@ function view(
     attendanceStudent: null,
     analytics: null,
     consistency: null,
-    stats: { applied: 0, total: 0, pending: 0, best: null, worst: null },
+    stats: { applied: 0, total: 0, recorded: 0, pending: 0, best: null, worst: null },
     risk: 'no_data',
     riskBasis: null,
     right: 'no_data',
@@ -294,14 +294,14 @@ describe('buildStudentInsightFeed', () => {
         student: partialStudent({ np: 80 }),
         hasGrades: true,
         hasAppliedEvaluations: true,
-        stats: { applied: 1, total: 2, pending: 1, best: null, worst: null },
+        stats: { applied: 2, total: 2, recorded: 1, pending: 1, best: null, worst: null },
       }),
       partial2: view(2, {
         partial: somePartial(),
         student: partialStudent({ np: 60 }),
         hasGrades: true,
         hasAppliedEvaluations: true,
-        stats: { applied: 1, total: 3, pending: 2, best: null, worst: null },
+        stats: { applied: 3, total: 3, recorded: 1, pending: 2, best: null, worst: null },
       }),
     });
 
@@ -393,7 +393,7 @@ describe('buildStudentInsightFeed', () => {
     });
 
     const item = feed.find((insight) => insight.id === 'situation');
-    expect(item?.title).toBe('Mínimo asegurado');
+    expect(item?.title).toBe('Mínimo alcanzado');
     expect(item?.tone).toBe('positive');
   });
 

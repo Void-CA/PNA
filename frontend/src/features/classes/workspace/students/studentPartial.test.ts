@@ -238,7 +238,7 @@ function classDetail(
 }
 
 describe('collectPartialStats', () => {
-  it('counts pending deliveries and keeps the best and worst applied scores', () => {
+  it('counts student deliveries and ignores evaluations the course has not applied', () => {
     const student = partialStudent({
       grades: [
         { status: 'numeric', value: 80 },
@@ -256,16 +256,44 @@ describe('collectPartialStats', () => {
         ],
       ),
       student,
-      false,
     );
 
     expect(stats.applied).toBe(2);
-    expect(stats.pending).toBe(2);
+    expect(stats.recorded).toBe(1);
+    expect(stats.pending).toBe(1);
+    expect(stats.recorded + stats.pending).toBe(stats.applied);
     expect(stats.best?.pct).toBe(80);
     expect(stats.worst?.pct).toBe(80);
   });
 
-  it('does not count an all-zero evaluation as pending when the partial is closed', () => {
+  it('counts labels and withdrawals as records, not pending deliveries', () => {
+    const student = partialStudent({
+      grades: [
+        { status: 'numeric', value: 80 },
+        { status: 'label', value: 'Aprobado' },
+        { status: 'withdrawn' },
+        { status: 'not_recorded' },
+      ],
+    });
+    const stats = collectPartialStats(
+      partial(
+        [student],
+        [
+          evaluation({ id: 'e1' }),
+          evaluation({ id: 'e2' }),
+          evaluation({ id: 'e3' }),
+          evaluation({ id: 'e4' }),
+        ],
+      ),
+      student,
+    );
+
+    expect(stats.applied).toBe(4);
+    expect(stats.recorded).toBe(3);
+    expect(stats.pending).toBe(1);
+  });
+
+  it('does not count an all-zero evaluation as pending when the course has not applied it', () => {
     const student = partialStudent();
     const stats = collectPartialStats(
       partial(
@@ -273,10 +301,10 @@ describe('collectPartialStats', () => {
         [evaluation({ id: 'e1', applied: false, all_zero: true })],
       ),
       student,
-      true,
     );
 
     expect(stats.applied).toBe(0);
+    expect(stats.recorded).toBe(0);
     expect(stats.pending).toBe(0);
   });
 });
@@ -434,6 +462,23 @@ describe('buildPartialComparison', () => {
     expect(npRow?.second.text).toBe('64 / 100');
     expect(npRow?.change?.text).toBe('-8');
 
+    expect(comparison.rows.map((row) => row.id)).toEqual([
+      'np',
+      'recorded',
+      'pending',
+      'risk',
+      'attendance',
+      'right',
+    ]);
+
+    const recordedRow = comparison.rows.find((row) => row.id === 'recorded');
+    expect(recordedRow?.first.text).toBe('1 de 1');
+    expect(recordedRow?.second.text).toBe('1 de 1');
+
+    const pendingRow = comparison.rows.find((row) => row.id === 'pending');
+    expect(pendingRow?.first.text).toBe('0');
+    expect(pendingRow?.second.text).toBe('0');
+
     const attendanceRow = comparison.rows.find(
       (row) => row.id === 'attendance',
     );
@@ -459,5 +504,18 @@ describe('buildPartialComparison', () => {
     expect(npRow?.second.text).toBe('—');
     expect(npRow?.second.hint).toBe('Sin importar');
     expect(npRow?.change).toBeNull();
+
+    const recordedRow = comparison.rows.find((row) => row.id === 'recorded');
+    expect(recordedRow?.second.text).toBe('—');
+    expect(recordedRow?.second.hint).toBe('Sin importar');
+
+    const attendanceRow = comparison.rows.find(
+      (row) => row.id === 'attendance',
+    );
+    expect(attendanceRow?.first.text).toBe('—');
+    expect(attendanceRow?.first.hint).toBe('Sin planilla');
+
+    const rightRow = comparison.rows.find((row) => row.id === 'right');
+    expect(rightRow?.first.hint).toBe('Sin planilla');
   });
 });

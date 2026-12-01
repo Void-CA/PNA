@@ -2,7 +2,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { studentPath } from '@/features/classes/lib/paths';
-import { Alert } from '@/shared/ui/alert';
+import { CollapsibleAlert } from '@/shared/ui/alert';
+import { EvaluationComponentDetail } from './EvaluationComponentDetail';
 import { EvaluationDistributionCard } from './EvaluationDistributionCard';
 import { EvaluationHeader } from './EvaluationHeader';
 import { EvaluationInsightCard } from './EvaluationInsightCard';
@@ -14,29 +15,43 @@ import { useEvaluationExport } from './useEvaluationExport';
 
 export function EvaluationPage() {
   const { evaluationId = '' } = useParams();
-  const { course, classId, selectedPartial } = useClassData();
+  const { course, classId, selectedPartial, detail } = useClassData();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const analytics =
+    selectedPartial === 1
+      ? (detail?.analytics?.partial1 ?? null)
+      : selectedPartial === 2
+        ? (detail?.analytics?.partial2 ?? null)
+        : null;
 
   const {
     ordinal,
     partial,
     evaluation,
-    rows,
-    average,
-    medianValue,
-    deviation,
-    delivery,
-    passRate,
     distribution,
-  } = useEvaluationData(course, selectedPartial, evaluationId);
+    rows,
+    histogram,
+    labelBreakdown,
+    validCount,
+    observedCount,
+    dataCoverage,
+    isComponent,
+  } = useEvaluationData(
+    course,
+    selectedPartial,
+    evaluationId,
+    analytics,
+  );
   const { exportCsv, exportPdf } = useEvaluationExport(
     course,
     ordinal,
     evaluation?.id ?? null,
+    distribution,
   );
 
-  if (!course || !partial || !evaluation) {
+  if (!course || !partial || !evaluation || !distribution) {
     return (
       <EvaluationNotFound
         onBack={() => navigate(`/classes/${classId}/evaluations`)}
@@ -52,49 +67,74 @@ export function EvaluationPage() {
         ordinal={ordinal}
         classId={classId}
         locationSearch={location.search}
+        role={distribution.role}
+        state={distribution.state}
+        maxConfidence={distribution.maxConfidence}
         onBack={() => navigate(`/classes/${classId}/evaluations?partial=${ordinal}`)}
         onExportCsv={exportCsv}
         onExportPdf={exportPdf}
       />
 
-      {!evaluation.applied && evaluation.all_zero && (
-        <Alert
-          tone="warning"
-          compact
-          className="mb-5"
-          title="Evaluación probablemente no realizada"
-        >
-          Todos los estudiantes tienen 0 en esta evaluación. Confirma si ya se
-          aplicó antes de interpretar el promedio, la distribución o el ranking.
-        </Alert>
-      )}
-
-      <EvaluationKpiGrid
-        average={average}
-        medianValue={medianValue}
-        delivery={delivery}
-        passRate={passRate}
-        deviation={deviation}
-      />
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <EvaluationDistributionCard
+      {isComponent ? (
+        <EvaluationComponentDetail
           distribution={distribution}
-          maxScore={evaluation.max_score}
+          histogram={histogram}
+          labelBreakdown={labelBreakdown}
         />
-        <EvaluationInsightCard
-          applied={evaluation.applied}
-          allZero={evaluation.all_zero}
-          passRate={passRate}
-        />
-      </div>
+      ) : (
+        <>
+          {distribution.state === 'all_zero' && (
+            <CollapsibleAlert
+              compact
+              className="mb-5"
+              title="Evaluación con todos los puntajes en 0"
+            >
+              Todos los resultados numéricos están en 0. Puede ser una
+              evaluación realizada con resultados 0, una evaluación no
+              realizada o una importación incompleta. Revisá la fuente antes
+              de interpretar el promedio, la distribución o el ranking.
+            </CollapsibleAlert>
+          )}
 
-      <EvaluationRankingTable
-        rows={rows}
-        onOpen={(carnet) =>
-          navigate(studentPath(classId, carnet, { partial: ordinal }))
-        }
-      />
+          <EvaluationKpiGrid
+            meanPct={distribution.meanPct}
+            medianPct={distribution.medianPct}
+            deviationPct={distribution.deviationPct}
+            validCount={validCount}
+            observedCount={observedCount}
+            dataCoverage={dataCoverage}
+          />
+
+          <div className="grid gap-5 xl:grid-cols-3">
+            <EvaluationDistributionCard
+              distribution={histogram}
+              maxScore={distribution.maxScore}
+              state={distribution.state}
+              maxConfidence={distribution.maxConfidence}
+              diagnostics={distribution.diagnostics}
+            />
+            <EvaluationInsightCard
+              state={distribution.state}
+              meanPct={distribution.meanPct}
+              medianPct={distribution.medianPct}
+              deviationPct={distribution.deviationPct}
+              validCount={validCount}
+              observedCount={observedCount}
+              dataCoverage={dataCoverage}
+              anomalyCount={distribution.diagnostics.anomalyCount}
+            />
+          </div>
+
+          <EvaluationRankingTable
+            rows={rows}
+            state={distribution.state}
+            maxConfidence={distribution.maxConfidence}
+            onOpen={(carnet) =>
+              navigate(studentPath(classId, carnet, { partial: ordinal }))
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

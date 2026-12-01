@@ -100,9 +100,9 @@ export function buildStudentSituation(
         kind: 'projection',
         tone: 'assured',
         title: 'Proyección al cierre',
-        headline: 'Mínimo asegurado',
+        headline: 'Mínimo alcanzado',
         detail:
-          'Ya suma los 139 puntos necesarios entre ambos parciales; no depende de lo que quede por evaluar.',
+          'La aprobación ya no depende de lo que quede por evaluar.',
       };
     }
 

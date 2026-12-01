@@ -7,7 +7,7 @@ import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { partialLabel } from '@/features/classes/lib/format';
 
 export function EvaluationsPage() {
-  const { course, classId, selectedPartial, setSelectedPartial, detail } =
+  const { course, classId, selectedPartial, setSelectedPartial } =
     useClassData();
   const navigate = useNavigate();
   if (!course) return null;
@@ -42,15 +42,10 @@ export function EvaluationsPage() {
   }
 
   const partial = selectedPartial === 1 ? course.partial1 : course.partial2;
-  const analytics =
-    selectedPartial === 1
-      ? (detail?.analytics?.partial1 ?? null)
-      : (detail?.analytics?.partial2 ?? null);
 
   return (
     <EvaluationsPanel
       partial={partial}
-      analytics={analytics}
       onSelect={(evaluation) =>
         navigate(
           `/classes/${classId}/evaluations/${encodeURIComponent(evaluation.id)}?partial=${selectedPartial}`,

@@ -3,51 +3,77 @@ import autoTable from 'jspdf-autotable';
 
 import { saveCsv, savePdf, safeName } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
-import { median, stdDev } from '@/shared/lib/metrics';
 
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type {
+  DistributionState,
+  EvaluationDistribution,
+  MaxConfidence,
+} from '@/features/classes/lib/evaluationDistribution';
 import {
   classTitle,
-  gradeValueScore,
-  gradeValueText,
   partialLabel,
 } from '@/features/classes/lib/format';
 
 import { addFooter, baseName, metadataLine } from '../export/helpers';
+import { buildRows, type EvaluationRow } from './evaluationData';
+
+function rowStatus(
+  row: EvaluationRow,
+  maxConfidence: MaxConfidence,
+  state: DistributionState,
+): string {
+  if (row.state === 'withdrawn') return 'Retirado';
+  if (row.state === 'absent') return 'No presentado';
+  if (row.state === 'label') return 'Etiqueta';
+  if (row.state === 'not_recorded') return 'Sin nota';
+  if (maxConfidence === 'unknown') return 'Sin máximo';
+  if (row.anomaly) return 'Fuera de rango';
+  if (row.pct === null) return 'Sin nota';
+  if (state === 'all_zero') return 'Sin comparación';
+  if (state === 'single_value') return 'Valor único';
+  if (state === 'insufficient') return 'Muestra insuficiente';
+  return row.aboveAverage ? '≥ promedio' : '< promedio';
+}
 
 export async function exportEvaluationCsv(
   course: CourseAnalysis,
   ordinal: 1 | 2,
   evaluationId: string,
+  distribution: EvaluationDistribution | null,
 ): Promise<boolean> {
   const partial = ordinal === 1 ? course.partial1 : course.partial2;
   const evaluation = partial?.evaluations.find((item) => item.id === evaluationId);
-  if (!partial || !evaluation) return false;
+  if (
+    !partial ||
+    !evaluation ||
+    !distribution ||
+    distribution.role === 'component'
+  ) {
+    return false;
+  }
 
-  const rows: unknown[][] = [
-    ['Carnet', 'Nombre', 'Nota', '% del máximo', 'vs promedio'],
-    ...partial.students.map((student) => {
-      const grade = student.grades[evaluation.position];
-      const score = gradeValueScore(grade);
-      const max = evaluation.max_score ?? 100;
-      const pct = score !== null && max > 0 ? (score / max) * 100 : null;
-      return [
-        student.carnet,
-        student.name,
-        gradeValueText(grade),
-        pct === null ? '' : fmtNumber(pct, 1),
-        pct === null || evaluation.average === null
-          ? ''
-          : pct >= ((evaluation.average / max) * 100)
-            ? '≥ promedio'
-            : '< promedio',
-      ];
-    }),
+  const rows = buildRows(partial, evaluation, distribution);
+  const maxHeader =
+    distribution.maxScore === null
+      ? '% del máximo (—)'
+      : `% del máximo (${fmtScore(distribution.maxScore)}${
+          distribution.maxConfidence === 'inferred' ? ' *' : ''
+        })`;
+  const body: unknown[][] = [
+    ['Carnet', 'Nombre', 'Nota', maxHeader, 'Estado'],
+    ...rows.map((row) => [
+      row.carnet,
+      row.name,
+      row.text,
+      row.pct === null ? '' : fmtNumber(row.pct, 1),
+      rowStatus(row, distribution.maxConfidence, distribution.state),
+    ]),
   ];
 
   return saveCsv(
     `${baseName(course)}_parcial${ordinal}_${safeName(evaluation.name)}.csv`,
-    rows,
+    body,
   );
 }
 
@@ -55,11 +81,20 @@ export async function exportEvaluationPdf(
   course: CourseAnalysis,
   ordinal: 1 | 2,
   evaluationId: string,
+  distribution: EvaluationDistribution | null,
 ): Promise<boolean> {
   const partial = ordinal === 1 ? course.partial1 : course.partial2;
   const evaluation = partial?.evaluations.find((item) => item.id === evaluationId);
-  if (!partial || !evaluation) return false;
+  if (
+    !partial ||
+    !evaluation ||
+    !distribution ||
+    distribution.role === 'component'
+  ) {
+    return false;
+  }
 
+  const rows = buildRows(partial, evaluation, distribution);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   doc.setFontSize(17);
   doc.text(`Evaluación — ${evaluation.name}`, 40, 42);
@@ -72,62 +107,74 @@ export async function exportEvaluationPdf(
   );
   doc.setTextColor(30);
 
-  const rows = partial.students
-    .map((student) => {
-      const grade = student.grades[evaluation.position];
-      const score = gradeValueScore(grade);
-      const max = evaluation.max_score ?? 100;
-      return {
-        student,
-        grade,
-        score,
-        pct: score !== null && max > 0 ? (score / max) * 100 : null,
-      };
-    })
-    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
-
-  const scores = rows
-    .map((row) => row.pct)
-    .filter((value): value is number => value !== null);
-  const passRate = scores.length
-    ? (scores.filter((value) => value >= 60).length / scores.length) * 100
-    : null;
+  const dataCoverage =
+    distribution.diagnostics.observedCount > 0
+      ? (distribution.diagnostics.validCount /
+          distribution.diagnostics.observedCount) *
+        100
+      : null;
+  const maxLabel =
+    distribution.maxScore === null
+      ? '—'
+      : `${fmtScore(distribution.maxScore)}${
+          distribution.maxConfidence === 'inferred' ? ' *' : ''
+        }`;
 
   autoTable(doc, {
     startY: 78,
     head: [['Indicador', 'Valor']],
     body: [
-      ['Promedio', fmtNumber(evaluation.average, 2)],
-      ['Mediana', fmtNumber(median(scores), 2)],
-      ['Desviación estándar', fmtNumber(stdDev(scores), 2)],
-      ['Máximo posible', fmtScore(evaluation.max_score)],
-      ['Entregas', `${evaluation.evaluated_count} de ${partial.students.length}`],
-      ['Tasa de aprobación (≥60%)', fmtPercent(passRate, 1)],
+      ['Promedio (% del máximo)', fmtPercent(distribution.meanPct, 2)],
+      ['Mediana (% del máximo)', fmtPercent(distribution.medianPct, 2)],
+      ['Desviación (pp)', fmtNumber(distribution.deviationPct, 1)],
+      [
+        'Notas válidas',
+        `${distribution.diagnostics.validCount} de ${distribution.diagnostics.observedCount}`,
+      ],
+      ['Cobertura de datos', fmtPercent(dataCoverage, 0)],
+      ['Máximo posible', maxLabel],
+      ['Etiquetas', fmtNumber(distribution.diagnostics.labelCount, 0)],
+      ['Retirados (RM)', fmtNumber(distribution.diagnostics.withdrawnCount, 0)],
+      ['Sin nota', fmtNumber(distribution.diagnostics.missingCount, 0)],
+      ['Fuera de rango', fmtNumber(distribution.diagnostics.anomalyCount, 0)],
     ],
     styles: { fontSize: 9, cellPadding: 5 },
     headStyles: { fillColor: [79, 70, 229], textColor: 255 },
     margin: { left: 40, right: 40 },
   });
 
-  const y = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 200;
+  const y =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? 200;
 
   autoTable(doc, {
     startY: y + 18,
-    head: [['Estudiante', 'Nota', '%', 'vs promedio']],
+    head: [['Estudiante', 'Nota', '%', 'Estado']],
     body: rows.map((row) => [
-      `${row.student.name}\n${row.student.carnet}`,
-      gradeValueText(row.grade),
+      `${row.name}\n${row.carnet}`,
+      row.text,
       row.pct === null ? '—' : fmtPercent(row.pct, 1),
-      row.pct === null || evaluation.average === null
-        ? '—'
-        : row.pct >= ((evaluation.average / (evaluation.max_score ?? 100)) * 100)
-          ? '≥ promedio'
-          : '< promedio',
+      rowStatus(row, distribution.maxConfidence, distribution.state),
     ]),
     styles: { fontSize: 8, cellPadding: 4 },
     headStyles: { fillColor: [13, 148, 136], textColor: 255 },
     margin: { left: 40, right: 40 },
   });
+
+  const tableY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? y + 18;
+  doc.setFontSize(7);
+  doc.setTextColor(120);
+  doc.text(
+    `${
+      distribution.maxConfidence === 'inferred'
+        ? '* Máximo inferido del mejor puntaje observado. '
+        : ''
+    }La cobertura de datos no es cobertura del grupo.`,
+    40,
+    tableY + 12,
+  );
 
   addFooter(doc);
   return savePdf(

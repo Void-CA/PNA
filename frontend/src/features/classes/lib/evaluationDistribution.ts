@@ -24,7 +24,6 @@ export const CANONICAL_BIN_WIDTH = 10;
 const EPSILON = 1e-9;
 
 export type DistributionState =
-  | 'component'
   | 'no_numeric_data'
   | 'all_zero'
   | 'max_unknown'
@@ -212,7 +211,6 @@ function buildOne(
     (coverage === null || coverage >= thresholds.minCoverage);
 
   const state = classifyState({
-    role,
     numericCount,
     allZero,
     allEqual,
@@ -223,8 +221,7 @@ function buildOne(
     concentrationShare: thresholds.concentrationShare,
   });
 
-  const showHistogram =
-    state === 'valid' || state === 'concentrated' || state === 'component';
+  const showHistogram = state === 'valid' || state === 'concentrated';
 
   return {
     id: evaluation.id,
@@ -264,7 +261,6 @@ function buildOne(
 }
 
 interface ClassifyInput {
-  role: EvaluationRole;
   numericCount: number;
   allZero: boolean;
   allEqual: boolean;
@@ -276,7 +272,6 @@ interface ClassifyInput {
 }
 
 function classifyState(input: ClassifyInput): DistributionState {
-  if (input.role === 'component') return 'component';
   if (input.numericCount === 0) return 'no_numeric_data';
   if (input.allZero) return 'all_zero';
   if (input.allEqual) return 'single_value';

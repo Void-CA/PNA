@@ -2,7 +2,7 @@ import { ArrowUpDown, ClipboardList, Maximize2 } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Alert } from '@/shared/ui/alert';
+import { CollapsibleAlert } from '@/shared/ui/alert';
 import { Card, CardContent } from '@/shared/ui/card';
 import {
   Table,
@@ -13,22 +13,16 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
-import type {
-  EvaluationSummary,
-  PartialAnalysis,
-} from '@/features/classes/contracts/gradebook';
-import type { PartialEvaluationAnalytics } from '@/features/classes/contracts/analytics';
+import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import { buildEvaluationDistributions } from '@/features/classes/lib/evaluationDistribution';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;
-  analytics: PartialEvaluationAnalytics | null;
   onSelect: (evaluation: EvaluationSummary) => void;
 }
 
 export function EvaluationsPanel({
   partial,
-  analytics,
   onSelect,
 }: EvaluationsPanelProps) {
   if (!partial) {
@@ -49,27 +43,14 @@ export function EvaluationsPanel({
     );
   }
 
-  const roles = new Map(
-    (analytics?.evaluations ?? []).map((evaluation) => [
-      evaluation.id,
-      evaluation.role,
-    ]),
-  );
-  const isComponent = (evaluation: EvaluationSummary) =>
-    roles.get(evaluation.id) === 'component';
-
-  const distributions = buildEvaluationDistributions(partial, {
-    roleByEvaluationId: roles,
-  });
+  const distributions = buildEvaluationDistributions(partial);
   const distributionById = new Map(
     distributions.map((distribution) => [distribution.id, distribution]),
   );
 
-  const applied = partial.evaluations.filter(
-    (evaluation) => evaluation.applied && !isComponent(evaluation),
-  );
+  const applied = partial.evaluations.filter((evaluation) => evaluation.applied);
   const allZero = partial.evaluations.filter(
-    (evaluation) => evaluation.all_zero && !isComponent(evaluation),
+    (evaluation) => evaluation.all_zero,
   );
   const average = applied.length
     ? applied.reduce(
@@ -102,17 +83,20 @@ export function EvaluationsPanel({
       </div>
 
       {allZero.length > 0 && (
-        <Alert
-          tone="warning"
+        <CollapsibleAlert
           compact
-          title="Evaluaciones con todos los puntajes en 0"
+          title={
+            allZero.length === 1
+              ? 'Una evaluación tiene todos los puntajes en 0'
+              : `${allZero.length} evaluaciones tienen todos los puntajes en 0`
+          }
         >
           {allZero.map((evaluation) => evaluation.name).join(', ')}: todos los
           estudiantes tienen 0. Puede ser una evaluación realizada con
           resultados 0, una evaluación no realizada o una importación
           incompleta. Revisá la fuente antes de interpretar sus promedios o
           incluirla en el avance.
-        </Alert>
+        </CollapsibleAlert>
       )}
 
       <div className="space-y-2">
@@ -132,7 +116,6 @@ export function EvaluationsPanel({
             </TableHeader>
             <TableBody>
               {orderedEvaluations.map((evaluation) => {
-                const component = isComponent(evaluation);
                 const diagnostics = distributionById.get(
                   evaluation.id,
                 )?.diagnostics;
@@ -196,9 +179,7 @@ export function EvaluationsPanel({
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {component ? (
-                        <Badge variant="info">Componente</Badge>
-                      ) : evaluation.applied ? (
+                      {evaluation.applied ? (
                         <Badge variant="success">Aplicada</Badge>
                       ) : evaluation.all_zero ? (
                         <Badge

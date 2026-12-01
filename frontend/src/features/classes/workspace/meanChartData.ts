@@ -29,7 +29,12 @@ export function buildMeanChartData(
   rows: EvaluationDistribution[],
   options: { provisional?: boolean } = {},
 ): MeanChartDatum[] {
-  const chartable = rows.filter(isMeanChartable);
+  const chartable = rows
+    .filter(isMeanChartable)
+    .sort(
+      (left, right) =>
+        Number(left.kind === 'exam') - Number(right.kind === 'exam'),
+    );
   const labels = compactEvaluationLabels(
     chartable.map((row) => row.name),
   );

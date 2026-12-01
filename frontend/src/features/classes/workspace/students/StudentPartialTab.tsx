@@ -110,7 +110,7 @@ export function StudentPartialTab({
               compact
               classId={classId}
               ordinal={ordinal}
-              title={`Sin asistencia · ${label}`}
+              title={`Sin planilla · ${label}`}
               description={attendanceDescription(view)}
             />
           )}

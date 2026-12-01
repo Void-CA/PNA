@@ -1,14 +1,30 @@
 import { useMemo } from 'react';
 
-import { mean, median, stdDev } from '@/shared/lib/metrics';
+import type { PartialEvaluationAnalytics } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
-import { buildDistribution, buildRows } from './evaluationData';
+import {
+  buildEvaluationDistributions,
+  type EvaluationDistribution,
+} from '@/features/classes/lib/evaluationDistribution';
+
+import { buildRows } from './evaluationData';
+
+export interface EvaluationHistogramBin {
+  label: string;
+  count: number;
+}
+
+export interface EvaluationLabelCount {
+  label: string;
+  count: number;
+}
 
 export function useEvaluationData(
   course: CourseAnalysis | null,
   selectedPartial: PartialSelection,
   evaluationId: string,
+  analytics: PartialEvaluationAnalytics | null,
 ) {
   const ordinal: 1 | 2 = selectedPartial === 2 ? 2 : 1;
   const partial = course
@@ -21,36 +37,89 @@ export function useEvaluationData(
       (item) => item.id === decodeURIComponent(evaluationId),
     ) ?? null;
 
+  const roles = useMemo(
+    () =>
+      new Map(
+        (analytics?.evaluations ?? []).map((item) => [
+          item.id,
+          item.role,
+        ]),
+      ),
+    [analytics],
+  );
+
+  const distributions = useMemo(
+    () =>
+      partial
+        ? buildEvaluationDistributions(partial, {
+            roleByEvaluationId: roles,
+          })
+        : [],
+    [partial, roles],
+  );
+
+  const distribution = useMemo(
+    () =>
+      evaluation
+        ? (distributions.find((item) => item.id === evaluation.id) ?? null)
+        : null,
+    [distributions, evaluation],
+  );
+
   const rows = useMemo(
-    () => (partial && evaluation ? buildRows(partial, evaluation) : []),
-    [partial, evaluation],
+    () =>
+      partial && evaluation && distribution
+        ? buildRows(partial, evaluation, distribution)
+        : [],
+    [partial, evaluation, distribution],
   );
-  const scores = useMemo(
-    () => rows.map((row) => row.pct).filter((value): value is number => value !== null),
-    [rows],
+
+  const histogram: EvaluationHistogramBin[] = useMemo(
+    () =>
+      distribution?.bins10
+        ? distribution.bins10.map((count, index) => ({
+            label: `${index * 10}-${index === 9 ? 100 : (index + 1) * 10}%`,
+            count,
+          }))
+        : [],
+    [distribution],
   );
-  const average = evaluation?.average ?? mean(scores);
-  const medianValue = median(scores);
-  const deviation = stdDev(scores);
-  const delivery =
-    evaluation && partial
-      ? (evaluation.evaluated_count / Math.max(1, partial.students.length)) * 100
-      : null;
-  const passRate = scores.length
-    ? (scores.filter((value) => value >= 60).length / scores.length) * 100
-    : null;
-  const distribution = useMemo(() => buildDistribution(scores), [scores]);
+
+  const labelBreakdown: EvaluationLabelCount[] = useMemo(() => {
+    if (!partial || !evaluation) return [];
+
+    const counts = new Map<string, number>();
+    for (const student of partial.students) {
+      const grade = student.grades[evaluation.position];
+      if (grade?.status === 'label' && grade.value.trim()) {
+        counts.set(grade.value, (counts.get(grade.value) ?? 0) + 1);
+      }
+    }
+
+    return [...counts.entries()]
+      .map(([label, count]) => ({ label, count }))
+      .sort((left, right) => right.count - left.count);
+  }, [partial, evaluation]);
+
+  const validCount = distribution?.diagnostics.validCount ?? 0;
+  const observedCount =
+    distribution?.diagnostics.observedCount ?? partial?.students.length ?? 0;
+  const dataCoverage =
+    observedCount > 0 ? (validCount / observedCount) * 100 : null;
 
   return {
     ordinal,
     partial,
     evaluation,
-    rows,
-    average,
-    medianValue,
-    deviation,
-    delivery,
-    passRate,
     distribution,
+    rows,
+    histogram,
+    labelBreakdown,
+    validCount,
+    observedCount,
+    dataCoverage,
+    isComponent: distribution?.role === 'component',
   };
 }
+
+export type { EvaluationDistribution };

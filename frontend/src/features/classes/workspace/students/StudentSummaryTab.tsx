@@ -6,7 +6,7 @@ export function StudentSummaryTab({ data }: { data: StudentPageData }) {
   return (
     <>
       <StudentSituationCard data={data} projection={data.projection} />
-      <StudentComparisonCard data={data} />
+      {data.comparison.hasAnyData && <StudentComparisonCard data={data} />}
     </>
   );
 }

@@ -2,11 +2,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import { PASSING_SCORE } from '@/features/classes/lib/risk';
-import type {
-  ProjectionStatus,
-  StudentProjection,
-} from '@/features/classes/contracts/analytics';
-import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
+import type { StudentProjection } from '@/features/classes/contracts/analytics';
 import { buildStudentSituation } from './studentSituation';
 import type { StudentPageData } from './useStudentPageData';
 
@@ -30,8 +26,6 @@ export function StudentSituationCard({
 }) {
   const situation = buildStudentSituation(data.student, projection);
   const definitive = situation.kind === 'definitive';
-  const projectionStatus: ProjectionStatus | null =
-    projection?.status ?? (definitive ? 'definitive' : null);
 
   return (
     <Card>
@@ -48,9 +42,6 @@ export function StudentSituationCard({
           <span className="text-2xl font-black text-slate-900">
             {situation.headline}
           </span>
-          {projectionStatus && (
-            <ProjectionStatusBadge status={projectionStatus} />
-          )}
         </div>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           {situation.detail}

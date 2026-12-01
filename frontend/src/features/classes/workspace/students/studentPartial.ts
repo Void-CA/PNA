@@ -30,6 +30,9 @@ export type PartialOrdinal = 1 | 2;
 export interface PartialEvaluationStats {
   applied: number;
   total: number;
+  /** Evaluaciones aplicadas con algún registro de este estudiante. */
+  recorded: number;
+  /** Evaluaciones aplicadas sin registro de este estudiante. */
   pending: number;
   best: { id: string; name: string; pct: number } | null;
   worst: { id: string; name: string; pct: number } | null;
@@ -81,21 +84,22 @@ export interface StudentComparison {
 }
 
 /**
- * Cuenta las evaluaciones aplicadas y las entregas que todavía no tienen
- * una nota utilizable para este estudiante.
+ * Separa lo que hizo el curso de lo que entregó este estudiante.
  *
- * Una evaluación con todos los puntajes en cero y el parcial abierto se trata
- * como entrega pendiente, igual que en las tarjetas de notas.
+ * `applied` cuenta las evaluaciones que el curso puso en juego; `recorded` y
+ * `pending` miran solo las notas del estudiante dentro de esas evaluaciones.
+ * Una evaluación que el curso todavía no aplicó no es una entrega pendiente
+ * del estudiante.
  */
 export function collectPartialStats(
   partial: PartialAnalysis | null,
   student: StudentPartialSummary | null,
-  closed: boolean,
 ): PartialEvaluationStats {
   const total = partial?.evaluations.length ?? 0;
   const empty: PartialEvaluationStats = {
     applied: 0,
     total,
+    recorded: 0,
     pending: 0,
     best: null,
     worst: null,
@@ -103,23 +107,24 @@ export function collectPartialStats(
   if (!partial || !student) return empty;
 
   let applied = 0;
+  let recorded = 0;
   let pending = 0;
   let best: PartialEvaluationStats['best'] = null;
   let worst: PartialEvaluationStats['worst'] = null;
 
   partial.evaluations.forEach((evaluation, index) => {
-    if (!evaluation.applied) {
-      if (evaluation.all_zero && !closed) pending += 1;
-      return;
-    }
+    if (!evaluation.applied) return;
 
     applied += 1;
     const grade = student.grades[index];
-    const score = gradeValueScore(grade);
-    if (score === null) {
-      if (!grade || grade.status === 'not_recorded') pending += 1;
+    if (!grade || grade.status === 'not_recorded') {
+      pending += 1;
       return;
     }
+
+    recorded += 1;
+    const score = gradeValueScore(grade);
+    if (score === null) return;
 
     const max = evaluation.max_score ?? gradeValueMax(grade) ?? 100;
     const denominator = max > 0 ? max : 100;
@@ -129,7 +134,7 @@ export function collectPartialStats(
     if (!worst || pct < worst.pct) worst = item;
   });
 
-  return { applied, total, pending, best, worst };
+  return { applied, total, recorded, pending, best, worst };
 }
 
 export function buildPartialView(
@@ -150,7 +155,6 @@ export function buildPartialView(
     null;
   const consistency =
     analytics?.consistency.find((item) => item.carnet === carnet) ?? null;
-  const closed = info?.status === 'closed';
   const expectedTotal = info?.expected_total ?? partial?.class.declared_total ?? 100;
   const risk =
     ordinal === 2 && courseStudent?.final_grade !== null
@@ -178,7 +182,7 @@ export function buildPartialView(
     attendanceStudent,
     analytics,
     consistency,
-    stats: collectPartialStats(partial, student, closed),
+    stats: collectPartialStats(partial, student),
     risk,
     riskBasis,
     right: attendanceStudent?.right ?? 'no_data',
@@ -220,40 +224,37 @@ function npCell(view: StudentPartialView): ComparisonCell {
   };
 }
 
-function statusCell(view: StudentPartialView): ComparisonCell {
+function recordedCell(view: StudentPartialView): ComparisonCell {
   if (!view.partial) {
     return {
       text: '—',
-      hint: view.attendance ? 'Solo asistencia' : 'Sin notas',
+      hint: view.attendance ? 'Solo asistencia' : 'Sin importar',
       tone: 'muted',
     };
   }
-  if (!view.info) {
-    return { text: '—', hint: 'Vista rápida', tone: 'muted' };
+  if (!view.student) {
+    return { text: '—', hint: 'Sin registro', tone: 'muted' };
   }
-  if (view.info.status === 'closed') {
-    return {
-      text:
-        view.info.status_reason === 'exam' ? 'Cerrado por examen' : 'Cerrado',
-      tone: 'positive',
-    };
-  }
-  return { text: 'En curso', tone: 'warning' };
-}
-
-function appliedCell(view: StudentPartialView): ComparisonCell {
-  if (!view.partial || !view.student) {
-    return { text: '—', hint: 'Sin notas', tone: 'muted' };
+  if (view.stats.applied === 0) {
+    return { text: '—', hint: 'Sin evaluaciones aplicadas', tone: 'muted' };
   }
   return {
-    text: `${view.stats.applied} de ${view.stats.total}`,
-    hint: view.stats.total === 0 ? 'Sin evaluaciones' : undefined,
+    text: `${view.stats.recorded} de ${view.stats.applied}`,
+    hint: view.stats.recorded === 0 ? 'Sin registros' : undefined,
+    tone: view.stats.recorded === 0 ? 'warning' : undefined,
   };
 }
 
 function pendingCell(view: StudentPartialView): ComparisonCell {
-  if (!view.partial || !view.student) {
-    return { text: '—', tone: 'muted' };
+  if (!view.partial) {
+    return {
+      text: '—',
+      hint: view.attendance ? 'Solo asistencia' : 'Sin importar',
+      tone: 'muted',
+    };
+  }
+  if (!view.student) {
+    return { text: '—', hint: 'Sin registro', tone: 'muted' };
   }
   return {
     text: String(view.stats.pending),
@@ -280,12 +281,11 @@ function riskCell(view: StudentPartialView): ComparisonCell {
 }
 
 function attendanceCell(view: StudentPartialView): ComparisonCell {
-  if (!view.attendance || !view.attendanceStudent) {
-    return {
-      text: '—',
-      hint: view.attendance ? 'Sin registro' : 'Sin asistencia',
-      tone: 'muted',
-    };
+  if (!view.attendance) {
+    return { text: '—', hint: 'Sin planilla', tone: 'muted' };
+  }
+  if (!view.attendanceStudent) {
+    return { text: '—', hint: 'Sin registro', tone: 'muted' };
   }
   return {
     text: fmtPercent(view.attendanceStudent.pct, 1),
@@ -294,8 +294,11 @@ function attendanceCell(view: StudentPartialView): ComparisonCell {
 }
 
 function rightCell(view: StudentPartialView): ComparisonCell {
-  if (!view.attendance || !view.attendanceStudent) {
-    return { text: '—', tone: 'muted' };
+  if (!view.attendance) {
+    return { text: '—', hint: 'Sin planilla', tone: 'muted' };
+  }
+  if (!view.attendanceStudent) {
+    return { text: '—', hint: 'Sin registro', tone: 'muted' };
   }
   return {
     text: attendanceRightShortLabel(view.right),
@@ -306,13 +309,6 @@ function rightCell(view: StudentPartialView): ComparisonCell {
           ? 'negative'
           : 'muted',
   };
-}
-
-function percentileCell(view: StudentPartialView): ComparisonCell {
-  if (!view.student || view.student.percentile === null) {
-    return { text: '—', tone: 'muted' };
-  }
-  return { text: `P${Math.round(view.student.percentile)}` };
 }
 
 function npChange(
@@ -399,17 +395,10 @@ export function buildPartialComparison(
         change: npChange(first, second),
       },
       {
-        id: 'status',
-        label: 'Estado',
-        first: statusCell(first),
-        second: statusCell(second),
-        change: null,
-      },
-      {
-        id: 'applied',
-        label: 'Evaluaciones aplicadas',
-        first: appliedCell(first),
-        second: appliedCell(second),
+        id: 'recorded',
+        label: 'Entregas registradas',
+        first: recordedCell(first),
+        second: recordedCell(second),
         change: null,
       },
       {
@@ -438,13 +427,6 @@ export function buildPartialComparison(
         label: 'Derecho a examen',
         first: rightCell(first),
         second: rightCell(second),
-        change: null,
-      },
-      {
-        id: 'percentile',
-        label: 'Percentil del parcial',
-        first: percentileCell(first),
-        second: percentileCell(second),
         change: null,
       },
     ],

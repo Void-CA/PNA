@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, Info } from 'lucide-react';
 
+import { CollapsibleAlert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
@@ -107,9 +108,9 @@ export function ProjectionTable({
       <CardHeader>
         <CardTitle>Proyección al cierre del segundo parcial</CardTitle>
         <p className="text-xs text-slate-500">
-          Necesita = puntos que faltan para llegar a 139 entre ambos parciales.
-          Quedan = puntos que el estudiante todavía puede ganar. Exigencia =
-          necesidad sobre puntos restantes.{' '}
+          Necesita = puntos que faltan para alcanzar la nota mínima de
+          aprobación. Quedan = puntos que el estudiante todavía puede ganar.
+          Exigencia = necesidad sobre puntos restantes.{' '}
           {advanced
             ? 'Percentil = posición del NP2 requerido en la distribución del segundo parcial; solo se calcula si el parcial está completo.'
             : 'Activa «Análisis avanzado» para ver la nota final y el percentil requerido.'}{' '}
@@ -122,11 +123,18 @@ export function ProjectionTable({
           likelyNotApplied={likelyNotApplied}
         />
         {likelyNotApplied > 0 && (
-          <div className="border-b border-amber-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900">
-            {likelyNotApplied === 1
-              ? 'Una evaluación tiene todos los puntajes en 0 y se trata como pendiente, no como puntos perdidos.'
-              : `${likelyNotApplied} evaluaciones tienen todos los puntajes en 0 y se tratan como pendientes, no como puntos perdidos.`}
-          </div>
+          <CollapsibleAlert
+            compact
+            className="rounded-none border-x-0 border-t-0 shadow-none"
+            title={
+              likelyNotApplied === 1
+                ? 'Una evaluación con todos los puntajes en 0 se trata como pendiente'
+                : `${likelyNotApplied} evaluaciones con todos los puntajes en 0 se tratan como pendientes`
+            }
+          >
+            No se cuentan como puntos perdidos; la proyección las considera
+            pendientes. Revisá la fuente si esperabas que estuvieran aplicadas.
+          </CollapsibleAlert>
         )}
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-2 text-[11px] text-slate-500">
           <span>Imposible {counts.impossible}</span>
@@ -289,14 +297,15 @@ export function ProjectionTable({
           </Table>
         </div>
         <p className="px-4 py-3 text-[11px] text-slate-500">
-          Asegurado: ya suma los 139 puntos. Asequible: falta menos de 1 punto o
-          necesita hasta la mitad de los puntos que quedan. Condicional: necesita
-          más de la mitad y hasta tres cuartos. Riesgoso: necesita más de tres
-          cuartos, pero todavía puede alcanzar. Imposible: ni siquiera ganando
-          todos los puntos restantes llega a 139. La exigencia se calcula sobre
-          los puntos que aún puede ganar. Abre la ficha de un estudiante para ver
-          los escenarios de cierre. El resultado es definitivo solo cuando ambos
-          parciales tienen examen registrado.
+          Asegurado: ya alcanzó la nota mínima de aprobación. Asequible: falta
+          menos de 1 punto o necesita hasta la mitad de los puntos que quedan.
+          Condicional: necesita más de la mitad y hasta tres cuartos. Riesgoso:
+          necesita más de tres cuartos, pero todavía puede alcanzar. Imposible:
+          ni siquiera ganando todos los puntos restantes alcanza la nota mínima
+          de aprobación. La exigencia se calcula sobre los puntos que aún puede
+          ganar. Abre la ficha de un estudiante para ver los escenarios de
+          cierre. El resultado es definitivo solo cuando ambos parciales tienen
+          examen registrado.
         </p>
       </CardContent>
     </Card>

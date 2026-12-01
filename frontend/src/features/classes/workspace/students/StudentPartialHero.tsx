@@ -82,11 +82,13 @@ export function StudentPartialHero({
           ? (view.student.np / view.expectedTotal) * 100
           : null))
       : null;
-  const evaluationsValue =
-    view.stats.total === 0 ? '—' : `${view.stats.applied}/${view.stats.total}`;
-  const evaluationsHint =
-    view.stats.total === 0
-      ? 'sin evaluaciones'
+  const deliveriesValue =
+    view.stats.applied === 0
+      ? '—'
+      : `${view.stats.recorded}/${view.stats.applied}`;
+  const deliveriesHint =
+    view.stats.applied === 0
+      ? 'sin evaluaciones aplicadas'
       : view.stats.pending > 0
         ? `${view.stats.pending} pendiente${view.stats.pending === 1 ? '' : 's'}`
         : 'sin pendientes';
@@ -166,9 +168,9 @@ export function StudentPartialHero({
               hint="pts"
             />
             <HeroMetric
-              label="Evaluaciones"
-              value={evaluationsValue}
-              hint={evaluationsHint}
+              label="Entregas"
+              value={deliveriesValue}
+              hint={deliveriesHint}
             />
           </div>
         </div>

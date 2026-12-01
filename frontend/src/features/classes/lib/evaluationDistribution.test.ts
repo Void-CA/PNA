@@ -329,8 +329,8 @@ describe('evaluation distribution contract', () => {
     });
   });
 
-  describe('components, labels and withdrawn', () => {
-    it('classifies CEC as component and keeps it out of the instrument state', () => {
+  describe('CEC, labels and withdrawn', () => {
+    it('keeps the CEC role but classifies it like any evaluation', () => {
       const row = distributionFromValues(
         [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
         {},
@@ -338,11 +338,11 @@ describe('evaluation distribution contract', () => {
       );
 
       expect(row.role).toBe('component');
-      expect(row.state).toBe('component');
+      expect(row.state).toBe('valid');
       expect(row.bins10).not.toBeNull();
     });
 
-    it('classifies a label-only CEC as component without numeric bins', () => {
+    it('classifies a label-only CEC without numeric bins', () => {
       const row = distribution(
         Array<GradeValue>(10).fill(label('EXCELENTE')),
         {},
@@ -350,7 +350,7 @@ describe('evaluation distribution contract', () => {
       );
 
       expect(row.role).toBe('component');
-      expect(row.state).toBe('component');
+      expect(row.state).toBe('no_numeric_data');
       expect(row.diagnostics.labelCount).toBe(10);
       expect(row.bins10).toBeNull();
     });
@@ -590,14 +590,14 @@ describe('evaluation distribution contract', () => {
       expect(row.diagnostics.sampleSufficient).toBe(false);
     });
 
-    it('keeps component before all_zero', () => {
+    it('classifies an all-zero CEC as all_zero', () => {
       const row = distributionFromValues(
         Array<number>(5).fill(0),
         {},
         { roleByEvaluationId: componentRoles },
       );
 
-      expect(row.state).toBe('component');
+      expect(row.state).toBe('all_zero');
       expect(row.diagnostics.allZero).toBe(true);
     });
   });

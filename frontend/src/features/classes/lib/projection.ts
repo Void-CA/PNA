@@ -58,7 +58,7 @@ export const PROJECTION_DOT_CLASSES: Record<ProjectionStatus, string> = {
 
 export const PROJECTION_HINTS: Record<ProjectionStatus, string> = {
   definitive: 'El curso está cerrado.',
-  assured: 'Ya suma los 139 puntos necesarios entre ambos parciales.',
+  assured: 'Ya alcanzó el mínimo necesario para aprobar el curso.',
   feasible:
     'Necesita menos de 1 punto o hasta la mitad de los puntos que quedan.',
   conditional:

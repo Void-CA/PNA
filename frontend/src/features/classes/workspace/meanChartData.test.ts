@@ -103,10 +103,41 @@ describe('mean chart data', () => {
     expect(data[0].sd).toBe(10);
     expect(data[0].errorRange).toEqual([10, 10]);
     expect(data[0].row).toBe(valid);
-    expect(data[1].row.kind).toBe('exam');
+    expect(data[1].row).toBe(single);
+    expect(data[2].row).toBe(zero);
     expect(data[2].errorRange).toEqual([0, 0]);
-    expect(data[3].errorRange).toEqual([0, 0]);
-    expect(data[3].label).toContain('⚠');
+    expect(data[2].label).toContain('⚠');
+    expect(data[3].row).toBe(exam);
+  });
+
+  it('deja los exámenes al final del gráfico', () => {
+    const exam = distribution({
+      state: 'valid',
+      meanPct: 65,
+      deviationPct: 5,
+      name: 'Examen final',
+      kind: 'exam',
+    });
+    const first = distribution({
+      state: 'valid',
+      meanPct: 80,
+      deviationPct: 10,
+      name: 'Práctica 1',
+    });
+    const second = distribution({
+      state: 'valid',
+      meanPct: 70,
+      deviationPct: 8,
+      name: 'Práctica 2',
+    });
+
+    const data = buildMeanChartData([exam, first, second]);
+
+    expect(data.map((datum) => datum.row.name)).toEqual([
+      'Práctica 1',
+      'Práctica 2',
+      'Examen final',
+    ]);
   });
 
   it('recorta los errores al rango 0–100 por lado', () => {

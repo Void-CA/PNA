@@ -11,13 +11,22 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtPercent } from '@/shared/lib/format';
+import type {
+  DistributionState,
+  MaxConfidence,
+} from '@/features/classes/lib/evaluationDistribution';
+
 import type { EvaluationRow } from './evaluationData';
 
 export function EvaluationRankingTable({
   rows,
+  state,
+  maxConfidence,
   onOpen,
 }: {
   rows: EvaluationRow[];
+  state: DistributionState;
+  maxConfidence: MaxConfidence;
   onOpen: (carnet: string) => void;
 }) {
   return (
@@ -34,7 +43,7 @@ export function EvaluationRankingTable({
                 <TableHead>Estudiante</TableHead>
                 <TableHead className="text-right">Nota</TableHead>
                 <TableHead className="text-right">%</TableHead>
-                <TableHead className="text-right">vs promedio</TableHead>
+                <TableHead className="text-right">Estado</TableHead>
                 <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
@@ -67,13 +76,11 @@ export function EvaluationRankingTable({
                     {row.pct === null ? '—' : fmtPercent(row.pct, 1)}
                   </TableCell>
                   <TableCell className="text-right">
-                    {row.pct === null ? (
-                      <Badge variant="secondary">Sin nota</Badge>
-                    ) : (
-                      <Badge variant={row.aboveAverage ? 'success' : 'secondary'}>
-                        {row.aboveAverage ? '≥ promedio' : '< promedio'}
-                      </Badge>
-                    )}
+                    <RowStateBadge
+                      row={row}
+                      state={state}
+                      maxConfidence={maxConfidence}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
                     <ChevronRight
@@ -88,5 +95,51 @@ export function EvaluationRankingTable({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function RowStateBadge({
+  row,
+  state,
+  maxConfidence,
+}: {
+  row: EvaluationRow;
+  state: DistributionState;
+  maxConfidence: MaxConfidence;
+}) {
+  if (row.state === 'withdrawn') {
+    return <Badge variant="secondary">Retirado</Badge>;
+  }
+  if (row.state === 'absent') {
+    return <Badge variant="secondary">No presentado</Badge>;
+  }
+  if (row.state === 'label') {
+    return <Badge variant="info">Etiqueta</Badge>;
+  }
+  if (row.state === 'not_recorded') {
+    return <Badge variant="secondary">Sin nota</Badge>;
+  }
+  if (maxConfidence === 'unknown') {
+    return <Badge variant="secondary">Sin máximo</Badge>;
+  }
+  if (row.anomaly) {
+    return <Badge variant="warning">Fuera de rango</Badge>;
+  }
+  if (row.pct === null) {
+    return <Badge variant="secondary">Sin nota</Badge>;
+  }
+  if (state === 'all_zero') {
+    return <Badge variant="secondary">Sin comparación</Badge>;
+  }
+  if (state === 'single_value') {
+    return <Badge variant="secondary">Valor único</Badge>;
+  }
+  if (state === 'insufficient') {
+    return <Badge variant="secondary">Muestra insuficiente</Badge>;
+  }
+  return (
+    <Badge variant={row.aboveAverage ? 'success' : 'secondary'}>
+      {row.aboveAverage ? '≥ promedio' : '< promedio'}
+    </Badge>
   );
 }

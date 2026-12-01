@@ -86,8 +86,8 @@ describe('buildStudentSituation', () => {
     );
 
     expect(situation.tone).toBe('assured');
-    expect(situation.headline).toBe('Mínimo asegurado');
-    expect(situation.detail).toContain('139');
+    expect(situation.headline).toBe('Mínimo alcanzado');
+    expect(situation.detail).toContain('aprobación');
   });
 
   it('marks a mid required rate as conditional', () => {
