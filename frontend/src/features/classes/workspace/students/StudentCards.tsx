@@ -5,16 +5,15 @@ import { Card, CardContent } from '@/shared/ui/card';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 import {
   attendanceSymbol,
+  gradeValueScore,
   gradeValueText,
 } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
   attendanceRightFromPct,
   attendanceRightLabel,
-  attendanceRightShortLabel,
   attendanceRightText,
   allowedAbsences,
-  type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import { evaluationPath } from '@/features/classes/lib/paths';
 import type {
@@ -27,30 +26,6 @@ import type {
 } from '@/features/classes/contracts/gradebook';
 import type { PartialEvaluationAnalytics } from '@/features/classes/contracts/analytics';
 import type { PartialInfo } from '@/features/classes/contracts/class';
-
-export function AttendanceRightRow({
-  label,
-  pct,
-  right,
-}: {
-  label: string;
-  pct: number | null | undefined;
-  right: AttendanceRight;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-2">
-      <span className="text-xs font-semibold text-slate-600">{label}</span>
-      <div className="flex items-center gap-2">
-        <span className={`font-mono text-xs font-bold ${attendanceRightText(right)}`}>
-          {fmtPercent(pct, 1)}
-        </span>
-        <span className={`text-[10px] font-bold uppercase tracking-wide ${attendanceRightText(right)}`}>
-          {attendanceRightShortLabel(right)}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export function StudentGradesCard({
   classId,
@@ -79,7 +54,12 @@ export function StudentGradesCard({
     );
   }
 
-  const expected = info?.expected_total ?? 100;
+  const expected = info?.expected_total ?? partial.class.declared_total ?? 100;
+  const hasApplied = partial.evaluations.some((evaluation) => evaluation.applied);
+  const hasStudentScores = partial.evaluations.some(
+    (evaluation, index) =>
+      evaluation.applied && gradeValueScore(student.grades[index]) !== null,
+  );
   const closed = info?.status === 'closed';
   const knownPending = analytics
     ? analytics.evaluations.reduce((sum, evaluation, index) => {
@@ -105,16 +85,27 @@ export function StudentGradesCard({
         <div className="border-b border-slate-100 px-[var(--card-pad)] py-3">
           <div className="text-sm font-bold text-slate-900">{title}</div>
           <div className="text-[11px] text-slate-500">
-            NP {fmtScore(student.np)} / {fmtScore(expected)}
-            {observed !== undefined && observed !== null && (
-              <> · {fmtNumber(observed, 0)} evaluados</>
-            )}
-            {pending !== undefined && pending !== null && pending > 0 && (
-              <> · {fmtNumber(pending, 0)} pendientes</>
-            )}
+            NP {hasStudentScores ? fmtScore(student.np) : '—'} / {fmtScore(expected)}
+            {hasStudentScores &&
+              observed !== undefined &&
+              observed !== null && (
+                <> · {fmtNumber(observed, 0)} evaluados</>
+              )}
+            {hasStudentScores &&
+              pending !== undefined &&
+              pending !== null &&
+              pending > 0 && (
+                <> · {fmtNumber(pending, 0)} pendientes</>
+              )}
           </div>
           <div className="text-[11px] text-slate-400">
-            {closed ? 'Cerrado por examen' : 'En curso (sin examen)'}
+            {!info
+              ? 'Estado no disponible'
+              : closed
+                ? info.status_reason === 'exam'
+                  ? 'Cerrado por examen'
+                  : 'Cerrado'
+                : 'En curso (sin examen)'}
           </div>
         </div>
         <div className="divide-y divide-slate-100">
@@ -160,8 +151,13 @@ export function StudentGradesCard({
         </div>
         {!closed && (
           <p className="border-t border-slate-100 px-[var(--card-pad)] py-2 text-[11px] text-slate-500">
-            Examen pendiente: el parcial se cierra cuando haya al menos una nota
-            de examen mayor que 0.
+            {!info
+              ? 'El estado del parcial no está disponible en la vista rápida.'
+              : hasStudentScores
+                ? 'Examen pendiente: el parcial se cierra cuando haya al menos una nota de examen mayor que 0.'
+                : hasApplied
+                  ? 'Sin notas registradas para este estudiante en el parcial.'
+                  : 'Sin evaluaciones aplicadas todavía.'}
           </p>
         )}
       </CardContent>
@@ -221,35 +217,43 @@ export function StudentAttendanceCard({
           <MiniCount label="Justificado" value={student.justified} tone="amber" />
         </div>
         <div className="mx-[var(--card-pad)] mt-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-          {allowed.remaining >= 0
-            ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y conservar el ${ATTENDANCE_MIN_PCT}%.`
-            : `Superó el límite por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}: no conserva el derecho al ${ATTENDANCE_MIN_PCT}%.`}
+          {student.pct === null
+            ? 'Todavía no hay sesiones con asistencia registrada para este parcial.'
+            : allowed.remaining >= 0
+              ? `Puede faltar a ${allowed.remaining} sesión${allowed.remaining === 1 ? '' : 'es'} más y conservar el ${ATTENDANCE_MIN_PCT}%.`
+              : `Superó el límite por ${Math.abs(allowed.remaining)} sesión${Math.abs(allowed.remaining) === 1 ? '' : 'es'}: no conserva el derecho al ${ATTENDANCE_MIN_PCT}%.`}
         </div>
         <div className="mt-3 grid max-h-64 grid-cols-1 gap-0 overflow-auto border-t border-slate-100">
-          {analysis.sessions.map((session, index) => {
-            const state = student.states[index];
-            return (
-              <div
-                key={`${session.position}-${session.label}`}
-                className="flex items-center justify-between border-b border-slate-50 px-[var(--card-pad)] py-1.5 text-xs last:border-0"
-              >
-                <span className="text-slate-600">{session.label}</span>
-                <span
-                  className={`font-bold ${
-                    state === 'present'
-                      ? 'text-emerald-700'
-                      : state === 'absent'
-                        ? 'text-rose-700'
-                        : state === 'justified'
-                          ? 'text-amber-700'
-                          : 'text-slate-300'
-                  }`}
+          {analysis.sessions.length === 0 ? (
+            <p className="px-[var(--card-pad)] py-3 text-xs text-slate-500">
+              No hay sesiones registradas para este parcial.
+            </p>
+          ) : (
+            analysis.sessions.map((session, index) => {
+              const state = student.states[index];
+              return (
+                <div
+                  key={`${session.position}-${session.label}`}
+                  className="flex items-center justify-between border-b border-slate-50 px-[var(--card-pad)] py-1.5 text-xs last:border-0"
                 >
-                  {attendanceSymbol(state) || '—'}
-                </span>
-              </div>
-            );
-          })}
+                  <span className="text-slate-600">{session.label}</span>
+                  <span
+                    className={`font-bold ${
+                      state === 'present'
+                        ? 'text-emerald-700'
+                        : state === 'absent'
+                          ? 'text-rose-700'
+                          : state === 'justified'
+                            ? 'text-amber-700'
+                            : 'text-slate-300'
+                    }`}
+                  >
+                    {attendanceSymbol(state) || '—'}
+                  </span>
+                </div>
+              );
+            })
+          )}
         </div>
       </CardContent>
     </Card>

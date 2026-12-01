@@ -1,3 +1,4 @@
+import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import { PASSING_SCORE } from '@/features/classes/lib/risk';
@@ -22,6 +23,7 @@ export function StudentSituationCard({
   projection: StudentProjection | null;
 }) {
   const situation = buildStudentSituation(data.student, projection);
+  const definitive = situation.kind === 'definitive';
 
   return (
     <Card>
@@ -43,59 +45,31 @@ export function StudentSituationCard({
           {situation.detail}
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Metric label="Primer parcial" value={fmtScore(situation.np1)} />
-          <Metric
-            label="Segundo parcial"
-            value={fmtScore(situation.np2)}
-            hint={
-              situation.evaluated === null
-                ? undefined
-                : `${fmtNumber(situation.evaluated, 0)} evaluados`
-            }
-          />
-          {situation.kind === 'definitive' ? (
-            <Metric label="Mínimo" value={String(PASSING_SCORE)} />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            Primer parcial {fmtScore(situation.np1)}
+          </Badge>
+          <Badge variant="outline">
+            Segundo parcial {fmtScore(situation.np2)}
+          </Badge>
+          {definitive ? (
+            <>
+              <Badge
+                variant={situation.tone === 'approved' ? 'success' : 'destructive'}
+              >
+                Final {fmtScore(data.student.final_grade)}
+              </Badge>
+              <Badge variant="secondary">Mínimo {PASSING_SCORE}</Badge>
+            </>
           ) : (
-            <Metric
-              label="Perdidos"
-              value={
-                situation.lost === null ? '—' : fmtNumber(situation.lost, 0)
-              }
-            />
+            situation.pending !== null && (
+              <Badge variant="warning">
+                Por definir {fmtNumber(situation.pending, 0)} pts
+              </Badge>
+            )
           )}
-          <Metric
-            label={situation.kind === 'definitive' ? 'Final' : 'Por definir'}
-            value={
-              situation.kind === 'definitive'
-                ? fmtScore(data.student.final_grade)
-                : situation.pending === null
-                  ? '—'
-                  : fmtNumber(situation.pending, 0)
-            }
-          />
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-slate-100 px-2.5 py-2">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        {label}
-      </div>
-      <div className="font-mono text-sm font-bold text-slate-800">{value}</div>
-      {hint && <div className="text-[10px] text-slate-400">{hint}</div>}
-    </div>
   );
 }

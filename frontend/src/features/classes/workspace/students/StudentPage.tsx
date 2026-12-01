@@ -1,26 +1,27 @@
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { useToast } from '@/shared/context/ToastContext';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { exportStudentPdf } from './export';
-import { StudentAttendanceTab } from './StudentAttendanceTab';
-import { StudentGradesTab } from './StudentGradesTab';
 import { StudentHeader } from './StudentHeader';
+import { StudentInsightsTab } from './StudentInsightsTab';
+import { StudentPartialTab } from './StudentPartialTab';
 import { StudentSummaryTab } from './StudentSummaryTab';
 import { useStudentPageData } from './useStudentPageData';
-import { useStudentTab } from './useStudentTab';
+import { useStudentTab, type StudentTab } from './useStudentTab';
 
 export function StudentPage() {
   const { carnet = '' } = useParams();
-  const { course, classId, selectedPartial } = useClassData();
+  const { course, classId, detail, selectedPartial } = useClassData();
   const navigate = useNavigate();
   const toast = useToast();
   const decodedCarnet = decodeURIComponent(carnet);
-  const { tab, setTab, query } = useStudentTab();
-  const data = useStudentPageData(course, decodedCarnet);
+  const { tab, setTab, query } = useStudentTab(selectedPartial);
+  const data = useStudentPageData(course, detail, decodedCarnet);
 
   if (!course || !data) {
     return (
@@ -56,6 +57,8 @@ export function StudentPage() {
     }
   };
 
+  const inconsistencies = detail?.inconsistencies ?? [];
+
   return (
     <div>
       <StudentHeader
@@ -66,27 +69,38 @@ export function StudentPage() {
         onReport={onReport}
       />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+      {inconsistencies.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {inconsistencies.map((item) => (
+            <Alert key={item.code} tone="warning" compact>
+              {item.message}
+            </Alert>
+          ))}
+        </div>
+      )}
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as StudentTab)}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="summary">Resumen</TabsTrigger>
-          <TabsTrigger value="grades">Notas</TabsTrigger>
-          <TabsTrigger value="attendance">Asistencia</TabsTrigger>
+          <TabsTrigger value="partial1">Primer parcial</TabsTrigger>
+          <TabsTrigger value="partial2">Segundo parcial</TabsTrigger>
+          <TabsTrigger value="insights">Insights</TabsTrigger>
         </TabsList>
 
         <TabsContent value="summary" className="space-y-5">
-          <StudentSummaryTab
-            data={data}
-            classId={classId}
-            selectedPartial={selectedPartial}
-          />
+          <StudentSummaryTab data={data} />
         </TabsContent>
 
-        <TabsContent value="grades" className="space-y-5">
-          <StudentGradesTab data={data} classId={classId} />
+        <TabsContent value="partial1" className="space-y-5">
+          <StudentPartialTab data={data} classId={classId} ordinal={1} />
         </TabsContent>
 
-        <TabsContent value="attendance" className="space-y-5">
-          <StudentAttendanceTab data={data} />
+        <TabsContent value="partial2" className="space-y-5">
+          <StudentPartialTab data={data} classId={classId} ordinal={2} />
+        </TabsContent>
+
+        <TabsContent value="insights" className="space-y-5">
+          <StudentInsightsTab data={data} classId={classId} />
         </TabsContent>
       </Tabs>
     </div>

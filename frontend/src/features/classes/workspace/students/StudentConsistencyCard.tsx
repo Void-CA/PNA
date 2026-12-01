@@ -30,15 +30,17 @@ const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
 
 export function StudentConsistencyCard({
   consistency,
+  title = 'Consistencia del rendimiento',
 }: {
   consistency: StudentConsistency | null;
+  title?: string;
 }) {
   if (!consistency) {
     return (
       <Card>
         <CardContent className="p-[var(--card-pad)]">
           <div className="text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
-            Consistencia del rendimiento
+            {title}
           </div>
           <p className="mt-2 text-sm text-slate-500">
             No hay suficientes evaluaciones para calcularla.
@@ -57,7 +59,7 @@ export function StudentConsistencyCard({
       <CardContent className="p-[var(--card-pad)]">
         <div className="flex items-start justify-between gap-2">
           <div className="text-[length:var(--label-size)] font-bold uppercase tracking-wider text-slate-500">
-            Consistencia del rendimiento
+            {title}
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
