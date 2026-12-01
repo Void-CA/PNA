@@ -22,6 +22,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check case-only filename collisions
+        shell: pwsh
+        run: |
+          $groups = @{}
+          git ls-files frontend/src | ForEach-Object {
+            $dir = Split-Path $_ -Parent
+            $base = [IO.Path]::GetFileNameWithoutExtension($_)
+            $key = "$dir/$base".ToLowerInvariant()
+            if (-not $groups.ContainsKey($key)) { $groups[$key] = @() }
+            if ($groups[$key] -cnotcontains $base) { $groups[$key] += $base }
+          }
+          $collisions = $groups.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 }
+          if ($collisions) {
+            $collisions | ForEach-Object {
+              Write-Error "Colisión de mayúsculas en $($_.Key): $($_.Value -join ', ')"
+            }
+            exit 1
+          }
+          Write-Host "Sin colisiones de mayúsculas en frontend/src"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:

@@ -1,7 +1,7 @@
 import { Card, CardContent } from '@/shared/ui/card';
 import { partialLabel } from '@/features/classes/lib/format';
 import { StudentConsistencyCard } from './StudentConsistencyCard';
-import { StudentInsightFeed } from './StudentInsightFeed';
+import { StudentInsightFeed } from './StudentInsightFeedList';
 import { StudentScenariosCard } from './StudentScenariosCard';
 import type { StudentPageData } from './useStudentPageData';
 
