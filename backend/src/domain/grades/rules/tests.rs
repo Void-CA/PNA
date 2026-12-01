@@ -16,10 +16,9 @@ fn points_needed_uses_course_target() {
 }
 
 #[test]
-fn impossible_cases_are_failed() {
+fn impossible_cases_are_detected_by_remaining_points() {
     assert!(!mathematically_possible(38.9));
     assert!(mathematically_possible(39.0));
-    assert_eq!(partial_status(29.9, 60.0), AcademicStatus::Failed);
 }
 
 #[test]
@@ -29,14 +28,6 @@ fn rounding_boundary_still_passes() {
     assert!(final_passed(final_grade(39.0, 100.0)));
     assert_eq!(final_grade(38.0, 100.0), 69.0);
     assert!(!final_passed(final_grade(38.0, 100.0)));
-}
-
-#[test]
-fn partial_risk_uses_percentage_bands() {
-    assert_eq!(partial_status(36.0, 60.0), AcademicStatus::Warning);
-    assert_eq!(partial_status(42.0, 60.0), AcademicStatus::OnTrack);
-    assert_eq!(partial_status(35.9, 60.0), AcademicStatus::Critical);
-    assert_eq!(partial_status(29.9, 60.0), AcademicStatus::Failed);
 }
 
 #[test]
@@ -83,7 +74,7 @@ fn course_status_uses_the_authoritative_final() {
     let result = course_result(Some(80.0), Some(50.0), Some(75.0));
 
     assert_eq!(
-        course_status_for_result(Some(80.0), Some(50.0), 100.0, 100.0, &result),
+        course_status_for_result(&result),
         AcademicStatus::Approved,
         "la nota final oficial gobierna sobre el promedio calculado"
     );
@@ -96,27 +87,16 @@ fn official_final_governs_even_without_partial_nps() {
     assert_eq!(result.final_grade, Some(78.0));
     assert_eq!(result.source, GradeSource::Official);
     assert_eq!(
-        course_status_for_result(None, None, 0.0, 0.0, &result),
+        course_status_for_result(&result),
         AcademicStatus::Approved
     );
 }
 
 #[test]
-fn course_outcome_uses_final_grade_not_partial_projection() {
-    assert_eq!(
-        course_status(Some(36.0), Some(72.0), 60.0, 100.0),
-        AcademicStatus::Failed
-    );
-    assert_eq!(
-        course_status(Some(80.0), Some(60.0), 100.0, 100.0),
-        AcademicStatus::Approved
-    );
-    assert_eq!(
-        course_status(Some(36.0), None, 60.0, 100.0),
-        AcademicStatus::Warning
-    );
-    assert_eq!(
-        course_status(None, None, 60.0, 100.0),
-        AcademicStatus::InProgress
-    );
+fn course_outcome_is_in_progress_until_a_final_grade_exists() {
+    let result = course_result(Some(36.0), None, None);
+    assert_eq!(course_status_for_result(&result), AcademicStatus::InProgress);
+
+    let result = course_result(Some(36.0), Some(72.0), None);
+    assert_eq!(course_status_for_result(&result), AcademicStatus::Failed);
 }

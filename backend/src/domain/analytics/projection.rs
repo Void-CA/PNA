@@ -1,11 +1,11 @@
 use crate::domain::analysis::CourseAnalysis;
 use crate::domain::grades::model::GradeValue;
 use crate::domain::grades::rules::{PASSING_SCORE, final_grade, points_needed_in_p2};
-use crate::domain::AcademicStatus;
 
 use super::model::{
     ClassProjection, DataStatus, MetricNote, PartialEvaluationAnalytics, PartialStatus,
-    ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection, WeightBasis,
+    ProjectionPhase, ProjectionScenario, ProjectionStatus, ScenarioKind, StudentProjection,
+    WeightBasis,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -41,7 +41,7 @@ pub fn build_projection(
     let mut reference = analysis2
         .students
         .iter()
-        .filter(|student| student.status != AcademicStatus::InProgress)
+        .filter(|student| !student.in_progress)
         .map(|student| student.np)
         .collect::<Vec<_>>();
     reference.sort_by(|left, right| {
@@ -190,12 +190,15 @@ pub fn build_projection(
                 (None, Some(remaining)) => Some(remaining),
                 _ => None,
             };
-            let inconsistent_partials = partial1_status == PartialStatus::Open
-                && partial2.status == PartialStatus::Closed;
+            let partial1_open = partial1_status == PartialStatus::Open;
 
             let status = if definitive && student.final_grade.is_some() {
                 ProjectionStatus::Definitive
-            } else if inconsistent_partials || np1.is_none() || partial_student.is_none() {
+            } else if partial1_open
+                || np1.is_none()
+                || partial_student.is_none()
+                || partial_student.is_some_and(|candidate| candidate.in_progress)
+            {
                 ProjectionStatus::Unknown
             } else {
                 classify_projection(need_remaining, remaining_max)
@@ -204,6 +207,11 @@ pub fn build_projection(
             StudentProjection {
                 carnet: student.carnet.clone(),
                 name: student.name.clone(),
+                phase: if definitive {
+                    ProjectionPhase::Definitive
+                } else {
+                    ProjectionPhase::Partial2
+                },
                 np1,
                 np2_current: np2,
                 np2_evaluated,
@@ -211,7 +219,6 @@ pub fn build_projection(
                 np2_max_achievable,
                 final_grade: student.final_grade,
                 passed: student.passed,
-                need_total,
                 need_remaining,
                 remaining_min,
                 remaining_max,
@@ -241,12 +248,131 @@ pub fn build_projection(
     });
 
     Some(ClassProjection {
+        phase: if definitive {
+            ProjectionPhase::Definitive
+        } else {
+            ProjectionPhase::Partial2
+        },
         partial1_status,
         partial2_status: partial2.status,
         planned_total: partial2.planned_total,
         observed_weight: partial2.observed_weight,
         pending_weight: partial2.pending_weight,
         data_status: partial2.data_status,
+        students,
+    })
+}
+
+/// Proyección disponible cuando todavía no hay segundo parcial.
+///
+/// El primer parcial puede estar abierto: en ese caso los puntos pendientes de
+/// P1 también cuentan como puntos que el estudiante todavía puede ganar. El
+/// segundo parcial aporta sus 100 puntos completos.
+pub fn build_p1_projection(
+    course: &CourseAnalysis,
+    partial1: &PartialEvaluationAnalytics,
+) -> Option<ClassProjection> {
+    let analysis1 = course.partial1.as_ref()?;
+
+    let students = course
+        .students
+        .iter()
+        .map(|student| {
+            let partial_student = analysis1
+                .students
+                .iter()
+                .find(|candidate| candidate.carnet == student.carnet);
+            let np1 = student.np1;
+            let has_data = partial_student.is_some_and(|candidate| !candidate.in_progress)
+                && np1.is_some()
+                && partial1.weight_basis != WeightBasis::Equal;
+
+            let (p1_remaining_min, p1_remaining_max) = if partial1.status
+                == PartialStatus::Closed
+                || !has_data
+            {
+                (0.0, 0.0)
+            } else {
+                let partial_student = partial_student.expect("checked above");
+                let known_pending = pending_points(partial_student, partial1);
+                let likely_pending = likely_pending_points(partial_student, partial1);
+                let undeclared = partial1
+                    .pending_weight
+                    .unwrap_or_else(|| (100.0 - partial1.observed_weight).max(0.0));
+                (
+                    known_pending,
+                    known_pending + likely_pending + undeclared,
+                )
+            };
+
+            let remaining_min =
+                has_data.then_some(p1_remaining_min + 100.0);
+            let remaining_max =
+                has_data.then_some(p1_remaining_max + 100.0);
+            let need_remaining = has_data
+                .then(|| np1.map(points_needed_in_p2))
+                .flatten();
+            let required_rate_low = need_remaining
+                .zip(remaining_max)
+                .and_then(|(need, points)| (points > EPSILON).then_some(need / points));
+            let required_rate_high = need_remaining
+                .zip(remaining_min)
+                .and_then(|(need, points)| (points > EPSILON).then_some(need / points));
+
+            let mut notes = Vec::new();
+            if p1_remaining_max > EPSILON {
+                notes.push(MetricNote::PendingEvaluations);
+            }
+            if partial1.weight_basis == WeightBasis::Equal {
+                notes.push(MetricNote::WeightAssumed);
+            }
+            if !has_data {
+                notes.push(MetricNote::LowCoverage);
+            }
+            if partial1.status == PartialStatus::Open && partial1.pending_weight.is_none() {
+                notes.push(MetricNote::StructureUnknown);
+            }
+
+            let status = if has_data {
+                classify_projection(need_remaining, remaining_max)
+            } else {
+                ProjectionStatus::Unknown
+            };
+
+            StudentProjection {
+                carnet: student.carnet.clone(),
+                name: student.name.clone(),
+                phase: ProjectionPhase::Partial1,
+                np1,
+                np2_current: None,
+                np2_evaluated: None,
+                np2_lost: None,
+                np2_max_achievable: None,
+                final_grade: student.final_grade,
+                passed: student.passed,
+                need_remaining,
+                remaining_min,
+                remaining_max,
+                required_rate_low,
+                required_rate_high,
+                required_percentile: None,
+                percentile_n: 0,
+                percentile_provisional: false,
+                scenarios: Vec::new(),
+                status,
+                notes: dedupe(notes),
+            }
+        })
+        .collect::<Vec<_>>();
+
+    Some(ClassProjection {
+        phase: ProjectionPhase::Partial1,
+        partial1_status: partial1.status,
+        partial2_status: PartialStatus::Open,
+        planned_total: Some(100.0),
+        observed_weight: 0.0,
+        pending_weight: Some(100.0),
+        data_status: DataStatus::Partial,
         students,
     })
 }

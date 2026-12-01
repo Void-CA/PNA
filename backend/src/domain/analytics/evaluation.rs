@@ -77,11 +77,17 @@ impl PartialEvaluationAnalytics {
         apply_data_status(&mut evaluations, data_status);
         let consistency = build_consistency(gradebook, &context, data_status);
         let exam = build_exam(gradebook, &context, &evaluations);
+        let evaluated_weight = evaluations
+            .iter()
+            .filter(|evaluation| evaluation.evaluated_count > 0 && !evaluation.all_zero)
+            .map(|evaluation| evaluation.weight)
+            .sum();
 
         Self {
             roster_size: context.roster,
             status,
             planned_total,
+            evaluated_weight,
             observed_weight,
             pending_weight,
             data_status,

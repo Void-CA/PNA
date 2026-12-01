@@ -513,7 +513,7 @@ async fn official_final_governs_detail_and_class_list() {
     assert_eq!(student.final_source, pna_lib::domain::GradeSource::Official);
     assert_eq!(student.final_discrepancy, Some(26.0));
     assert_eq!(student.passed, Some(true));
-    assert_eq!(student.status, pna_lib::domain::AcademicStatus::Approved);
+    assert_eq!(student.outcome, pna_lib::domain::AcademicStatus::Approved);
 
     let classes = load_class_list(&pool, "active").await.unwrap();
     let class = classes.iter().find(|item| item.class_group_id == class_group_id).unwrap();
@@ -568,8 +568,8 @@ async fn partial_status_is_derived_from_exam_grades() {
     assert_eq!(partial_one.status, "open");
     assert_eq!(partial_one.status_reason, None);
     assert_eq!(partial_one.expected_total, 100.0);
-    assert_eq!(partial_one.observed_total, Some(60.0));
-    assert_eq!(partial_one.pending_total, Some(40.0));
+    assert_eq!(partial_one.observed_total, Some(40.0));
+    assert_eq!(partial_one.pending_total, Some(60.0));
     assert!(partial_one.has_applied_grades);
 
     assert_eq!(partial_two.status, "closed");

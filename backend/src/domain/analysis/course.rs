@@ -32,7 +32,10 @@ pub struct CourseStudentSummary {
     pub passed: Option<bool>,
     pub points_needed_in_p2: Option<f64>,
     pub mathematically_possible: Option<bool>,
-    pub status: AcademicStatus,
+    /// Resultado definitivo del curso. `InProgress` mientras falte la nota final.
+    pub outcome: AcademicStatus,
+    /// Banda descriptiva de rendimiento de la nota final. No es el resultado
+    /// del curso ni una probabilidad de reprobar.
     pub risk: AcademicRisk,
     pub attendance_right: AttendanceRight,
     pub official_final: Option<f64>,
@@ -51,11 +54,6 @@ pub struct CourseClassSummary {
     pub approved_count: usize,
     pub failed_count: usize,
     pub in_progress_count: usize,
-    pub attention_count: usize,
-    pub at_risk_count: usize,
-    pub high_risk_count: usize,
-    pub risk_count: usize,
-    pub no_data_count: usize,
     pub attendance_right_lost_count: usize,
     pub average_final: Option<f64>,
     pub finals_are_definitive: bool,
@@ -142,15 +140,6 @@ impl CourseAnalysis {
             }
         }
 
-        let declared1 = analysis1
-            .as_ref()
-            .map(|analysis| analysis.class.declared_total)
-            .unwrap_or(0.0);
-        let declared2 = analysis2
-            .as_ref()
-            .map(|analysis| analysis.class.declared_total)
-            .unwrap_or(0.0);
-
         for student in &mut students {
             let first = analysis1
                 .as_ref()
@@ -179,13 +168,7 @@ impl CourseAnalysis {
             student.passed = result.passed;
             student.points_needed_in_p2 = student.np1.map(points_needed_in_p2);
             student.mathematically_possible = student.np1.map(mathematically_possible);
-            student.status = course_status_for_result(
-                student.np1,
-                student.np2,
-                declared1,
-                declared2,
-                &result,
-            );
+            student.outcome = course_status_for_result(&result);
             student.risk = academic_risk_from_percent(student.final_grade);
             student.attendance_right = combined_attendance_right(
                 attendance_analysis1.as_ref(),
@@ -211,23 +194,6 @@ impl CourseAnalysis {
             .iter()
             .filter_map(|student| student.final_grade)
             .collect::<Vec<_>>();
-        let attention_count = students
-            .iter()
-            .filter(|student| student.risk == AcademicRisk::Attention)
-            .count();
-        let at_risk_count = students
-            .iter()
-            .filter(|student| student.risk == AcademicRisk::AtRisk)
-            .count();
-        let high_risk_count = students
-            .iter()
-            .filter(|student| student.risk == AcademicRisk::HighRisk)
-            .count();
-        let no_data_count = students
-            .iter()
-            .filter(|student| student.risk == AcademicRisk::NoData)
-            .count();
-
         let class = CourseClassSummary {
             student_count: students.len(),
             partial1_students: analysis1
@@ -250,11 +216,6 @@ impl CourseAnalysis {
                 .iter()
                 .filter(|student| student.final_grade.is_none())
                 .count(),
-            attention_count,
-            at_risk_count,
-            high_risk_count,
-            risk_count: attention_count + at_risk_count + high_risk_count,
-            no_data_count,
             attendance_right_lost_count: students
                 .iter()
                 .filter(|student| student.attendance_right == AttendanceRight::Lost)
@@ -434,7 +395,7 @@ fn upsert_course_student(
         passed: None,
         points_needed_in_p2: None,
         mathematically_possible: None,
-        status: AcademicStatus::InProgress,
+        outcome: AcademicStatus::InProgress,
         risk: AcademicRisk::NoData,
         attendance_right: AttendanceRight::NoData,
         official_final: None,

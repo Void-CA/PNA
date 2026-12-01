@@ -4,10 +4,10 @@ use crate::domain::grades::model::{
     EvaluationKind, GradeValue, MaxScoreSource, ParseWarning, Gradebook,
 };
 use crate::domain::grades::rules::{
-    AcademicStatus, GradeSource, evaluation_likely_not_applied, mathematically_possible,
-    partial_status, points_needed_in_p2,
+    GradeSource, evaluation_likely_not_applied, mathematically_possible, points_needed_in_p2,
 };
 use crate::domain::parsing::metadata::ClassMetadata;
+use crate::domain::parsing::sheet::normalize_header;
 
 use super::risk::{AcademicRisk, academic_risk_from_percent};
 use super::stats::{compute_percentiles, mean, sample_std_dev};
@@ -46,10 +46,15 @@ pub struct StudentPartialSummary {
     pub declared_total: f64,
     pub grades: Vec<GradeValue>,
     pub lost_points: Option<f64>,
-    pub progress_pct: Option<f64>,
+    /// Porcentaje de puntos obtenidos sobre los puntos evaluados de la clase.
+    /// Es una medida descriptiva de rendimiento, no una proyección.
+    pub performance_pct: Option<f64>,
     pub percentile: Option<f64>,
+    /// Banda descriptiva 70/60/50 sobre `performance_pct`. No es un riesgo de
+    /// aprobación del curso.
     pub risk: AcademicRisk,
-    pub status: AcademicStatus,
+    /// No hay evaluaciones aplicadas para este estudiante.
+    pub in_progress: bool,
     pub official_final: Option<f64>,
     pub points_needed_in_p2: f64,
     pub mathematically_possible: bool,
@@ -60,13 +65,13 @@ pub struct PartialClassSummary {
     pub student_count: usize,
     pub evaluation_count: usize,
     pub declared_total: f64,
+    /// Puntos de las evaluaciones aplicadas (excluye las que probablemente no
+    /// se realizaron). Es el denominador del rendimiento.
+    pub evaluated_total: f64,
     pub overall_average: Option<f64>,
+    /// Promedio simple del rendimiento individual sobre puntos evaluados.
+    pub overall_performance: Option<f64>,
     pub overall_std_dev: Option<f64>,
-    pub approved_count: usize,
-    pub failed_count: usize,
-    pub on_track_count: usize,
-    pub warning_count: usize,
-    pub critical_count: usize,
     pub in_progress_count: usize,
 }
 
@@ -130,6 +135,13 @@ impl From<&Gradebook> for PartialAnalysis {
             })
             .collect::<Vec<_>>();
 
+        let weight_basis = performance_weight_basis(gradebook);
+        let evaluated_total = evaluations
+            .iter()
+            .filter(|evaluation| evaluation.applied)
+            .map(|evaluation| performance_weight(evaluation, weight_basis))
+            .sum::<f64>();
+
         let mut students = gradebook
             .records
             .iter()
@@ -145,34 +157,22 @@ impl From<&Gradebook> for PartialAnalysis {
                 } else {
                     GradeSource::Missing
                 };
-                let lost_points = if declared_total > 0.0 {
-                    Some((declared_total - np).max(0.0))
-                } else {
-                    None
-                };
-                let progress_pct = if declared_total > 0.0 {
-                    Some(np / declared_total * 100.0)
-                } else {
-                    None
-                };
-
                 // Una evaluación con todo el grupo en 0 no debería convertir al
                 // estudiante en "reprobado": probablemente aún no se aplicó.
-                let applied = record
-                    .grades
-                    .iter()
-                    .enumerate()
-                    .any(|(position, grade)| {
+                let in_progress = !record.grades.iter().enumerate().any(
+                    |(position, grade)| {
                         grade.is_applied()
                             && !evaluations
                                 .get(position)
                                 .is_some_and(|evaluation| evaluation.all_zero)
-                    });
-
-                let risk = academic_risk_from_percent(
-                    (applied && declared_total > 0.0)
-                        .then_some(np / declared_total * 100.0),
+                    },
                 );
+                let performance_pct = (!in_progress && evaluated_total > 0.0)
+                    .then_some(np / evaluated_total * 100.0);
+                let lost_points = performance_pct
+                    .map(|_| (evaluated_total - np).max(0.0));
+
+                let risk = academic_risk_from_percent(performance_pct);
 
                 StudentPartialSummary {
                     carnet: record.carnet.clone(),
@@ -186,14 +186,10 @@ impl From<&Gradebook> for PartialAnalysis {
                     declared_total,
                     grades: record.grades.clone(),
                     lost_points,
-                    progress_pct,
+                    performance_pct,
                     percentile: percentiles[index].take(),
                     risk,
-                    status: if applied {
-                        partial_status(np, declared_total)
-                    } else {
-                        AcademicStatus::InProgress
-                    },
+                    in_progress,
                     official_final: gradebook.official_final(record),
                     points_needed_in_p2: points_needed_in_p2(np),
                     mathematically_possible: mathematically_possible(np),
@@ -205,18 +201,20 @@ impl From<&Gradebook> for PartialAnalysis {
             .iter()
             .map(|student| student.np)
             .collect::<Vec<_>>();
+        let performance_values = students
+            .iter()
+            .filter(|student| !student.in_progress)
+            .filter_map(|student| student.performance_pct)
+            .collect::<Vec<_>>();
         let class = PartialClassSummary {
             student_count: students.len(),
             evaluation_count: evaluations.len(),
             declared_total,
+            evaluated_total,
             overall_average: mean(&np_values),
+            overall_performance: mean(&performance_values),
             overall_std_dev: sample_std_dev(&np_values),
-            approved_count: count_status(&students, AcademicStatus::Approved),
-            failed_count: count_status(&students, AcademicStatus::Failed),
-            on_track_count: count_status(&students, AcademicStatus::OnTrack),
-            warning_count: count_status(&students, AcademicStatus::Warning),
-            critical_count: count_status(&students, AcademicStatus::Critical),
-            in_progress_count: count_status(&students, AcademicStatus::InProgress),
+            in_progress_count: students.iter().filter(|student| student.in_progress).count(),
         };
 
         // Ordenar por nota descendente deja una vista más útil en el frontend.
@@ -232,11 +230,51 @@ impl From<&Gradebook> for PartialAnalysis {
     }
 }
 
-fn count_status(students: &[StudentPartialSummary], status: AcademicStatus) -> usize {
-    students
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PerformanceWeightBasis {
+    Official,
+    MaxScore,
+    Equal,
+}
+
+fn performance_weight_basis(gradebook: &Gradebook) -> PerformanceWeightBasis {
+    let instruments = gradebook
+        .evaluations
         .iter()
-        .filter(|student| student.status == status)
-        .count()
+        .filter(|evaluation| !is_cec_name(&evaluation.name))
+        .collect::<Vec<_>>();
+
+    if !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
+    {
+        PerformanceWeightBasis::Official
+    } else if !instruments.is_empty()
+        && instruments
+            .iter()
+            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0))
+    {
+        PerformanceWeightBasis::MaxScore
+    } else {
+        PerformanceWeightBasis::Equal
+    }
+}
+
+fn is_cec_name(name: &str) -> bool {
+    let compact = normalize_header(name).replace(' ', "");
+    compact == "CEC" || compact.starts_with("CEC[") || compact.contains("DOCENTE")
+}
+
+fn performance_weight(
+    evaluation: &EvaluationSummary,
+    basis: PerformanceWeightBasis,
+) -> f64 {
+    match basis {
+        PerformanceWeightBasis::Official => evaluation.weight_percent.unwrap_or(1.0),
+        PerformanceWeightBasis::MaxScore => evaluation.max_score.unwrap_or(1.0),
+        PerformanceWeightBasis::Equal => 1.0,
+    }
 }
 
 #[cfg(test)]
@@ -356,8 +394,17 @@ mod tests {
             analysis
                 .students
                 .iter()
-                .all(|student| student.status != AcademicStatus::InProgress),
+                .all(|student| !student.in_progress),
             "la práctica sí tiene notas y mantiene el parcial clasificado"
+        );
+        assert_eq!(
+            analysis.class.evaluated_total, 10.0,
+            "la evaluación all-zero no debe entrar al denominador del rendimiento"
+        );
+        assert_eq!(
+            analysis.students[0].performance_pct,
+            Some(80.0),
+            "el rendimiento se calcula sobre los puntos realmente evaluados"
         );
     }
 
@@ -382,7 +429,7 @@ mod tests {
             analysis
                 .students
                 .iter()
-                .all(|student| student.status == AcademicStatus::InProgress)
+                .all(|student| student.in_progress)
         );
         assert_eq!(analysis.class.in_progress_count, 5);
     }

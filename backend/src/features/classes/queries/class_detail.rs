@@ -4,7 +4,7 @@ use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
 use crate::domain::{
     ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus,
-    TOTAL_PARTIAL_POINTS, build_projection,
+    TOTAL_PARTIAL_POINTS, build_p1_projection, build_projection,
 };
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::{ClassDetail, ClassInconsistency};
@@ -78,7 +78,12 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
     });
     let projection = partial2_analytics
         .as_ref()
-        .and_then(|analytics| build_projection(&course, partial1_analytics.as_ref(), analytics));
+        .and_then(|analytics| build_projection(&course, partial1_analytics.as_ref(), analytics))
+        .or_else(|| {
+            partial1_analytics
+                .as_ref()
+                .and_then(|analytics| build_p1_projection(&course, analytics))
+        });
 
     let mut inconsistencies = Vec::new();
     let partial2_started = partial2
@@ -111,8 +116,12 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         partial.status_reason = closed.then(|| "exam".to_string());
         partial.planned_total = Some(TOTAL_PARTIAL_POINTS);
         partial.expected_total = TOTAL_PARTIAL_POINTS;
-        partial.observed_total = analytics.map(|analytics| analytics.observed_weight);
-        partial.pending_total = analytics.and_then(|analytics| analytics.pending_weight);
+        partial.observed_total = analytics.map(|analytics| analytics.evaluated_weight);
+        partial.pending_total = analytics.and_then(|analytics| {
+            analytics
+                .planned_total
+                .map(|planned| (planned - analytics.evaluated_weight).max(0.0))
+        });
         partial.has_applied_grades =
             gradebook.is_some_and(|gradebook| gradebook.has_applied_grades());
     }

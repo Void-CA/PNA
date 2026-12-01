@@ -228,6 +228,8 @@ pub struct PartialEvaluationAnalytics {
     pub roster_size: usize,
     pub status: PartialStatus,
     pub planned_total: Option<f64>,
+    /// Puntos de las evaluaciones aplicadas (excluye all-zero y sin datos).
+    pub evaluated_weight: f64,
     pub observed_weight: f64,
     pub pending_weight: Option<f64>,
     pub data_status: DataStatus,
@@ -235,6 +237,18 @@ pub struct PartialEvaluationAnalytics {
     pub evaluations: Vec<EvaluationAnalytics>,
     pub consistency: Vec<StudentConsistency>,
     pub exam: Option<ExamAnalytics>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectionPhase {
+    /// Proyección construida con el primer parcial y los puntos que quedan de
+    /// ambos parciales. El segundo parcial todavía no tiene datos.
+    Partial1,
+    /// Proyección construida con ambos parciales disponibles.
+    Partial2,
+    /// Ambos parciales están cerrados; el resultado es definitivo.
+    Definitive,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -276,6 +290,7 @@ pub struct ProjectionScenario {
 pub struct StudentProjection {
     pub carnet: String,
     pub name: String,
+    pub phase: ProjectionPhase,
     pub np1: Option<f64>,
     pub np2_current: Option<f64>,
     /// Puntos del segundo parcial que ya están en el archivo (evaluados).
@@ -287,7 +302,7 @@ pub struct StudentProjection {
     pub np2_max_achievable: Option<f64>,
     pub final_grade: Option<f64>,
     pub passed: Option<bool>,
-    pub need_total: Option<f64>,
+    /// Puntos que el estudiante necesita ganar desde ahora para alcanzar 139.
     pub need_remaining: Option<f64>,
     pub remaining_min: Option<f64>,
     pub remaining_max: Option<f64>,
@@ -303,6 +318,7 @@ pub struct StudentProjection {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ClassProjection {
+    pub phase: ProjectionPhase,
     pub partial1_status: PartialStatus,
     pub partial2_status: PartialStatus,
     pub planned_total: Option<f64>,

@@ -4,8 +4,8 @@ use pna_lib::domain::{
     AggregateColumn, AggregateKind, AttendanceAnalysis, ClassMetadata, ConsistencyBand,
     CourseAnalysis, DataStatus, EngineError, EvaluationColumn, EvaluationKind, EvaluationRole,
     ExamSource, GradeRecord, GradeValue, MaxScoreSource, MetricNote, PartialEvaluationAnalytics,
-    PartialStatus, Gradebook, ProjectionStatus, SheetKind, Validity, WeightBasis,
-    build_projection, detect_and_parse, parse_attendance, parse_gradebook,
+    PartialStatus, Gradebook, ProjectionPhase, ProjectionStatus, SheetKind, Validity, WeightBasis,
+    build_p1_projection, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -463,7 +463,6 @@ fn projection_distinguishes_risk_bands() {
         .iter()
         .find(|student| student.carnet == "24-A0201-0203")
         .unwrap();
-    assert_eq!(first.need_total, Some(103.0));
     assert_eq!(first.need_remaining, Some(31.0));
     assert_eq!(first.remaining_min, Some(0.0));
     assert_eq!(first.remaining_max, Some(35.0));
@@ -876,6 +875,49 @@ fn partial_closes_only_with_a_positive_exam_grade() {
 }
 
 #[test]
+fn p1_projection_includes_pending_p1_and_p2_points() {
+    let p1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let course = CourseAnalysis::build(Some(&p1), None, None, None);
+
+    let open =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Open, Some(100.0));
+    assert_eq!(
+        course.partial1.as_ref().unwrap().class.evaluated_total,
+        open.evaluated_weight,
+        "el rendimiento y la proyección deben compartir el mismo denominador evaluado"
+    );
+    let projection = build_p1_projection(&course, &open).unwrap();
+    assert_eq!(projection.phase, ProjectionPhase::Partial1);
+    assert_eq!(projection.partial2_status, PartialStatus::Open);
+
+    let first = projection
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(first.np1, Some(36.0));
+    assert_eq!(first.np2_current, None);
+    assert_eq!(first.need_remaining, Some(103.0));
+    assert!(
+        first.remaining_max.unwrap() >= 140.0,
+        "la proyección abierta debe incluir los 40 puntos pendientes de P1 y los 100 de P2"
+    );
+    assert!(first.remaining_min.unwrap() >= 100.0);
+    assert_eq!(first.status, ProjectionStatus::Conditional);
+
+    let closed =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Closed, Some(60.0));
+    let projection = build_p1_projection(&course, &closed).unwrap();
+    let first = projection
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(first.remaining_max, Some(100.0));
+    assert_eq!(first.status, ProjectionStatus::Impossible);
+}
+
+#[test]
 fn projection_uses_100_points_and_reports_remaining_points() {
     let p1 = partial_one(20.0);
     let p2 = partial_two_without_exam();
@@ -897,7 +939,6 @@ fn projection_uses_100_points_and_reports_remaining_points() {
     assert_eq!(student.np2_evaluated, Some(45.0));
     assert_eq!(student.np2_lost, Some(16.0));
     assert_eq!(student.np2_max_achievable, Some(84.0));
-    assert_eq!(student.need_total, Some(51.0));
     assert_eq!(student.need_remaining, Some(22.0));
     assert_eq!(student.remaining_min, Some(10.0));
     assert_eq!(student.remaining_max, Some(55.0));

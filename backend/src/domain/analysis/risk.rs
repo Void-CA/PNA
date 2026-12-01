@@ -5,6 +5,8 @@ use crate::domain::grades::rules::PASSING_SCORE;
 /// Asistencia mínima por parcial para conservar el derecho a examen.
 pub const ATTENDANCE_MIN_PCT: f64 = 80.0;
 
+/// Banda descriptiva de rendimiento sobre puntos evaluados. No representa la
+/// probabilidad de reprobar ni reemplaza a la proyección del curso.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum AcademicRisk {

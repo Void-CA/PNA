@@ -45,19 +45,15 @@ pub struct PartialClosure {
     pub closed: bool,
 }
 
+/// Resultado académico definitivo del curso. No describe el avance de un
+/// parcial: para eso está la banda de rendimiento y la proyección.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AcademicStatus {
     /// El curso ya está aprobado.
     Approved,
-    /// Va bien, pero la nota final todavía no está cerrada.
-    OnTrack,
-    /// Puede aprobar, pero necesita mejorar.
-    Warning,
-    /// Matemáticamente posible, pero requiere un rendimiento muy alto.
-    Critical,
-    /// Matemáticamente imposible llegar a 70.
+    /// El curso ya está reprobado.
     Failed,
-    /// Todavía no hay notas suficientes para clasificar.
+    /// Todavía no hay una nota final que permita decidir.
     InProgress,
 }
 
@@ -124,27 +120,17 @@ pub fn course_result(
     }
 }
 
-pub fn course_status_for_result(
-    np1: Option<f64>,
-    np2: Option<f64>,
-    declared_total_p1: f64,
-    declared_total_p2: f64,
-    result: &CourseResult,
-) -> AcademicStatus {
-    if (np1.is_some() && np2.is_some()) || result.official_final.is_some() {
-        result
-            .final_grade
-            .map(|grade| {
-                if final_passed(grade) {
-                    AcademicStatus::Approved
-                } else {
-                    AcademicStatus::Failed
-                }
-            })
-            .unwrap_or(AcademicStatus::InProgress)
-    } else {
-        course_status(np1, np2, declared_total_p1, declared_total_p2)
-    }
+pub fn course_status_for_result(result: &CourseResult) -> AcademicStatus {
+    result
+        .final_grade
+        .map(|grade| {
+            if final_passed(grade) {
+                AcademicStatus::Approved
+            } else {
+                AcademicStatus::Failed
+            }
+        })
+        .unwrap_or(AcademicStatus::InProgress)
 }
 
 /// ¿La evaluación probablemente todavía no se realizó?
@@ -158,50 +144,6 @@ pub fn evaluation_likely_not_applied(scores: &[f64], roster: usize) -> bool {
         && scores
             .iter()
             .all(|score| score.abs() <= SCORE_EPSILON)
-}
-
-/// Clasificación de riesgo académico de un parcial según su avance.
-///
-/// Las bandas son 70 / 60 / 50 sobre el porcentaje obtenido, no sobre la
-/// proyección de la nota final. Un parcial bajo no implica que el curso esté
-/// perdido: eso se decide con la nota final cuando se conocen ambos parciales.
-pub fn partial_status(np: f64, declared_total: f64) -> AcademicStatus {
-    let progress = if declared_total > 0.0 {
-        np / declared_total * 100.0
-    } else {
-        0.0
-    };
-
-    match progress {
-        p if p >= PASSING_SCORE => AcademicStatus::OnTrack,
-        p if p >= 60.0 => AcademicStatus::Warning,
-        p if p >= 50.0 => AcademicStatus::Critical,
-        _ => AcademicStatus::Failed,
-    }
-}
-
-/// Estado del curso cuando se conocen uno o ambos parciales.
-///
-/// Con ambos parciales el resultado es definitivo (aprobado/reprobado). Con un
-/// solo parcial se muestra la banda de riesgo académico de ese parcial.
-pub fn course_status(
-    np1: Option<f64>,
-    np2: Option<f64>,
-    declared_total_p1: f64,
-    declared_total_p2: f64,
-) -> AcademicStatus {
-    match (np1, np2) {
-        (Some(first), Some(second)) => {
-            if final_passed(final_grade(first, second)) {
-                AcademicStatus::Approved
-            } else {
-                AcademicStatus::Failed
-            }
-        }
-        (Some(first), None) => partial_status(first, declared_total_p1),
-        (None, Some(second)) => partial_status(second, declared_total_p2),
-        (None, None) => AcademicStatus::InProgress,
-    }
 }
 
 #[cfg(test)]

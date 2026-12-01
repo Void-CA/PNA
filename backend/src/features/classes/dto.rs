@@ -15,9 +15,9 @@ pub struct PartialInfo {
     pub planned_total: Option<f64>,
     /// Cada parcial vale 100 puntos.
     pub expected_total: f64,
-    /// Puntos que el archivo ya trae (evaluaciones + componentes).
+    /// Puntos de las evaluaciones realmente aplicadas (excluye all-zero).
     pub observed_total: Option<f64>,
-    /// Puntos que faltan para llegar a 100.
+    /// Puntos que faltan por evaluar para llegar a 100.
     pub pending_total: Option<f64>,
     pub has_grades: bool,
     pub has_applied_grades: bool,
