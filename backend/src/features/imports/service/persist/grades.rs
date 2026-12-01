@@ -2,7 +2,7 @@ use serde_json::json;
 use sqlx::SqliteConnection;
 
 use crate::app::error::{AppError, AppResult};
-use crate::domain::{AggregateKind, GradeValue};
+use crate::domain::{AggregateKind, GradeValue, partial_closure};
 
 use super::super::source::SourceFile;
 use super::imports::prepare_import_version;
@@ -190,6 +190,13 @@ pub(super) async fn persist_grades(
         .execute(&mut *conn)
         .await?;
     }
+
+    let closure = partial_closure(gradebook);
+    sqlx::query("UPDATE partials SET status = ?, planned_total = 100 WHERE id = ?")
+        .bind(if closure.closed { "closed" } else { "open" })
+        .bind(partial_id)
+        .execute(&mut *conn)
+        .await?;
 
     Ok(())
 }

@@ -114,6 +114,13 @@ export function StudentPartialHero({
               {inProgress && showNp && (
                 <Badge variant="outline">Provisional</Badge>
               )}
+              {showNp && view.student && (
+                <Badge variant="secondary">
+                  {view.student.np_source === 'official'
+                    ? 'NP oficial'
+                    : 'NP calculada'}
+                </Badge>
+              )}
             </div>
 
             <div className="mt-2 flex flex-wrap items-baseline gap-2">

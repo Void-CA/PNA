@@ -26,9 +26,9 @@ export function StudentComparisonCard({ data }: { data: StudentPageData }) {
   const finalValue =
     data.student.final_grade === null
       ? '—'
-      : `${fmtScore(data.student.final_grade)}${
-          data.student.final_is_definitive ? '' : ' (provisional)'
-        }`;
+      : `${fmtScore(data.student.final_grade)} (${
+          data.student.final_source === 'official' ? 'oficial' : 'calculada'
+        }${data.student.final_is_definitive ? '' : ', provisional'})`;
   const deltaClass =
     data.delta === null
       ? 'text-slate-800'

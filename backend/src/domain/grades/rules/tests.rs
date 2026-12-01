@@ -57,6 +57,53 @@ fn all_zero_evaluation_is_likely_not_applied() {
 }
 
 #[test]
+fn official_final_governs_and_records_discrepancy() {
+    let result = course_result(Some(80.0), Some(90.0), Some(88.0), true);
+
+    assert_eq!(result.computed_final, Some(85.0));
+    assert_eq!(result.official_final, Some(88.0));
+    assert_eq!(result.final_grade, Some(88.0));
+    assert_eq!(result.source, GradeSource::Official);
+    assert_eq!(result.discrepancy, Some(3.0));
+    assert_eq!(result.passed, Some(true));
+    assert!(result.definitive);
+}
+
+#[test]
+fn computed_final_is_used_when_official_is_missing() {
+    let result = course_result(Some(80.0), Some(90.0), None, false);
+
+    assert_eq!(result.computed_final, Some(85.0));
+    assert_eq!(result.final_grade, Some(85.0));
+    assert_eq!(result.source, GradeSource::Computed);
+    assert_eq!(result.discrepancy, None);
+    assert!(!result.definitive);
+}
+
+#[test]
+fn course_status_uses_the_authoritative_final() {
+    let result = course_result(Some(80.0), Some(50.0), Some(75.0), true);
+
+    assert_eq!(
+        course_status_for_result(Some(80.0), Some(50.0), 100.0, 100.0, &result),
+        AcademicStatus::Approved,
+        "la nota final oficial gobierna sobre el promedio calculado"
+    );
+}
+
+#[test]
+fn official_final_governs_even_without_partial_nps() {
+    let result = course_result(None, None, Some(78.0), false);
+
+    assert_eq!(result.final_grade, Some(78.0));
+    assert_eq!(result.source, GradeSource::Official);
+    assert_eq!(
+        course_status_for_result(None, None, 0.0, 0.0, &result),
+        AcademicStatus::Approved
+    );
+}
+
+#[test]
 fn course_outcome_uses_final_grade_not_partial_projection() {
     assert_eq!(
         course_status(Some(36.0), Some(72.0), 60.0, 100.0),

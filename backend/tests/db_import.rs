@@ -144,7 +144,7 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -191,7 +191,7 @@ async fn migrates_existing_evaluations_to_canonical_kind() {
 }
 
 #[tokio::test]
-async fn migrates_v7_sources_to_v8_provenance() {
+async fn migrates_v7_sources_to_current_provenance() {
     let (pool, dir) = database().await;
     import::commit_import(
         &pool,
@@ -230,7 +230,7 @@ async fn migrates_v7_sources_to_v8_provenance() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
 
     let active_imports: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports WHERE active = 1")
         .fetch_one(&pool)
@@ -253,6 +253,13 @@ async fn migrates_v7_sources_to_v8_provenance() {
     assert!(provenance.0 > 0);
     assert_eq!(provenance.1, provenance.0);
     assert_eq!(provenance.2, provenance.0);
+
+    let statuses: Vec<String> =
+        sqlx::query_scalar("SELECT status FROM partials ORDER BY ordinal")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(statuses, vec!["open".to_string(), "closed".to_string()]);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -374,6 +381,132 @@ async fn imports_and_reloads_a_full_class() {
         .unwrap();
     assert_eq!(student.final_grade, Some(54.0));
     assert!(student.attendance_pct.is_some());
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn reimport_recomputes_persisted_partial_status() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+
+    sqlx::query(
+        "UPDATE partials SET status = 'closed' WHERE class_group_id = ? AND ordinal = 1",
+    )
+    .bind(class_group_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+
+    let statuses: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT ordinal, status FROM partials WHERE class_group_id = ? ORDER BY ordinal",
+    )
+    .bind(class_group_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        statuses,
+        vec![(1, "open".to_string()), (2, "closed".to_string())],
+        "la reimportación idéntica vuelve a derivar el estado desde el examen"
+    );
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn official_final_governs_detail_and_class_list() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+
+    let enrollment_id: i64 = sqlx::query_scalar(
+        "SELECT e.id FROM enrollments e JOIN students s ON s.id = e.student_id \
+         WHERE e.class_group_id = ? AND s.carnet = '24-A0201-0203'",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let partial1_id: i64 = sqlx::query_scalar(
+        "SELECT id FROM partials WHERE class_group_id = ? AND ordinal = 1",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    sqlx::query("UPDATE partial_results SET final_grade = 80 WHERE enrollment_id = ? AND partial_id = ?")
+        .bind(enrollment_id)
+        .bind(partial1_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    let student = detail
+        .course
+        .students
+        .iter()
+        .find(|student| student.carnet == "24-A0201-0203")
+        .unwrap();
+    assert_eq!(student.computed_final, Some(54.0));
+    assert_eq!(student.official_final, Some(80.0));
+    assert_eq!(student.final_grade, Some(80.0));
+    assert_eq!(student.final_source, pna_lib::domain::GradeSource::Official);
+    assert_eq!(student.final_discrepancy, Some(26.0));
+    assert_eq!(student.passed, Some(true));
+    assert_eq!(student.status, pna_lib::domain::AcademicStatus::Approved);
+
+    let classes = load_class_list(&pool, "active").await.unwrap();
+    let class = classes.iter().find(|item| item.class_group_id == class_group_id).unwrap();
+    let expected_average = detail
+        .course
+        .students
+        .iter()
+        .filter_map(|student| student.final_grade)
+        .sum::<f64>()
+        / detail
+            .course
+            .students
+            .iter()
+            .filter(|student| student.final_grade.is_some())
+            .count() as f64;
+    assert!((class.average_final.unwrap() - expected_average).abs() < 1e-9);
+    assert_eq!(
+        class.approved_count,
+        detail.course.class.approved_count as i64
+    );
 
     std::fs::remove_dir_all(dir).ok();
 }

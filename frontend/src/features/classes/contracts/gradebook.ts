@@ -45,6 +45,7 @@ export interface StudentPartialSummary {
   email: string | null;
   program: string | null;
   np: number;
+  np_source: 'official' | 'computed' | 'missing';
   official_np: number | null;
   computed_np: number;
   declared_total: number;

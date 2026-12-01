@@ -15,6 +15,9 @@ export interface CourseStudentSummary {
   mathematically_possible: boolean | null;
   status: AcademicStatus;
   official_final: number | null;
+  computed_final: number | null;
+  final_source: 'official' | 'computed' | 'missing';
+  final_discrepancy: number | null;
   attendance_pct: number | null;
 }
 

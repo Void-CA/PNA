@@ -12,8 +12,8 @@ use super::gradebook::load_gradebook;
 use super::imports::load_imports;
 use super::partials::load_partials;
 
-/// Cada parcial del curso vale 100 puntos. El estado no se administra a mano:
-/// un parcial se cierra cuando su examen tiene al menos una nota mayor que 0.
+/// Cada parcial del curso vale 100 puntos. El estado se persiste al importar
+/// notas con `partial_closure` y esta capa solo lo consume.
 const EXPECTED_PARTIAL_POINTS: f64 = 100.0;
 
 pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<ClassDetail> {
@@ -49,12 +49,8 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         }
     }
 
-    let partial1_closed = partial1
-        .as_ref()
-        .is_some_and(|gradebook| gradebook.has_positive_exam_grade());
-    let partial2_closed = partial2
-        .as_ref()
-        .is_some_and(|gradebook| gradebook.has_positive_exam_grade());
+    let partial1_closed = is_closed(&partials, 1);
+    let partial2_closed = is_closed(&partials, 2);
 
     let mut course = CourseAnalysis::build(
         partial1.as_ref(),
@@ -63,10 +59,7 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         attendance2.as_ref(),
     );
     let finals_are_definitive = partial1_closed && partial2_closed;
-    for student in &mut course.students {
-        student.final_is_definitive = finals_are_definitive;
-    }
-    course.class.finals_are_definitive = finals_are_definitive;
+    course.set_definitive(finals_are_definitive);
 
     let partial1_analytics = partial1.as_ref().map(|gradebook| {
         PartialEvaluationAnalytics::build(
@@ -151,4 +144,11 @@ fn status_for(closed: bool) -> PartialStatus {
     } else {
         PartialStatus::Open
     }
+}
+
+fn is_closed(partials: &[crate::features::classes::dto::PartialInfo], ordinal: i64) -> bool {
+    partials
+        .iter()
+        .find(|partial| partial.ordinal == ordinal)
+        .is_some_and(|partial| partial.status == "closed")
 }

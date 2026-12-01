@@ -74,15 +74,27 @@ export function StudentRowView({
             {fmtScore(student.final_grade)}
           </span>
           {student.final_grade !== null && (
-            <div
-              className={`text-[10px] font-bold uppercase tracking-wide ${
-                student.final_grade >= PASSING_SCORE
-                  ? 'text-emerald-700'
-                  : 'text-rose-700'
-              }`}
-            >
-              {courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))}
-            </div>
+            <>
+              <div
+                className={`text-[10px] font-bold uppercase tracking-wide ${
+                  student.final_grade >= PASSING_SCORE
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
+                }`}
+              >
+                {courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))}
+              </div>
+              <div
+                className="text-[10px] text-slate-400"
+                title={
+                  student.final_discrepancy === null
+                    ? undefined
+                    : `Calculada: ${fmtScore(student.computed_final)} · diferencia ${fmtScore(student.final_discrepancy)}`
+                }
+              >
+                {student.final_source === 'official' ? 'Oficial' : 'Calculada'}
+              </div>
+            </>
           )}
         </TableCell>
       )}

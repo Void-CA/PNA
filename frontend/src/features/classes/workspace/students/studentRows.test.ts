@@ -41,6 +41,9 @@ function courseStudent(
     mathematically_possible: null,
     status: 'InProgress',
     official_final: null,
+    computed_final: null,
+    final_source: 'missing',
+    final_discrepancy: null,
     attendance_pct: null,
     ...patch,
   };
@@ -59,6 +62,7 @@ function partial2(
         email: null,
         program: null,
         np: 65,
+        np_source: 'computed',
         official_np: null,
         computed_np: 65,
         declared_total: 100,

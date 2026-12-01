@@ -22,10 +22,11 @@ pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, Parse
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};
 pub use error::EngineError;
 pub use grades::{
-    AcademicStatus, AggregateColumn, AggregateKind, EvaluationColumn, EvaluationKind, GradeRecord,
-    GradeValue, MIN_PASSING_SUM, MaxScoreSource, PASSING_SCORE, ParseWarning, ParsedGradebook,
-    course_status, final_grade, final_passed, mathematically_possible, parse_cell, partial_status,
-    points_needed_in_p2,
+    AcademicStatus, AggregateColumn, AggregateKind, CourseResult, EvaluationColumn, EvaluationKind,
+    GradeRecord, GradeSource, GradeValue, MIN_PASSING_SUM, MaxScoreSource, PASSING_SCORE,
+    ParseWarning, ParsedGradebook, PartialClosure, course_result, course_status,
+    course_status_for_result, final_grade, final_passed, mathematically_possible, parse_cell,
+    partial_closure, partial_status, points_needed_in_p2,
 };
 pub use parsing::{
     ClassMetadata, ParsedSheet, SheetKind, detect_and_parse, parse_attendance, parse_gradebook,

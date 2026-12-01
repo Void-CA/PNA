@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::domain::grades::model::ParsedGradebook;
+
 /// Nota mínima aprobatoria del curso.
 pub const PASSING_SCORE: f64 = 70.0;
 
@@ -17,6 +19,32 @@ const SCORE_EPSILON: f64 = 1e-9;
 /// Un grupo muy pequeño no da evidencia suficiente: un 0 individual puede ser
 /// una nota real. La regla se activa con cursos de al menos este tamaño.
 const MIN_ALL_ZERO_ROSTER: usize = 5;
+
+/// Procedencia de un valor académico.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GradeSource {
+    Official,
+    Computed,
+    Missing,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseResult {
+    pub official_final: Option<f64>,
+    pub computed_final: Option<f64>,
+    pub final_grade: Option<f64>,
+    pub source: GradeSource,
+    pub definitive: bool,
+    pub passed: Option<bool>,
+    /// `official_final - computed_final` cuando ambos existen.
+    pub discrepancy: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PartialClosure {
+    pub closed: bool,
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AcademicStatus {
@@ -52,6 +80,74 @@ pub fn mathematically_possible(np1: f64) -> bool {
 
 pub fn final_passed(final_grade: f64) -> bool {
     final_grade >= PASSING_SCORE
+}
+
+/// Política única de cierre de parcial.
+pub fn partial_closure(gradebook: &ParsedGradebook) -> PartialClosure {
+    PartialClosure {
+        closed: gradebook.has_positive_exam_grade(),
+    }
+}
+
+/// Política única de resultado final del curso.
+///
+/// El valor oficial, si existe, gobierna. El calculado se conserva para
+/// verificación y para marcar discrepancias.
+pub fn course_result(
+    np1: Option<f64>,
+    np2: Option<f64>,
+    official_final: Option<f64>,
+    definitive: bool,
+) -> CourseResult {
+    let computed_final = match (np1, np2) {
+        (Some(first), Some(second)) => Some(final_grade(first, second)),
+        _ => None,
+    };
+    let final_grade = official_final.or(computed_final);
+    let source = if official_final.is_some() {
+        GradeSource::Official
+    } else if computed_final.is_some() {
+        GradeSource::Computed
+    } else {
+        GradeSource::Missing
+    };
+    let passed = final_grade.map(final_passed);
+    let discrepancy = official_final
+        .zip(computed_final)
+        .map(|(official, computed)| official - computed);
+
+    CourseResult {
+        official_final,
+        computed_final,
+        final_grade,
+        source,
+        definitive,
+        passed,
+        discrepancy,
+    }
+}
+
+pub fn course_status_for_result(
+    np1: Option<f64>,
+    np2: Option<f64>,
+    declared_total_p1: f64,
+    declared_total_p2: f64,
+    result: &CourseResult,
+) -> AcademicStatus {
+    if (np1.is_some() && np2.is_some()) || result.official_final.is_some() {
+        result
+            .final_grade
+            .map(|grade| {
+                if final_passed(grade) {
+                    AcademicStatus::Approved
+                } else {
+                    AcademicStatus::Failed
+                }
+            })
+            .unwrap_or(AcademicStatus::InProgress)
+    } else {
+        course_status(np1, np2, declared_total_p1, declared_total_p2)
+    }
 }
 
 /// ¿La evaluación probablemente todavía no se realizó?

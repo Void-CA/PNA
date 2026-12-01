@@ -4,8 +4,8 @@ use crate::domain::grades::model::{
     EvaluationKind, GradeValue, MaxScoreSource, ParseWarning, ParsedGradebook,
 };
 use crate::domain::grades::rules::{
-    AcademicStatus, evaluation_likely_not_applied, mathematically_possible, partial_status,
-    points_needed_in_p2,
+    AcademicStatus, GradeSource, evaluation_likely_not_applied, mathematically_possible,
+    partial_status, points_needed_in_p2,
 };
 use crate::domain::parsing::metadata::ClassMetadata;
 
@@ -39,6 +39,7 @@ pub struct StudentPartialSummary {
     pub email: Option<String>,
     pub program: Option<String>,
     pub np: f64,
+    pub np_source: GradeSource,
     pub official_np: Option<f64>,
     pub computed_np: f64,
     pub declared_total: f64,
@@ -135,6 +136,13 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                 let np = gradebook.np(record);
                 let official_np = gradebook.official_np(record);
                 let computed_np = gradebook.computed_np(record);
+                let np_source = if official_np.is_some() {
+                    GradeSource::Official
+                } else if record.grades.iter().any(GradeValue::is_applied) {
+                    GradeSource::Computed
+                } else {
+                    GradeSource::Missing
+                };
                 let lost_points = if declared_total > 0.0 {
                     Some((declared_total - np).max(0.0))
                 } else {
@@ -165,6 +173,7 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                     email: record.email.clone(),
                     program: record.program.clone(),
                     np,
+                    np_source,
                     official_np,
                     computed_np,
                     declared_total,

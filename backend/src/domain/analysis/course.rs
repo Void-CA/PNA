@@ -4,7 +4,7 @@ use crate::domain::attendance::model::{AttendanceRecord, ParsedAttendance};
 use crate::domain::carnet::{carnet_identity, carnet_segments, clean_carnet};
 use crate::domain::grades::model::{GradeRecord, ParsedGradebook};
 use crate::domain::grades::rules::{
-    AcademicStatus, PASSING_SCORE, course_status, final_grade, mathematically_possible,
+    AcademicStatus, GradeSource, course_result, course_status_for_result, mathematically_possible,
     points_needed_in_p2,
 };
 use crate::domain::parsing::metadata::ClassMetadata;
@@ -31,6 +31,10 @@ pub struct CourseStudentSummary {
     pub mathematically_possible: Option<bool>,
     pub status: AcademicStatus,
     pub official_final: Option<f64>,
+    pub computed_final: Option<f64>,
+    pub final_source: GradeSource,
+    /// Diferencia entre la nota final oficial y la calculada.
+    pub final_discrepancy: Option<f64>,
     pub attendance_pct: Option<f64>,
 }
 
@@ -127,6 +131,15 @@ impl CourseAnalysis {
             }
         }
 
+        let declared1 = analysis1
+            .as_ref()
+            .map(|analysis| analysis.class.declared_total)
+            .unwrap_or(0.0);
+        let declared2 = analysis2
+            .as_ref()
+            .map(|analysis| analysis.class.declared_total)
+            .unwrap_or(0.0);
+
         for student in &mut students {
             let first = analysis1
                 .as_ref()
@@ -137,52 +150,31 @@ impl CourseAnalysis {
 
             if let Some(first) = first {
                 student.np1 = Some(first.np);
-                student.official_final = first.official_final;
             }
             if let Some(second) = second {
                 student.np2 = Some(second.np);
             }
 
-            student.final_grade = match (student.np1, student.np2) {
-                (Some(np1), Some(np2)) => Some(final_grade(np1, np2)),
-                _ => None,
-            };
-            student.passed = student.final_grade.map(|grade| grade >= PASSING_SCORE);
+            let official_final = first
+                .and_then(|student| student.official_final)
+                .or_else(|| second.and_then(|student| student.official_final));
+            let result = course_result(student.np1, student.np2, official_final, false);
+
+            student.final_grade = result.final_grade;
+            student.official_final = result.official_final;
+            student.computed_final = result.computed_final;
+            student.final_source = result.source;
+            student.final_discrepancy = result.discrepancy;
+            student.passed = result.passed;
             student.points_needed_in_p2 = student.np1.map(points_needed_in_p2);
             student.mathematically_possible = student.np1.map(mathematically_possible);
-            student.status = match (student.np1, student.np2) {
-                (Some(np1), Some(np2)) => course_status(
-                    Some(np1),
-                    Some(np2),
-                    analysis1
-                        .as_ref()
-                        .map(|analysis| analysis.class.declared_total)
-                        .unwrap_or(0.0),
-                    analysis2
-                        .as_ref()
-                        .map(|analysis| analysis.class.declared_total)
-                        .unwrap_or(0.0),
-                ),
-                (Some(np1), None) => course_status(
-                    Some(np1),
-                    None,
-                    analysis1
-                        .as_ref()
-                        .map(|analysis| analysis.class.declared_total)
-                        .unwrap_or(0.0),
-                    0.0,
-                ),
-                (None, Some(np2)) => course_status(
-                    None,
-                    Some(np2),
-                    0.0,
-                    analysis2
-                        .as_ref()
-                        .map(|analysis| analysis.class.declared_total)
-                        .unwrap_or(0.0),
-                ),
-                (None, None) => AcademicStatus::InProgress,
-            };
+            student.status = course_status_for_result(
+                student.np1,
+                student.np2,
+                declared1,
+                declared2,
+                &result,
+            );
 
             student.attendance_pct = combined_attendance(
                 attendance_analysis1.as_ref(),
@@ -237,6 +229,15 @@ impl CourseAnalysis {
             attendance2: attendance_analysis2,
             students,
             class,
+        }
+    }
+
+    /// Marca el resultado como definitivo cuando ambos parciales están cerrados.
+    /// El valor y su procedencia no cambian: solo se declara su carácter final.
+    pub fn set_definitive(&mut self, definitive: bool) {
+        self.class.finals_are_definitive = definitive;
+        for student in &mut self.students {
+            student.final_is_definitive = definitive;
         }
     }
 }
@@ -393,6 +394,9 @@ fn upsert_course_student(
         mathematically_possible: None,
         status: AcademicStatus::InProgress,
         official_final: None,
+        computed_final: None,
+        final_source: GradeSource::Missing,
+        final_discrepancy: None,
         attendance_pct: None,
     });
 }

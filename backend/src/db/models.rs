@@ -99,11 +99,10 @@ pub struct Partial {
     pub class_group_id: i64,
     pub ordinal: i64,
     pub label: String,
-    /// Campo legado. El estado efectivo se deriva del examen: el parcial está
-    /// cerrado cuando tiene al menos una nota de examen mayor que 0.
+    /// Estado autoritativo del parcial. Se deriva del examen con
+    /// `partial_closure` al importar notas y se lee desde aquí.
     pub status: String,
-    /// Campo legado. Cada parcial vale 100 puntos; el total efectivo no se
-    /// administra desde la base.
+    /// Total planificado del parcial. Hoy siempre 100.
     pub planned_total: Option<f64>,
     pub created_at: i64,
 }

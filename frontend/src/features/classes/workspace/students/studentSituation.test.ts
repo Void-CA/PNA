@@ -20,6 +20,9 @@ function student(
     mathematically_possible: true,
     status: 'Warning',
     official_final: null,
+    computed_final: null,
+    final_source: 'missing',
+    final_discrepancy: null,
     attendance_pct: null,
     ...patch,
   };

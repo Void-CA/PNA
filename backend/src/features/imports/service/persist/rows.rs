@@ -174,7 +174,7 @@ pub(super) async fn upsert_partial(
     let (id,): (i64,) = sqlx::query_as(
         "INSERT INTO partials \
          (class_group_id, ordinal, label, status, planned_total, created_at) \
-         VALUES (?, ?, ?, 'open', NULL, ?) \
+         VALUES (?, ?, ?, 'open', 100, ?) \
          ON CONFLICT(class_group_id, ordinal) DO UPDATE SET label = excluded.label RETURNING id",
     )
     .bind(class_group_id)

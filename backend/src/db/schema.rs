@@ -32,6 +32,9 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     if previous_version < 8 {
         backfill_source_provenance(pool).await?;
     }
+    if previous_version < 9 {
+        backfill_partial_status(pool).await?;
+    }
     migrate_student_identity(pool).await?;
     // El índice se crea después de la migración para que las bases existentes
     // ya tengan la columna `content_hash`.
@@ -44,7 +47,7 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     )
     .execute(pool)
     .await?;
-    sqlx::query("PRAGMA user_version = 8").execute(pool).await?;
+    sqlx::query("PRAGMA user_version = 9").execute(pool).await?;
     Ok(())
 }
 
@@ -198,6 +201,34 @@ async fn backfill_source_provenance(pool: &SqlitePool) -> AppResult<()> {
     sqlx::query(
         "UPDATE partial_results SET final_source = 'official' \
          WHERE final_grade IS NOT NULL AND final_source IS NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
+/// Migración única: persiste el estado de cierre que antes se recalculaba en
+/// cada consulta. A partir de aquí `partials.status` es la autoridad de lectura.
+async fn backfill_partial_status(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query("UPDATE partials SET planned_total = 100 WHERE planned_total IS NULL")
+        .execute(pool)
+        .await?;
+
+    sqlx::query(
+        "UPDATE partials SET status = CASE WHEN \
+            EXISTS ( \
+                SELECT 1 FROM aggregate_columns ac \
+                JOIN partial_results pr ON pr.partial_id = ac.partial_id \
+                WHERE ac.partial_id = partials.id AND ac.kind = 'exa' \
+                  AND (ac.weight_percent IS NULL OR ac.weight_percent > 0) \
+                  AND pr.exa > 0 \
+            ) OR EXISTS ( \
+                SELECT 1 FROM evaluations ev \
+                JOIN grades g ON g.evaluation_id = ev.id \
+                WHERE ev.partial_id = partials.id AND ev.kind = 'exam' \
+                  AND COALESCE(g.numeric_value, g.obtained) > 0 \
+            ) THEN 'closed' ELSE 'open' END",
     )
     .execute(pool)
     .await?;
