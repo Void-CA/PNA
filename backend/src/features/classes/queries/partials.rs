@@ -1,6 +1,7 @@
 use sqlx::{Row, SqlitePool};
 
 use crate::app::error::AppResult;
+use crate::domain::TOTAL_PARTIAL_POINTS;
 use crate::features::classes::dto::PartialInfo;
 
 pub async fn load_partials(pool: &SqlitePool, class_group_id: i64) -> AppResult<Vec<PartialInfo>> {
@@ -28,7 +29,7 @@ pub async fn load_partials(pool: &SqlitePool, class_group_id: i64) -> AppResult<
                 status: row.try_get("status")?,
                 status_reason: None,
                 planned_total: row.try_get("planned_total")?,
-                expected_total: 100.0,
+                expected_total: TOTAL_PARTIAL_POINTS,
                 observed_total: None,
                 pending_total: None,
                 has_grades: evaluation_count > 0,

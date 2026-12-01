@@ -3,7 +3,8 @@ use sqlx::{Row, SqlitePool};
 use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
 use crate::domain::{
-    ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus, build_projection,
+    ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus,
+    TOTAL_PARTIAL_POINTS, build_projection,
 };
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::{ClassDetail, ClassInconsistency};
@@ -11,10 +12,6 @@ use crate::features::classes::dto::{ClassDetail, ClassInconsistency};
 use super::gradebook::load_gradebook;
 use super::imports::load_imports;
 use super::partials::load_partials;
-
-/// Cada parcial del curso vale 100 puntos. El estado se persiste al importar
-/// notas con `partial_closure` y esta capa solo lo consume.
-const EXPECTED_PARTIAL_POINTS: f64 = 100.0;
 
 pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<ClassDetail> {
     let metadata = metadata_for_class_group(pool, class_group_id).await?;
@@ -69,14 +66,14 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         PartialEvaluationAnalytics::build(
             gradebook,
             status_for(partial1_closed),
-            Some(EXPECTED_PARTIAL_POINTS),
+            Some(TOTAL_PARTIAL_POINTS),
         )
     });
     let partial2_analytics = partial2.as_ref().map(|gradebook| {
         PartialEvaluationAnalytics::build(
             gradebook,
             status_for(partial2_closed),
-            Some(EXPECTED_PARTIAL_POINTS),
+            Some(TOTAL_PARTIAL_POINTS),
         )
     });
     let projection = partial2_analytics
@@ -112,8 +109,8 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
 
         partial.status = if closed { "closed" } else { "open" }.to_string();
         partial.status_reason = closed.then(|| "exam".to_string());
-        partial.planned_total = Some(EXPECTED_PARTIAL_POINTS);
-        partial.expected_total = EXPECTED_PARTIAL_POINTS;
+        partial.planned_total = Some(TOTAL_PARTIAL_POINTS);
+        partial.expected_total = TOTAL_PARTIAL_POINTS;
         partial.observed_total = analytics.map(|analytics| analytics.observed_weight);
         partial.pending_total = analytics.and_then(|analytics| analytics.pending_weight);
         partial.has_applied_grades =

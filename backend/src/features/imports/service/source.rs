@@ -119,11 +119,7 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
 
     Ok(SourceFile {
         path: path.to_string(),
-        file_name: path_buf
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or(path)
-            .to_string(),
+        file_name: source_label,
         file_hash: hash,
         content_hash,
         size_bytes: bytes.len() as i64,

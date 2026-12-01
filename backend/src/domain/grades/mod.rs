@@ -9,6 +9,6 @@ pub use model::{
 pub use parser::{parse_cell, parse_gradebook, parse_gradebook_sheet};
 pub use rules::{
     AcademicStatus, CourseResult, GradeSource, MIN_PASSING_SUM, PASSING_SCORE, PartialClosure,
-    course_result, course_status, course_status_for_result, final_grade, final_passed,
-    mathematically_possible, partial_closure, partial_status, points_needed_in_p2,
+    TOTAL_PARTIAL_POINTS, course_result, course_status, course_status_for_result, final_grade,
+    final_passed, mathematically_possible, partial_closure, partial_status, points_needed_in_p2,
 };

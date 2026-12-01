@@ -169,7 +169,7 @@ impl CourseAnalysis {
             let official_final = first
                 .and_then(|student| student.official_final)
                 .or_else(|| second.and_then(|student| student.official_final));
-            let result = course_result(student.np1, student.np2, official_final, false);
+            let result = course_result(student.np1, student.np2, official_final);
 
             student.final_grade = result.final_grade;
             student.official_final = result.official_final;

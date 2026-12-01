@@ -162,7 +162,6 @@ function attendance(students: AttendanceStudentSummary[]): AttendanceAnalysis {
       session_count: 10,
       held_sessions: 10,
       overall_pct: 80,
-      at_risk_count: 0,
       lost_right_count: 0,
     },
     warnings: [],

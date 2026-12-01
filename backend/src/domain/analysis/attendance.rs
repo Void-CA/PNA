@@ -42,7 +42,6 @@ pub struct AttendanceClassSummary {
     pub session_count: usize,
     pub held_sessions: usize,
     pub overall_pct: Option<f64>,
-    pub at_risk_count: usize,
     pub lost_right_count: usize,
 }
 
@@ -156,10 +155,6 @@ impl From<&AttendanceSheet> for AttendanceAnalysis {
             } else {
                 None
             },
-            at_risk_count: students
-                .iter()
-                .filter(|student| student.right == AttendanceRight::Lost)
-                .count(),
             lost_right_count: students
                 .iter()
                 .filter(|student| student.right == AttendanceRight::Lost)

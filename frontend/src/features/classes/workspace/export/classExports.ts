@@ -11,6 +11,7 @@ import {
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
+  ATTENDANCE_MIN_PCT,
   academicRiskLabel,
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
@@ -210,7 +211,7 @@ export async function exportAttendancePdf(
       `Sesiones: ${analysis.class.session_count}`,
       `Realizadas: ${analysis.class.held_sessions}`,
       `Asistencia general: ${fmtPercent(analysis.class.overall_pct, 1)}`,
-      `Sin derecho (<80%): ${analysis.class.at_risk_count}`,
+      `Sin derecho (<${ATTENDANCE_MIN_PCT}%): ${analysis.class.lost_right_count}`,
     ].join('   |   '),
     40,
     78,

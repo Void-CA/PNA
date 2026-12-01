@@ -42,7 +42,6 @@ export interface AttendanceClassSummary {
   session_count: number;
   held_sessions: number;
   overall_pct: number | null;
-  at_risk_count: number;
   lost_right_count: number;
 }
 

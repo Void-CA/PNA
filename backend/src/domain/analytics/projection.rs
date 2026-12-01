@@ -122,8 +122,7 @@ pub fn build_projection(
                 notes.push(MetricNote::LowCoverage);
             }
             if partial2.status == PartialStatus::Closed
-                && partial_student
-                    .is_some_and(|candidate| has_not_recorded(candidate))
+                && partial_student.is_some_and(has_not_recorded)
             {
                 notes.push(MetricNote::LowCoverage);
             }
@@ -154,16 +153,16 @@ pub fn build_projection(
                 (np2.unwrap_or(0.0) / graded).clamp(0.0, 1.0)
             });
             let scenarios = if partial2.status == PartialStatus::Open {
-                build_scenarios(
+                build_scenarios(ScenarioInputs {
                     np1,
-                    np2,
+                    np2_current: np2,
                     need_total,
                     remaining_max,
-                    required_rate_low,
+                    threshold_rate: required_rate_low,
                     current_rate,
                     conservative_rate,
                     favorable_rate,
-                )
+                })
             } else {
                 Vec::new()
             };
@@ -295,7 +294,7 @@ fn has_not_recorded(student: &crate::domain::analysis::StudentPartialSummary) ->
         .any(|grade| matches!(grade, GradeValue::NotRecorded))
 }
 
-fn build_scenarios(
+struct ScenarioInputs {
     np1: Option<f64>,
     np2_current: Option<f64>,
     need_total: Option<f64>,
@@ -304,7 +303,20 @@ fn build_scenarios(
     current_rate: Option<f64>,
     conservative_rate: Option<f64>,
     favorable_rate: Option<f64>,
-) -> Vec<ProjectionScenario> {
+}
+
+fn build_scenarios(inputs: ScenarioInputs) -> Vec<ProjectionScenario> {
+    let ScenarioInputs {
+        np1,
+        np2_current,
+        need_total,
+        remaining_max,
+        threshold_rate,
+        current_rate,
+        conservative_rate,
+        favorable_rate,
+    } = inputs;
+
     let (Some(np1), Some(remaining)) = (np1, remaining_max) else {
         return Vec::new();
     };

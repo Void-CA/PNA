@@ -117,14 +117,7 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
         let mut finals = inputs
             .iter()
             .filter(|((class_id, _), _)| *class_id == class_group_id)
-            .map(|(_, input)| {
-                course_result(
-                    input.np1,
-                    input.np2,
-                    input.official_final,
-                    finals_are_definitive,
-                )
-            })
+            .map(|(_, input)| course_result(input.np1, input.np2, input.official_final))
             .filter_map(|result| result.final_grade)
             .collect::<Vec<_>>();
         finals.sort_by(|left, right| {

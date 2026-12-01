@@ -130,7 +130,6 @@ function someAttendance(): AttendanceAnalysis {
       session_count: 10,
       held_sessions: 10,
       overall_pct: 90,
-      at_risk_count: 0,
       lost_right_count: 0,
     },
     warnings: [],

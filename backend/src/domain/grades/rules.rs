@@ -35,7 +35,6 @@ pub struct CourseResult {
     pub computed_final: Option<f64>,
     pub final_grade: Option<f64>,
     pub source: GradeSource,
-    pub definitive: bool,
     pub passed: Option<bool>,
     /// `official_final - computed_final` cuando ambos existen.
     pub discrepancy: Option<f64>,
@@ -97,7 +96,6 @@ pub fn course_result(
     np1: Option<f64>,
     np2: Option<f64>,
     official_final: Option<f64>,
-    definitive: bool,
 ) -> CourseResult {
     let computed_final = match (np1, np2) {
         (Some(first), Some(second)) => Some(final_grade(first, second)),
@@ -121,7 +119,6 @@ pub fn course_result(
         computed_final,
         final_grade,
         source,
-        definitive,
         passed,
         discrepancy,
     }

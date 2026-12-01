@@ -1,10 +1,10 @@
-/// Utilidades para la identidad del carnet.
-///
-/// El carnet del sistema académico tiene tres segmentos:
-/// `YY-CCCCC-NNNN`. De forma excepcional puede llevar un cuarto segmento
-/// cuando el estudiante cambia de carrera, por ejemplo
-/// `23-A0400-0249-A02`. Ese cuarto segmento describe la carrera nueva, no
-/// una persona nueva: la identidad estable son los primeros tres segmentos.
+//! Utilidades para la identidad del carnet.
+//!
+//! El carnet del sistema académico tiene tres segmentos:
+//! `YY-CCCCC-NNNN`. De forma excepcional puede llevar un cuarto segmento
+//! cuando el estudiante cambia de carrera, por ejemplo
+//! `23-A0400-0249-A02`. Ese cuarto segmento describe la carrera nueva, no
+//! una persona nueva: la identidad estable son los primeros tres segmentos.
 
 /// Devuelve el carnet sin espacios sobrantes.
 pub fn clean_carnet(carnet: &str) -> String {
