@@ -101,7 +101,7 @@ export function buildStudentSituation(
         detail: `La suma actual ya alcanza ${MIN_PASSING_SUM}. Quedan ${fmtNumber(
           remaining,
           0,
-        )} puntos por jugar.`,
+        )} puntos por definir.`,
       };
     }
 

@@ -62,7 +62,7 @@ export function StudentScenariosCard({
                 ? 'No se puede proyectar mientras falte información de un parcial.'
                 : projection.remaining_max === null
                   ? 'No se puede proyectar: el estudiante no tiene registro en el segundo parcial.'
-                  : 'No quedan puntos por jugar en el segundo parcial.'}
+                  : 'No quedan puntos por definir en el segundo parcial.'}
           </p>
         </CardContent>
       </Card>
@@ -86,7 +86,7 @@ export function StudentScenariosCard({
             : `Quedan ${fmtNumber(
                 remaining,
                 0,
-              )} pts por jugar${
+              )} pts por definir${
                 need === null || rate === null
                   ? ''
                   : ` · el umbral exige ${fmtNumber(need, 0)} (${fmtPercent(

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
@@ -21,32 +22,44 @@ import type { AttentionItem } from './overviewData';
 
 export function AttentionList({
   title,
+  note,
   items,
   emptyText,
+  emptyAction,
+  showAcademic = true,
+  showAttendance = true,
   onOpen,
 }: {
   title: string;
+  note?: ReactNode;
   items: AttentionItem[];
   emptyText: string;
+  emptyAction?: ReactNode;
+  showAcademic?: boolean;
+  showAttendance?: boolean;
   onOpen: (carnet: string) => void;
 }) {
+  const showTable = items.length > 0 && (showAcademic || showAttendance);
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        {note && <p className="text-xs text-slate-500">{note}</p>}
       </CardHeader>
       <CardContent className="p-0">
-        {items.length === 0 ? (
+        {!showTable ? (
           <div className="px-[var(--card-pad)] py-4 text-sm text-slate-500">
-            {emptyText}
+            <p>{emptyText}</p>
+            {emptyAction && <div className="mt-3">{emptyAction}</div>}
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Estudiante</TableHead>
-                <TableHead>Riesgo académico</TableHead>
-                <TableHead>Asistencia</TableHead>
+                {showAcademic && <TableHead>Riesgo académico</TableHead>}
+                {showAttendance && <TableHead>Asistencia</TableHead>}
                 <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
@@ -74,32 +87,37 @@ export function AttentionList({
                       {student.carnet}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={academicRiskClass(student.academicRisk)}
-                      >
-                        {academicRiskLabel(student.academicRisk)}
-                      </Badge>
-                      <span className="text-xs text-slate-500">
-                        {student.academicDetail}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={attendanceRightClass(student.attendanceRight)}
-                      >
-                        {attendanceRightShortLabel(student.attendanceRight)}
-                      </Badge>
-                      <span className="text-xs text-slate-500">
-                        {student.attendanceDetail}
-                      </span>
-                    </div>
-                  </TableCell>
+                  {showAcademic && (
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          title={academicRiskTitle(student)}
+                          className={academicRiskClass(student.academicRisk)}
+                        >
+                          {academicRiskLabel(student.academicRisk)}
+                        </Badge>
+                        <span className="text-xs text-slate-500">
+                          {student.academicDetail}
+                        </span>
+                      </div>
+                    </TableCell>
+                  )}
+                  {showAttendance && (
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={attendanceRightClass(student.attendanceRight)}
+                        >
+                          {attendanceRightShortLabel(student.attendanceRight)}
+                        </Badge>
+                        <span className="text-xs text-slate-500">
+                          {student.attendanceDetail}
+                        </span>
+                      </div>
+                    </TableCell>
+                  )}
                   <TableCell className="text-right">
                     <ChevronRight
                       size={15}
@@ -114,4 +132,11 @@ export function AttentionList({
       </CardContent>
     </Card>
   );
+}
+
+function academicRiskTitle(student: AttentionItem): string | undefined {
+  if (student.academicRisk === 'no_data') return undefined;
+  return student.academicRiskBasis === 'final'
+    ? 'Riesgo calculado con la nota final'
+    : 'Riesgo calculado con el avance del parcial';
 }

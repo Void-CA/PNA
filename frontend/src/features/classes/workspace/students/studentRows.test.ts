@@ -1,6 +1,205 @@
 import { describe, expect, it } from 'vitest';
 
-import { ariaSortFor, type StudentSort } from './studentRows';
+import type {
+  CourseAnalysis,
+  CourseStudentSummary,
+} from '@/features/classes/contracts/course';
+import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
+import {
+  ariaSortFor,
+  buildStudentRows,
+  countStudentRisks,
+  type StudentSort,
+} from './studentRows';
+
+const metadata = {
+  period: 'IIIC-2026',
+  course_code: '0410',
+  course_name: 'Tecnologías de la Información',
+  group_label: 'Gpo 1',
+  year_label: '2026',
+  program_label: 'Ingeniería en Sistemas',
+  description_lines: [],
+};
+
+function courseStudent(
+  patch: Partial<CourseStudentSummary> = {},
+): CourseStudentSummary {
+  return {
+    carnet: '00-0000-1000',
+    name: 'Ana López',
+    program: null,
+    np1: null,
+    np2: 65,
+    final_grade: null,
+    final_is_definitive: false,
+    passed: null,
+    points_needed_in_p2: null,
+    mathematically_possible: null,
+    status: 'InProgress',
+    official_final: null,
+    attendance_pct: null,
+    ...patch,
+  };
+}
+
+function partial2(
+  patch: Partial<PartialAnalysis['students'][number]> = {},
+): PartialAnalysis {
+  return {
+    metadata,
+    evaluations: [],
+    students: [
+      {
+        carnet: '00-0000-1000',
+        name: 'Ana López',
+        email: null,
+        program: null,
+        np: 65,
+        official_np: null,
+        computed_np: 65,
+        declared_total: 100,
+        grades: [],
+        lost_points: 35,
+        progress_pct: 65,
+        percentile: 50,
+        status: 'Warning',
+        official_final: null,
+        points_needed_in_p2: 74,
+        mathematically_possible: true,
+        ...patch,
+      },
+    ],
+    class: {
+      student_count: 1,
+      evaluation_count: 0,
+      declared_total: 100,
+      overall_average: 65,
+      overall_std_dev: null,
+      approved_count: 0,
+      failed_count: 0,
+      on_track_count: 0,
+      warning_count: 1,
+      critical_count: 0,
+      in_progress_count: 0,
+    },
+    warnings: [],
+  };
+}
+
+function course(
+  students: CourseStudentSummary[],
+  partial: PartialAnalysis,
+): CourseAnalysis {
+  return {
+    metadata,
+    partial1: null,
+    partial2: partial,
+    attendance1: null,
+    attendance2: null,
+    students,
+    class: {
+      student_count: students.length,
+      partial1_students: 0,
+      partial2_students: students.length,
+      approved_count: 0,
+      failed_count: 0,
+      in_progress_count: students.length,
+      average_final: null,
+      finals_are_definitive: false,
+    },
+  };
+}
+
+describe('student rows with only the second partial', () => {
+  it('uses the second partial as the risk basis when the final grade is unavailable', () => {
+    const rows = buildStudentRows(
+      course([courseStudent()], partial2()),
+      2,
+      partial2(),
+      null,
+    );
+
+    expect(rows[0]).toMatchObject({
+      np1: null,
+      np2: 65,
+      final_grade: null,
+      academicRisk: 'attention',
+      academicRiskBasis: 'partial',
+      rangePct: 65,
+      attendanceRight: 'no_data',
+    });
+  });
+
+  it('does not turn an in-progress partial into a zero', () => {
+    const rows = buildStudentRows(
+      course(
+        [courseStudent({ np2: 0 })],
+        partial2({ np: 0, progress_pct: 0, status: 'InProgress' }),
+      ),
+      2,
+      partial2({ np: 0, progress_pct: 0, status: 'InProgress' }),
+      null,
+    );
+
+    expect(rows[0]).toMatchObject({
+      np1: null,
+      np2: null,
+      final_grade: null,
+      academicRisk: 'no_data',
+      academicRiskBasis: 'partial',
+      rangePct: null,
+    });
+  });
+
+  it('separates known risks from missing data in the summary counts', () => {
+    const rows = buildStudentRows(
+      course(
+        [courseStudent(), courseStudent({ carnet: '00-0000-1001', name: 'Bruno' })],
+        {
+          ...partial2(),
+          students: [
+            partial2().students[0],
+            {
+              ...partial2().students[0],
+              carnet: '00-0000-1001',
+              name: 'Bruno',
+              np: 0,
+              progress_pct: 0,
+              status: 'InProgress',
+            },
+          ],
+          class: { ...partial2().class, student_count: 2 },
+        },
+      ),
+      2,
+      {
+        ...partial2(),
+        students: [
+          partial2().students[0],
+          {
+            ...partial2().students[0],
+            carnet: '00-0000-1001',
+            name: 'Bruno',
+            np: 0,
+            progress_pct: 0,
+            status: 'InProgress',
+          },
+        ],
+        class: { ...partial2().class, student_count: 2 },
+      },
+      null,
+    );
+
+    expect(countStudentRisks(rows)).toMatchObject({
+      attention: 1,
+      noData: 1,
+      known: 1,
+      attendanceKnown: 0,
+      attendanceNoData: 2,
+    });
+  });
+});
 
 describe('student table sorting state', () => {
   it('marks the active column as ascending', () => {

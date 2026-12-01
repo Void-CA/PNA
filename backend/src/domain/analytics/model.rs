@@ -230,7 +230,7 @@ pub struct StudentProjection {
     /// Puntos ya perdidos en lo evaluado del segundo parcial.
     pub np2_lost: Option<f64>,
     /// Máximo NP2 que el estudiante puede alcanzar si gana todos los puntos
-    /// que quedan por jugar.
+    /// que quedan por definir.
     pub np2_max_achievable: Option<f64>,
     pub final_grade: Option<f64>,
     pub passed: Option<bool>,

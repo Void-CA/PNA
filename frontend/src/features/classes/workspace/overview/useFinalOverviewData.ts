@@ -5,7 +5,12 @@ import {
   partialLabel,
   partialShortLabel,
 } from '@/features/classes/lib/format';
-import { academicRiskFromFinal, isAcademicRisk, isAttendanceRisk } from '@/features/classes/lib/risk';
+import {
+  academicRiskBasisForPhase,
+  academicRiskFromFinal,
+  isAcademicRisk,
+  isAttendanceRisk,
+} from '@/features/classes/lib/risk';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   OUTCOME_COLORS,
@@ -54,17 +59,17 @@ export function useFinalOverviewData(course: CourseAnalysis) {
   const comparison = [
     {
       name: partialLabel(1),
-      promedio: course.partial1?.class.overall_average ?? 0,
+      promedio: course.partial1?.class.overall_average ?? null,
       partial: 1 as const,
     },
     {
       name: partialLabel(2),
-      promedio: course.partial2?.class.overall_average ?? 0,
+      promedio: course.partial2?.class.overall_average ?? null,
       partial: 2 as const,
     },
     {
       name: 'Final',
-      promedio: course.class.average_final ?? 0,
+      promedio: course.class.average_final,
       partial: 'final' as const,
     },
   ];
@@ -87,15 +92,27 @@ export function useFinalOverviewData(course: CourseAnalysis) {
     [course.attendance1, course.attendance2],
   );
 
+  const finalKnownCount = course.students.filter(
+    (student) => student.final_grade !== null,
+  ).length;
+  const missingPartial: 1 | 2 | null = !course.partial1
+    ? 1
+    : !course.partial2
+      ? 2
+      : null;
+
   const academicRiskCount = course.students.filter((student) =>
     isAcademicRisk(academicRiskFromFinal(student.final_grade)),
   ).length;
+  const academicNoDataCount = course.students.length - finalKnownCount;
 
   const attendanceRiskCount = course.students.filter((student) => {
     const right = attendanceRightForFinal(student.carnet, attendanceByCarnet);
     return right === 'lost';
   }).length;
-  const hasAttendance = !!(course.attendance1 || course.attendance2);
+  const hasAttendance = [course.attendance1, course.attendance2].some((analysis) =>
+    (analysis?.students ?? []).some((student) => student.pct !== null),
+  );
 
   const attention = useMemo<AttentionItem[]>(() => {
     return course.students
@@ -119,6 +136,7 @@ export function useFinalOverviewData(course: CourseAnalysis) {
           carnet: student.carnet,
           name: student.name,
           academicRisk: risk,
+          academicRiskBasis: academicRiskBasisForPhase('final', student.final_grade),
           academicDetail:
             student.final_grade !== null
               ? `Final ${fmtScore(student.final_grade)}${
@@ -149,6 +167,9 @@ export function useFinalOverviewData(course: CourseAnalysis) {
     outcomeData,
     comparison,
     academicRiskCount,
+    academicNoDataCount,
+    finalKnownCount,
+    missingPartial,
     attendanceRiskCount,
     hasAttendance,
     attention,

@@ -31,7 +31,9 @@ export interface StudentsPanelFilters {
   hasFilters: boolean;
 }
 
-export function useStudentsPanelFilters(): StudentsPanelFilters {
+export function useStudentsPanelFilters(
+  defaultSortKey: SortKey = 'final',
+): StudentsPanelFilters {
   const [search, setSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -48,7 +50,7 @@ export function useStudentsPanelFilters(): StudentsPanelFilters {
     : 'all';
   const sortParam = searchParams.get('sort');
   const sort: StudentSort = {
-    key: isOneOf(SORT_KEYS, sortParam) ? sortParam : 'final',
+    key: isOneOf(SORT_KEYS, sortParam) ? sortParam : defaultSortKey,
     direction: searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
   };
   const rangeKeyParam = searchParams.get('range');

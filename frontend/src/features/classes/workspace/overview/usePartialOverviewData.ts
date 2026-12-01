@@ -4,6 +4,7 @@ import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import { partialShortLabel } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
+  academicRiskBasisForPhase,
   academicRiskForPhase,
   attendanceRightFromPct,
   isAcademicRisk,
@@ -31,7 +32,9 @@ export function usePartialOverviewData(
   const distribution = useMemo(
     () =>
       bucketize(
-        analysis.students.map((student) => student.np),
+        analysis.students
+          .filter((student) => student.status !== 'InProgress')
+          .map((student) => student.np),
         analysis.class.declared_total,
       ),
     [analysis],
@@ -49,6 +52,18 @@ export function usePartialOverviewData(
     () => countAcademicRisks(analysis.students, finalByCarnet, ordinal),
     [analysis.students, finalByCarnet, ordinal],
   );
+  const finalKnownCount = course.students.filter(
+    (student) => student.final_grade !== null,
+  ).length;
+  const riskBasis: 'partial' | 'final' | 'mixed' =
+    ordinal === 1
+      ? 'partial'
+      : finalKnownCount === 0
+        ? 'partial'
+        : finalKnownCount === course.students.length
+          ? 'final'
+          : 'mixed';
+  const knownRiskCount = analysis.students.length - risks.no_data;
   const attendanceByCarnet = useMemo(
     () =>
       new Map(
@@ -84,7 +99,7 @@ export function usePartialOverviewData(
         risk: 'high_risk' as const,
       },
       {
-        name: 'En curso',
+        name: 'Sin datos',
         value: risks.no_data,
         color: RISK_COLORS.no_data,
         risk: 'no_data' as const,
@@ -111,25 +126,27 @@ export function usePartialOverviewData(
         const partialPercent =
           student.status === 'InProgress' ? null : student.progress_pct;
         const risk = academicRiskForPhase(ordinal, partialPercent, finalGrade);
+        const basis = academicRiskBasisForPhase(ordinal, finalGrade);
+        const partialDetail =
+          partialPercent === null
+            ? `${partialShortLabel(ordinal)} sin notas`
+            : `${partialShortLabel(ordinal)} ${fmtPercent(partialPercent, 0)}`;
         const right = attendanceRightFromPct(record?.pct);
         return {
           carnet: student.carnet,
           name: student.name,
           academicRisk: risk,
+          academicRiskBasis: basis,
           academicDetail:
             ordinal === 1
-              ? `${fmtScore(student.np)}/${fmtScore(
-                  analysis.class.declared_total,
-                )} · ${fmtPercent(student.progress_pct, 0)}`
+              ? partialPercent === null
+                ? partialDetail
+                : `${fmtScore(student.np)}/${fmtScore(
+                    analysis.class.declared_total,
+                  )} · ${fmtPercent(partialPercent, 0)}`
               : finalGrade !== null
-                ? `${fmtScore(finalGrade)}/70 · ${partialShortLabel(2)} ${fmtPercent(
-                    student.progress_pct,
-                    0,
-                  )}`
-                : `${partialShortLabel(2)} ${fmtPercent(
-                    student.progress_pct,
-                    0,
-                  )} · sin nota final`,
+                ? `${fmtScore(finalGrade)}/70 · ${partialDetail}`
+                : `${partialDetail} · riesgo del parcial`,
           attendanceRight: right,
           attendanceDetail:
             record?.pct !== null && record?.pct !== undefined
@@ -159,6 +176,8 @@ export function usePartialOverviewData(
     riskData,
     evaluationData,
     academicRiskCount,
+    knownRiskCount,
+    riskBasis,
     attendanceRiskCount,
     attention,
   };

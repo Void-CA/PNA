@@ -65,7 +65,7 @@ export function StudentSituationCard({
             />
           )}
           <Metric
-            label={situation.kind === 'definitive' ? 'Final' : 'Por jugar'}
+            label={situation.kind === 'definitive' ? 'Final' : 'Por definir'}
             value={
               situation.kind === 'definitive'
                 ? fmtScore(data.student.final_grade)

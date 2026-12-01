@@ -12,6 +12,7 @@ import {
   type SortKey,
   type StudentRow,
   type StudentSort,
+  type StudentTableAvailability,
 } from './studentRows';
 import { StudentRowView } from './StudentRowView';
 import { SortButton } from './StudentsUi';
@@ -21,6 +22,7 @@ export function StudentsTable({
   compact,
   showNeeded,
   partial,
+  availability,
   sort,
   onSort,
   onSelect,
@@ -29,10 +31,13 @@ export function StudentsTable({
   compact: boolean;
   showNeeded: boolean;
   partial: PartialSelection;
+  availability: StudentTableAvailability;
   sort: StudentSort;
   onSort: (key: SortKey) => void;
   onSelect: (carnet: string) => void;
 }) {
+  const showNp1 = !compact && availability.np1;
+  const showNp2 = !compact && availability.np2;
   const activeDirection = (key: SortKey) =>
     sort.key === key ? sort.direction : undefined;
 
@@ -50,74 +55,70 @@ export function StudentsTable({
                   onClick={() => onSort('name')}
                 />
               </TableHead>
-              {!compact && (
-                <>
-                  <TableHead
-                    className="min-w-[104px] text-center"
-                    aria-sort={ariaSortFor(sort, 'np1')}
-                  >
-                    <SortButton
-                      label={partialLabel(1)}
-                      direction={activeDirection('np1')}
-                      onClick={() => onSort('np1')}
-                      center
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="min-w-[104px] text-center"
-                    aria-sort={ariaSortFor(sort, 'np2')}
-                  >
-                    <SortButton
-                      label={partialLabel(2)}
-                      direction={activeDirection('np2')}
-                      onClick={() => onSort('np2')}
-                      center
-                    />
-                  </TableHead>
-                </>
+              {showNp1 && (
+                <TableHead
+                  className="min-w-[104px] text-center"
+                  aria-sort={ariaSortFor(sort, 'np1')}
+                >
+                  <SortButton
+                    label={partialLabel(1)}
+                    direction={activeDirection('np1')}
+                    onClick={() => onSort('np1')}
+                    center
+                  />
+                </TableHead>
               )}
-              <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'final')}>
-                <SortButton
-                  label="Final"
-                  direction={activeDirection('final')}
-                  onClick={() => onSort('final')}
-                  center
-                />
-              </TableHead>
+              {showNp2 && (
+                <TableHead
+                  className="min-w-[104px] text-center"
+                  aria-sort={ariaSortFor(sort, 'np2')}
+                >
+                  <SortButton
+                    label={partialLabel(2)}
+                    direction={activeDirection('np2')}
+                    onClick={() => onSort('np2')}
+                    center
+                  />
+                </TableHead>
+              )}
+              {availability.final && (
+                <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'final')}>
+                  <SortButton
+                    label="Final"
+                    direction={activeDirection('final')}
+                    onClick={() => onSort('final')}
+                    center
+                  />
+                </TableHead>
+              )}
               {showNeeded && (
                 <TableHead className="min-w-[132px] text-center">
                   Para el segundo parcial
                 </TableHead>
               )}
-              <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>
-                <SortButton
-                  label={
-                    partial === 'final'
-                      ? 'Riesgo final'
-                      : partial === 1
-                        ? 'Riesgo · primer parcial'
-                        : 'Riesgo acumulado'
-                  }
-                  direction={activeDirection('risk')}
-                  onClick={() => onSort('risk')}
-                  center
-                />
-              </TableHead>
-              <TableHead
-                className="min-w-[132px] text-center"
-                aria-sort={ariaSortFor(sort, 'attendance')}
-              >
-                <SortButton
-                  label={
-                    partial === 'final'
-                      ? 'Asistencia · primer y segundo parcial'
-                      : `Asistencia · ${partialLabel(partial).toLowerCase()}`
-                  }
-                  direction={activeDirection('attendance')}
-                  onClick={() => onSort('attendance')}
-                  center
-                />
-              </TableHead>
+              {availability.risk && (
+                <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>
+                  <SortButton
+                    label={availability.riskLabel}
+                    direction={activeDirection('risk')}
+                    onClick={() => onSort('risk')}
+                    center
+                  />
+                </TableHead>
+              )}
+              {availability.attendance && (
+                <TableHead
+                  className="min-w-[132px] text-center"
+                  aria-sort={ariaSortFor(sort, 'attendance')}
+                >
+                  <SortButton
+                    label={availability.attendanceLabel}
+                    direction={activeDirection('attendance')}
+                    onClick={() => onSort('attendance')}
+                    center
+                  />
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -125,8 +126,12 @@ export function StudentsTable({
               <StudentRowView
                 key={student.carnet}
                 student={student}
-                compact={compact}
+                showNp1={showNp1}
+                showNp2={showNp2}
+                showFinal={availability.final}
                 showNeeded={showNeeded}
+                showRisk={availability.risk}
+                showAttendance={availability.attendance}
                 finalView={partial === 'final'}
                 onClick={() => onSelect(student.carnet)}
               />

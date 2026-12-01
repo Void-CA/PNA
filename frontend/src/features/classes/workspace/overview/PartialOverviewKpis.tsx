@@ -14,6 +14,8 @@ export function PartialOverviewKpis({
   attendance,
   risks,
   academicRiskCount,
+  knownRiskCount,
+  riskBasis,
   attendanceRiskCount,
   applied,
 }: {
@@ -23,9 +25,21 @@ export function PartialOverviewKpis({
   attendance: AttendanceAnalysis | null;
   risks: Record<AcademicRisk, number>;
   academicRiskCount: number;
+  knownRiskCount: number;
+  riskBasis: 'partial' | 'final' | 'mixed';
   attendanceRiskCount: number;
   applied: number;
 }) {
+  const hasKnownRisk = knownRiskCount > 0;
+  const riskLabel =
+    ordinal === 1
+      ? 'Riesgo académico'
+      : riskBasis === 'partial'
+        ? 'Riesgo · 2.º parcial'
+        : riskBasis === 'mixed'
+          ? 'Riesgo acumulado o del parcial'
+          : 'Riesgo académico';
+
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <StatCard
@@ -38,7 +52,7 @@ export function PartialOverviewKpis({
       />
       <StatCard
         icon={TrendingUp}
-        label="Promedio NP"
+        label="Promedio del parcial"
         value={fmtNumber(analysis.class.overall_average, 1)}
         hint={`sobre ${fmtScore(analysis.class.declared_total)} pts`}
         tone="blue"
@@ -46,11 +60,21 @@ export function PartialOverviewKpis({
       />
       <StatCard
         icon={AlertTriangle}
-        label="Riesgo académico"
-        value={String(academicRiskCount)}
-        hint={`${risks.attention} atención · ${risks.at_risk + risks.high_risk} en riesgo`}
-        tone={academicRiskCount > 0 ? 'amber' : 'emerald'}
-        to={studentsPath(classId, { partial: ordinal, risk: 'risk' })}
+        label={riskLabel}
+        value={hasKnownRisk ? String(academicRiskCount) : '—'}
+        hint={
+          hasKnownRisk
+            ? `${risks.attention} atención · ${
+                risks.at_risk + risks.high_risk
+              } en riesgo${risks.no_data > 0 ? ` · ${risks.no_data} sin datos` : ''}`
+            : 'sin datos suficientes para clasificar'
+        }
+        tone={!hasKnownRisk ? 'slate' : academicRiskCount > 0 ? 'amber' : 'emerald'}
+        to={
+          hasKnownRisk
+            ? studentsPath(classId, { partial: ordinal, risk: 'risk' })
+            : undefined
+        }
       />
       <StatCard
         icon={ShieldAlert}

@@ -129,6 +129,7 @@ export function AnalysisPage() {
       {selectedPartial !== 1 && (
         <ProjectionTable
           projection={detail?.analytics?.projection ?? null}
+          hasPartial1={course.partial1 !== null}
           advanced={advanced}
           onOpenStudent={openProjectionStudent}
         />

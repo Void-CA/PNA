@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  academicRiskBasisForPhase,
   academicRiskForPhase,
   academicRiskFromFinal,
   academicRiskFromPercent,
@@ -23,8 +24,20 @@ describe('risk policy', () => {
 
   it('uses the final grade from P2 onward', () => {
     expect(academicRiskForPhase(1, 80, null)).toBe('on_track');
+    expect(academicRiskForPhase(1, 40, 75)).toBe('high_risk');
     expect(academicRiskForPhase(2, 40, 75)).toBe('on_track');
     expect(academicRiskFromFinal(null)).toBe('no_data');
+  });
+
+  it('falls back to the second partial when the final grade is unavailable', () => {
+    expect(academicRiskForPhase(2, 80, null)).toBe('on_track');
+    expect(academicRiskForPhase(2, 40, null)).toBe('high_risk');
+    expect(academicRiskForPhase(2, null, null)).toBe('no_data');
+    expect(academicRiskForPhase('final', 80, null)).toBe('no_data');
+    expect(academicRiskBasisForPhase(1, null)).toBe('partial');
+    expect(academicRiskBasisForPhase(2, null)).toBe('partial');
+    expect(academicRiskBasisForPhase(2, 75)).toBe('final');
+    expect(academicRiskBasisForPhase('final', null)).toBeNull();
   });
 
   it('computes how many more absences are allowed', () => {

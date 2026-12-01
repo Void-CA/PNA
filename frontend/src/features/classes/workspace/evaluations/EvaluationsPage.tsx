@@ -41,10 +41,13 @@ export function EvaluationsPage() {
   }
 
   const partial = selectedPartial === 1 ? course.partial1 : course.partial2;
+  const attendance =
+    selectedPartial === 1 ? course.attendance1 : course.attendance2;
 
   return (
     <EvaluationsPanel
       partial={partial}
+      attendance={attendance}
       onSelect={(evaluation) =>
         navigate(
           `/classes/${classId}/evaluations/${encodeURIComponent(evaluation.id)}?partial=${selectedPartial}`,

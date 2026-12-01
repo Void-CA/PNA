@@ -2,6 +2,7 @@ import {
   academicRiskForPhase,
   worstAttendanceRight,
   type AcademicRisk,
+  type AcademicRiskBasis,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
@@ -24,6 +25,7 @@ export interface AttentionItem {
   carnet: string;
   name: string;
   academicRisk: AcademicRisk;
+  academicRiskBasis: AcademicRiskBasis | null;
   academicDetail: string;
   attendanceRight: AttendanceRight;
   attendanceDetail: string;

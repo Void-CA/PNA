@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { fmtNumber } from '@/shared/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { classOverviewPath } from '@/features/classes/lib/paths';
 
@@ -20,11 +21,20 @@ export function FinalComparisonChart({
   classId: string;
   comparison: {
     name: string;
-    promedio: number;
+    promedio: number | null;
     partial: 1 | 2 | 'final';
   }[];
 }) {
   const navigate = useNavigate();
+  const chartData = comparison.filter(
+    (
+      entry,
+    ): entry is { name: string; promedio: number; partial: 1 | 2 | 'final' } =>
+      entry.promedio !== null,
+  );
+  const missing = comparison
+    .filter((entry) => entry.promedio === null)
+    .map((entry) => entry.name);
 
   return (
     <Card>
@@ -36,21 +46,30 @@ export function FinalComparisonChart({
         </p>
       </CardHeader>
       <CardContent>
+        {chartData.length > 0 && (
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={comparison}
+              data={chartData}
               margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-              <Tooltip />
+              <Tooltip
+                formatter={(value) =>
+                  value === null || value === undefined
+                    ? 'Sin datos'
+                    : fmtNumber(Number(value), 1)
+                }
+              />
               <Bar
                 dataKey="promedio"
                 fill="#4f46e5"
                 radius={[6, 6, 0, 0]}
                 cursor="pointer"
+                isAnimationActive={false}
+                maxBarSize={120}
                 onClick={(entry) => {
                   const partial = (
                     entry as { payload?: { partial?: 1 | 2 | 'final' } }
@@ -60,16 +79,27 @@ export function FinalComparisonChart({
                   }
                 }}
               >
-                {comparison.map((entry, index) => (
+                {chartData.map((entry) => (
                   <Cell
                     key={entry.name}
-                    fill={index === 2 ? '#0ea5e9' : '#6366f1'}
+                    fill={entry.partial === 'final' ? '#0ea5e9' : '#6366f1'}
                   />
                 ))}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
+        )}
+        {missing.length > 0 && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Sin promedio para graficar: {missing.join(', ')}.
+          </p>
+        )}
+        {chartData.length === 0 && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            No hay promedios disponibles para comparar.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
 import { ChevronRight, Info } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
   Table,
@@ -39,13 +41,34 @@ const STATUS: Record<
 
 export function ProjectionTable({
   projection,
+  hasPartial1,
   advanced,
   onOpenStudent,
 }: {
   projection: ClassProjection | null;
+  hasPartial1: boolean;
   advanced: boolean;
   onOpenStudent: (carnet: string) => void;
 }) {
+  if (!hasPartial1) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="py-12 text-center">
+          <h3 className="text-lg font-bold text-slate-800">
+            La proyección necesita el primer parcial
+          </h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+            Sin la nota del primer parcial no se pueden calcular los puntos que
+            faltan ni la exigencia del segundo parcial.
+          </p>
+          <Button asChild variant="outline" size="sm" className="mt-4">
+            <Link to="/import">Importar archivos</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (!projection) {
     return (
       <Card>

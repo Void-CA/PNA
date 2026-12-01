@@ -66,19 +66,39 @@ export function academicRiskFromStatus(status: AcademicStatus): AcademicRisk {
   }
 }
 
+/** Base usada para clasificar el riesgo académico. */
+export type AcademicRiskBasis = 'partial' | 'final';
+
 /**
  * El primer parcial se evalúa con su porcentaje; desde el segundo parcial la
  * referencia es la nota final acumulada, para no marcar como riesgo una nota
  * baja del segundo parcial si el promedio ya llega a 70.
+ *
+ * Si todavía no hay nota final (por ejemplo, solo se importó el segundo
+ * parcial), el segundo parcial usa su propio avance como señal provisional en
+ * lugar de declarar "sin datos" cuando las notas del parcial sí existen.
  */
 export function academicRiskForPhase(
   phase: 1 | 2 | 'final',
   partialPercent: number | null | undefined,
   finalGrade: number | null | undefined,
 ): AcademicRisk {
-  return phase === 1
-    ? academicRiskFromPercent(partialPercent)
-    : academicRiskFromFinal(finalGrade);
+  if (phase === 1) return academicRiskFromPercent(partialPercent);
+  if (phase === 'final') return academicRiskFromFinal(finalGrade);
+  if (finalGrade !== null && finalGrade !== undefined) {
+    return academicRiskFromFinal(finalGrade);
+  }
+  return academicRiskFromPercent(partialPercent);
+}
+
+/** Indica si el riesgo mostrado se calculó con la nota final o con el parcial. */
+export function academicRiskBasisForPhase(
+  phase: 1 | 2 | 'final',
+  finalGrade: number | null | undefined,
+): AcademicRiskBasis | null {
+  if (phase === 1) return 'partial';
+  if (phase === 'final') return finalGrade === null || finalGrade === undefined ? null : 'final';
+  return finalGrade === null || finalGrade === undefined ? 'partial' : 'final';
 }
 
 export function isAcademicRisk(risk: AcademicRisk): boolean {

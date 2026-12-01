@@ -1,11 +1,13 @@
 import { fmtPercent } from '@/shared/lib/format';
 import { partialShortLabel } from '@/features/classes/lib/format';
 import {
+  academicRiskBasisForPhase,
   academicRiskForPhase,
   attendanceRightFromPct,
   isAcademicRisk,
   worstAttendanceRight,
   type AcademicRisk,
+  type AcademicRiskBasis,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import type {
@@ -40,6 +42,7 @@ export function ariaSortFor(
 
 export interface StudentRow extends CourseStudentSummary {
   academicRisk: AcademicRisk;
+  academicRiskBasis: AcademicRiskBasis | null;
   selectedPct: number | null;
   rangePct: number | null;
   attendanceRight: AttendanceRight;
@@ -51,6 +54,20 @@ export interface RangeGroup {
   label: string;
   min: number;
   max: number;
+}
+
+export type StudentRiskBasis = 'partial' | 'final' | 'mixed' | 'none';
+
+export interface StudentTableAvailability {
+  np1: boolean;
+  np2: boolean;
+  final: boolean;
+  risk: boolean;
+  attendance: boolean;
+  riskBasis: StudentRiskBasis;
+  riskLabel: string;
+  attendanceLabel: string;
+  missingPartial: 1 | 2 | null;
 }
 
 export const SORT_KEYS: SortKey[] = ['name', 'np1', 'np2', 'final', 'risk', 'attendance'];
@@ -125,6 +142,12 @@ export function buildStudentRows(
   const partialStudents = new Map(
     (partialAnalysis?.students ?? []).map((student) => [student.carnet, student]),
   );
+  const p1Students = new Map(
+    (course.partial1?.students ?? []).map((student) => [student.carnet, student]),
+  );
+  const p2Students = new Map(
+    (course.partial2?.students ?? []).map((student) => [student.carnet, student]),
+  );
   const selectedAttendance = new Map(
     (attendanceAnalysis?.students ?? []).map((student) => [
       student.carnet,
@@ -134,18 +157,17 @@ export function buildStudentRows(
 
   return course.students.map((student) => {
     const partialStudent = partialStudents.get(student.carnet) ?? null;
+    const p1Student = p1Students.get(student.carnet) ?? null;
+    const p2Student = p2Students.get(student.carnet) ?? null;
+    // Un estudiante sin notas aplicadas sigue "En curso": su NP no es 0.
+    const np1 = p1Student && p1Student.status !== 'InProgress' ? student.np1 : null;
+    const np2 = p2Student && p2Student.status !== 'InProgress' ? student.np2 : null;
+    const finalGrade =
+      np1 !== null && np2 !== null ? student.final_grade : null;
     const partialPercent = riskPercent(partialStudent);
-    const academicRisk = academicRiskForPhase(
-      partial,
-      partialPercent,
-      student.final_grade,
-    );
-
-    const declaredTotal = partialAnalysis?.class.declared_total ?? 0;
-    const rangePct =
-      partialStudent && declaredTotal > 0
-        ? (partialStudent.np / declaredTotal) * 100
-        : null;
+    const academicRisk = academicRiskForPhase(partial, partialPercent, finalGrade);
+    const academicRiskBasis = academicRiskBasisForPhase(partial, finalGrade);
+    const rangePct = partialPercent;
 
     const first = p1Pct.get(student.carnet) ?? null;
     const second = p2Pct.get(student.carnet) ?? null;
@@ -177,7 +199,15 @@ export function buildStudentRows(
 
     return {
       ...student,
+      np1,
+      np2,
+      final_grade: finalGrade,
+      final_is_definitive: finalGrade !== null && student.final_is_definitive,
+      passed: finalGrade !== null ? student.passed : null,
+      points_needed_in_p2: np1 !== null ? student.points_needed_in_p2 : null,
+      mathematically_possible: np1 !== null ? student.mathematically_possible : null,
       academicRisk,
+      academicRiskBasis,
       selectedPct,
       rangePct,
       attendanceRight,
@@ -284,13 +314,24 @@ export function selectStudentRows(
 }
 
 export function countStudentRisks(rows: StudentRow[]) {
+  const known = rows.filter(
+    (student) => student.academicRisk !== 'no_data',
+  ).length;
+  const attendanceKnown = rows.filter(
+    (student) => student.attendanceRight !== 'no_data',
+  ).length;
+
   return {
     attention: rows.filter((student) => student.academicRisk === 'attention').length,
     atRisk: rows.filter((student) => student.academicRisk === 'at_risk').length,
     highRisk: rows.filter((student) => student.academicRisk === 'high_risk').length,
+    noData: rows.length - known,
+    known,
     withoutAttendanceRight: rows.filter(
       (student) => student.attendanceRight === 'lost',
     ).length,
+    attendanceKnown,
+    attendanceNoData: rows.length - attendanceKnown,
   };
 }
 

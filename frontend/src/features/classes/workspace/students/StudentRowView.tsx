@@ -15,14 +15,22 @@ import type { StudentRow } from './studentRows';
 
 export function StudentRowView({
   student,
-  compact,
+  showNp1,
+  showNp2,
+  showFinal,
   showNeeded,
+  showRisk,
+  showAttendance,
   finalView,
   onClick,
 }: {
   student: StudentRow;
-  compact: boolean;
+  showNp1: boolean;
+  showNp2: boolean;
+  showFinal: boolean;
   showNeeded: boolean;
+  showRisk: boolean;
+  showAttendance: boolean;
   finalView: boolean;
   onClick: () => void;
 }) {
@@ -42,42 +50,44 @@ export function StudentRowView({
     >
       <TableCell className="font-mono text-xs text-slate-500">{student.carnet}</TableCell>
       <TableCell className="font-semibold text-slate-800">{student.name}</TableCell>
-      {!compact && (
-        <>
-          <TableCell className="text-center font-mono">{fmtScore(student.np1)}</TableCell>
-          <TableCell className="text-center font-mono">{fmtScore(student.np2)}</TableCell>
-        </>
+      {showNp1 && (
+        <TableCell className="text-center font-mono">{fmtScore(student.np1)}</TableCell>
       )}
-      <TableCell className="text-center">
-        <span
-          className={`font-black ${
-            student.final_grade === null
-              ? 'text-slate-300'
-              : !student.final_is_definitive
-                ? 'text-slate-500'
-                : student.final_grade >= PASSING_SCORE
-                  ? 'text-emerald-700'
-                  : 'text-rose-700'
-          }`}
-        >
-          {fmtScore(student.final_grade)}
-        </span>
-        {student.final_grade !== null && (
-          <div
-            className={`text-[10px] font-bold uppercase tracking-wide ${
-              !student.final_is_definitive
-                ? 'text-amber-700'
-                : student.final_grade >= PASSING_SCORE
-                  ? 'text-emerald-700'
-                  : 'text-rose-700'
+      {showNp2 && (
+        <TableCell className="text-center font-mono">{fmtScore(student.np2)}</TableCell>
+      )}
+      {showFinal && (
+        <TableCell className="text-center">
+          <span
+            className={`font-black ${
+              student.final_grade === null
+                ? 'text-slate-300'
+                : !student.final_is_definitive
+                  ? 'text-slate-500'
+                  : student.final_grade >= PASSING_SCORE
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
             }`}
           >
-            {student.final_is_definitive
-              ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
-              : 'Provisional'}
-          </div>
-        )}
-      </TableCell>
+            {fmtScore(student.final_grade)}
+          </span>
+          {student.final_grade !== null && (
+            <div
+              className={`text-[10px] font-bold uppercase tracking-wide ${
+                !student.final_is_definitive
+                  ? 'text-amber-700'
+                  : student.final_grade >= PASSING_SCORE
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
+              }`}
+            >
+              {student.final_is_definitive
+                ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
+                : 'Provisional'}
+            </div>
+          )}
+        </TableCell>
+      )}
       {showNeeded && (
         <TableCell className="text-center text-xs text-slate-500">
           {student.np1 !== null && student.np2 === null
@@ -85,25 +95,37 @@ export function StudentRowView({
             : '—'}
         </TableCell>
       )}
-      <TableCell className="text-center">
-        <Badge
-          variant="outline"
-          className={academicRiskClass(student.academicRisk)}
-        >
-          {academicRiskLabel(student.academicRisk)}
-        </Badge>
-      </TableCell>
-      <TableCell className="text-center">
-        <div className={`font-mono text-xs font-bold ${finalView ? 'text-[11px]' : ''}`}>
-          {student.attendanceLabel}
-        </div>
-        <Badge
-          variant="outline"
-          className={`mt-1 ${attendanceRightClass(student.attendanceRight)}`}
-        >
-          {attendanceRightShortLabel(student.attendanceRight)}
-        </Badge>
-      </TableCell>
+      {showRisk && (
+        <TableCell className="text-center">
+          <Badge
+            variant="outline"
+            title={riskTitle(student)}
+            className={academicRiskClass(student.academicRisk)}
+          >
+            {academicRiskLabel(student.academicRisk)}
+          </Badge>
+        </TableCell>
+      )}
+      {showAttendance && (
+        <TableCell className="text-center">
+          <div className={`font-mono text-xs font-bold ${finalView ? 'text-[11px]' : ''}`}>
+            {student.attendanceLabel}
+          </div>
+          <Badge
+            variant="outline"
+            className={`mt-1 ${attendanceRightClass(student.attendanceRight)}`}
+          >
+            {attendanceRightShortLabel(student.attendanceRight)}
+          </Badge>
+        </TableCell>
+      )}
     </TableRow>
   );
+}
+
+function riskTitle(student: StudentRow): string | undefined {
+  if (student.academicRisk === 'no_data') return undefined;
+  return student.academicRiskBasis === 'final'
+    ? 'Riesgo calculado con la nota final'
+    : 'Riesgo calculado con el avance del parcial';
 }

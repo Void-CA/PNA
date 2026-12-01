@@ -12,19 +12,26 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
+import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import {
   buildEvaluationAverageData,
   type EvaluationAverageDatum,
 } from '@/features/classes/lib/evaluationChartData';
 import { EvaluationAverageChart } from '@/features/classes/workspace/EvaluationAverageChart';
+import { EvaluationsKpiGrid } from './EvaluationsKpiGrid';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;
+  attendance: AttendanceAnalysis | null;
   onSelect: (evaluation: EvaluationSummary) => void;
 }
 
-export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
+export function EvaluationsPanel({
+  partial,
+  attendance,
+  onSelect,
+}: EvaluationsPanelProps) {
   if (!partial) {
     return (
       <Card className="border-dashed">
@@ -60,8 +67,9 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
         <div>
           <h2 className="text-xl font-black text-slate-900">Evaluaciones</h2>
           <p className="text-sm text-slate-500">
-            {partial.evaluations.length} columnas · {applied.length} aplicadas · máximo{' '}
-            {fmtScore(partial.class.declared_total)} puntos
+            {partial.evaluations.length}{' '}
+            {partial.evaluations.length === 1 ? 'evaluación' : 'evaluaciones'} ·
+            máximo {fmtScore(partial.class.declared_total)} puntos
           </p>
         </div>
         <div className="text-sm text-slate-500">
@@ -69,6 +77,12 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
           <span className="font-bold text-slate-900">{fmtNumber(average, 1)}</span>
         </div>
       </div>
+
+      <EvaluationsKpiGrid
+        applied={applied.length}
+        total={partial.evaluations.length}
+        attendance={attendance}
+      />
 
       <Card>
         <CardHeader>
@@ -80,10 +94,17 @@ export function EvaluationsPanel({ partial, onSelect }: EvaluationsPanelProps) {
           </p>
         </CardHeader>
         <CardContent>
-          <EvaluationAverageChart
-            data={chartData}
-            onOpenEvaluation={openEvaluation}
-          />
+          {applied.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">
+              Todavía no hay evaluaciones aplicadas en este parcial. Cuando se
+              registre al menos una nota, aparecerá aquí el promedio por evaluación.
+            </div>
+          ) : (
+            <EvaluationAverageChart
+              data={chartData}
+              onOpenEvaluation={openEvaluation}
+            />
+          )}
         </CardContent>
       </Card>
 

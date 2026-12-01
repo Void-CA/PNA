@@ -8,7 +8,7 @@ interface StatCardProps {
   label: string;
   value: string;
   hint?: string;
-  tone?: 'indigo' | 'blue' | 'emerald' | 'amber' | 'teal' | 'rose';
+  tone?: 'indigo' | 'blue' | 'emerald' | 'amber' | 'teal' | 'rose' | 'slate';
   /** Ruta de la fuente de la información. Convierte la card en un enlace. */
   to?: string;
   /** Acción local alternativa a `to` (por ejemplo, cambiar de pestaña). */
@@ -24,6 +24,7 @@ const TONES: Record<NonNullable<StatCardProps['tone']>, string> = {
   amber: 'bg-amber-50 text-amber-600',
   teal: 'bg-teal-50 text-teal-600',
   rose: 'bg-rose-50 text-rose-600',
+  slate: 'bg-slate-100 text-slate-500',
 };
 
 export function StatCard({
