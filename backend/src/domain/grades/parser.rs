@@ -13,19 +13,19 @@ use consistency::check_consistency;
 
 use crate::domain::grades::model::{
     AggregateColumn, AggregateKind, EvaluationColumn, EvaluationKind, GradeRecord, ParseWarning,
-    ParsedGradebook,
+    Gradebook,
 };
 use crate::domain::parsing::metadata::parse_metadata;
 use crate::domain::parsing::sheet::{
     Sheet, collapse_whitespace, detect_program_column, find_column, has_data, most_common_value,
 };
 
-pub fn parse_gradebook(bytes: &[u8]) -> Result<ParsedGradebook, EngineError> {
+pub fn parse_gradebook(bytes: &[u8]) -> Result<Gradebook, EngineError> {
     let sheet = crate::domain::parsing::sheet::read_sheet(bytes)?;
     parse_gradebook_sheet(&sheet)
 }
 
-pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineError> {
+pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<Gradebook, EngineError> {
     let carnet_index = find_column(&sheet.headers, &["CARNET"])
         .ok_or_else(|| EngineError::UnsupportedSheet("Falta la columna CARNET".to_string()))?;
     let name_index = find_column(&sheet.headers, &["ALUMNO", "NOMBRE", "ESTUDIANTE"])
@@ -244,7 +244,7 @@ pub fn parse_gradebook_sheet(sheet: &Sheet) -> Result<ParsedGradebook, EngineErr
     let mut metadata = parse_metadata(&sheet.metadata_lines);
     metadata.program_label = most_common_value(sheet, program_index);
 
-    let mut gradebook = ParsedGradebook {
+    let mut gradebook = Gradebook {
         metadata,
         evaluations,
         aggregates,

@@ -6,8 +6,10 @@ use magic_orm::sqlite::Sqlite;
 use pna_lib::db::schema;
 use pna_lib::domain::{DataStatus, PartialStatus, ProjectionStatus};
 use pna_lib::features::classes::lifecycle as classes;
+use pna_lib::features::attendance::read::load_attendance;
 use pna_lib::features::classes::queries::class_detail::load_course;
 use pna_lib::features::classes::queries::class_list::load_class_list;
+use pna_lib::features::classes::queries::gradebook::load_gradebook;
 use pna_lib::features::imports::dto::{CommitImportInput, ImportAssignment};
 use pna_lib::features::imports::service as import;
 
@@ -775,6 +777,44 @@ async fn import_persists_active_sources_and_provenance() {
     .await
     .unwrap();
     assert_eq!(attendance_sources, 62);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn read_models_keep_the_active_source_identity() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+    let partial2_id: i64 = sqlx::query_scalar(
+        "SELECT id FROM partials WHERE class_group_id = ? AND ordinal = 2",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let stored_gradebook = load_gradebook(&pool, partial2_id).await.unwrap().unwrap();
+    assert!(stored_gradebook.active_import_id.is_some());
+    assert_eq!(stored_gradebook.gradebook.records.len(), 31);
+    assert!(!stored_gradebook.gradebook.evaluations.is_empty());
+
+    let stored_attendance = load_attendance(&pool, partial2_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(stored_attendance.active_import_id.is_some());
+    assert_eq!(stored_attendance.attendance.records.len(), 31);
+    assert!(!stored_attendance.attendance.sessions.is_empty());
 
     std::fs::remove_dir_all(dir).ok();
 }

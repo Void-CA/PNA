@@ -1,5 +1,5 @@
 use crate::domain::grades::model::{
-    EvaluationColumn, EvaluationKind, GradeValue, MaxScoreSource, ParsedGradebook,
+    EvaluationColumn, EvaluationKind, GradeValue, MaxScoreSource, Gradebook,
 };
 use crate::domain::parsing::sheet::normalize_header;
 
@@ -29,13 +29,13 @@ pub(crate) struct EvaluationContext {
 }
 
 impl EvaluationContext {
-    pub fn from_gradebook(gradebook: &ParsedGradebook) -> Self {
+    pub fn from_gradebook(gradebook: &Gradebook) -> Self {
         let weight_basis = detected_weight_basis(gradebook);
         Self::from_gradebook_with_basis(gradebook, weight_basis)
     }
 
     pub fn from_gradebook_with_basis(
-        gradebook: &ParsedGradebook,
+        gradebook: &Gradebook,
         weight_basis: WeightBasis,
     ) -> Self {
         let roster = gradebook.records.len();
@@ -63,7 +63,7 @@ impl EvaluationContext {
     }
 }
 
-pub(crate) fn detected_weight_basis(gradebook: &ParsedGradebook) -> WeightBasis {
+pub(crate) fn detected_weight_basis(gradebook: &Gradebook) -> WeightBasis {
     let instruments = gradebook
         .evaluations
         .iter()
@@ -92,7 +92,7 @@ pub(crate) fn detected_weight_basis(gradebook: &ParsedGradebook) -> WeightBasis 
 /// La escala igual no se compara con una escala de puntos: es el último
 /// recurso cuando no hay ni pesos oficiales ni máximos. Comparar `MaxScore`
 /// contra `Equal` no aporta información sobre la ponderación real.
-pub(crate) fn supported_weight_bases(gradebook: &ParsedGradebook) -> Vec<WeightBasis> {
+pub(crate) fn supported_weight_bases(gradebook: &Gradebook) -> Vec<WeightBasis> {
     let instruments = gradebook
         .evaluations
         .iter()
@@ -119,7 +119,7 @@ pub(crate) fn supported_weight_bases(gradebook: &ParsedGradebook) -> Vec<WeightB
 fn build_series(
     position: usize,
     evaluation: &EvaluationColumn,
-    gradebook: &ParsedGradebook,
+    gradebook: &Gradebook,
     roster: usize,
     weight_basis: WeightBasis,
 ) -> EvaluationSeries {
@@ -218,7 +218,7 @@ mod tests {
         }
     }
 
-    fn gradebook(evaluations: Vec<EvaluationColumn>) -> ParsedGradebook {
+    fn gradebook(evaluations: Vec<EvaluationColumn>) -> Gradebook {
         let grades = evaluations
             .iter()
             .map(|_| GradeValue::Fraction {
@@ -226,7 +226,7 @@ mod tests {
                 total: 10.0,
             })
             .collect();
-        ParsedGradebook {
+        Gradebook {
             metadata: ClassMetadata::default(),
             evaluations,
             aggregates: Vec::new(),

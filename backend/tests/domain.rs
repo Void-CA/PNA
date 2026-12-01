@@ -4,7 +4,7 @@ use pna_lib::domain::{
     AggregateColumn, AggregateKind, AttendanceAnalysis, ClassMetadata, ConsistencyBand,
     CourseAnalysis, DataStatus, EngineError, EvaluationColumn, EvaluationKind, EvaluationRole,
     ExamSource, GradeRecord, GradeValue, MaxScoreSource, MetricNote, PartialEvaluationAnalytics,
-    PartialStatus, ParsedGradebook, ProjectionStatus, SheetKind, Validity, WeightBasis,
+    PartialStatus, Gradebook, ProjectionStatus, SheetKind, Validity, WeightBasis,
     build_projection, detect_and_parse, parse_attendance, parse_gradebook,
 };
 
@@ -389,7 +389,7 @@ fn aggregate_only_exam_is_analyzed_without_an_instrument() {
             aggregates: vec![GradeValue::Numeric(15.0)],
         })
         .collect::<Vec<_>>();
-    let gradebook = ParsedGradebook {
+    let gradebook = Gradebook {
         metadata: ClassMetadata::default(),
         evaluations,
         aggregates,
@@ -807,8 +807,8 @@ fn synthetic_evaluation_with_kind(
 fn synthetic_gradebook(
     evaluations: Vec<EvaluationColumn>,
     grades: Vec<GradeValue>,
-) -> ParsedGradebook {
-    ParsedGradebook {
+) -> Gradebook {
+    Gradebook {
         metadata: ClassMetadata::default(),
         evaluations,
         aggregates: Vec::new(),
@@ -824,7 +824,7 @@ fn synthetic_gradebook(
     }
 }
 
-fn partial_one(exam_score: f64) -> ParsedGradebook {
+fn partial_one(exam_score: f64) -> Gradebook {
     synthetic_gradebook(
         vec![
             synthetic_evaluation("Práctica 1", Some(10.0)),
@@ -849,7 +849,7 @@ fn partial_one(exam_score: f64) -> ParsedGradebook {
     )
 }
 
-fn partial_two_without_exam() -> ParsedGradebook {
+fn partial_two_without_exam() -> Gradebook {
     synthetic_gradebook(
         vec![
             synthetic_evaluation("Práctica 1", Some(10.0)),

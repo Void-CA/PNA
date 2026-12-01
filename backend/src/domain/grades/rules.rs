@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::grades::model::ParsedGradebook;
+use crate::domain::grades::model::Gradebook;
 
 /// Nota mínima aprobatoria del curso.
 pub const PASSING_SCORE: f64 = 70.0;
@@ -83,7 +83,7 @@ pub fn final_passed(final_grade: f64) -> bool {
 }
 
 /// Política única de cierre de parcial.
-pub fn partial_closure(gradebook: &ParsedGradebook) -> PartialClosure {
+pub fn partial_closure(gradebook: &Gradebook) -> PartialClosure {
     PartialClosure {
         closed: gradebook.has_positive_exam_grade(),
     }

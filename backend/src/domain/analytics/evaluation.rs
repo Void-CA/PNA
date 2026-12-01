@@ -1,5 +1,5 @@
 use crate::domain::grades::model::{
-    AggregateKind, EvaluationKind, GradeValue, MaxScoreSource, ParsedGradebook,
+    AggregateKind, EvaluationKind, GradeValue, MaxScoreSource, Gradebook,
 };
 use crate::domain::grades::rules::evaluation_likely_not_applied;
 
@@ -33,15 +33,15 @@ fn is_exam(series: &EvaluationSeries) -> bool {
     series.role == EvaluationRole::Instrument && series.kind == EvaluationKind::Exam
 }
 
-impl From<&ParsedGradebook> for PartialEvaluationAnalytics {
-    fn from(gradebook: &ParsedGradebook) -> Self {
+impl From<&Gradebook> for PartialEvaluationAnalytics {
+    fn from(gradebook: &Gradebook) -> Self {
         Self::build(gradebook, PartialStatus::Open, None)
     }
 }
 
 impl PartialEvaluationAnalytics {
     pub fn build(
-        gradebook: &ParsedGradebook,
+        gradebook: &Gradebook,
         status: PartialStatus,
         planned_total: Option<f64>,
     ) -> Self {
@@ -529,7 +529,7 @@ fn apply_shares(evaluations: &mut [EvaluationAnalytics]) {
 }
 
 fn build_consistency(
-    gradebook: &ParsedGradebook,
+    gradebook: &Gradebook,
     context: &EvaluationContext,
     data_status: DataStatus,
 ) -> Vec<StudentConsistency> {
@@ -697,7 +697,7 @@ fn build_consistency(
 }
 
 fn build_exam(
-    gradebook: &ParsedGradebook,
+    gradebook: &Gradebook,
     context: &EvaluationContext,
     evaluations: &[EvaluationAnalytics],
 ) -> Option<ExamAnalytics> {
@@ -845,7 +845,7 @@ fn ordinary_composites(context: &EvaluationContext) -> Vec<Option<f64>> {
         .collect()
 }
 
-fn aggregate_scores(gradebook: &ParsedGradebook, index: usize) -> Vec<f64> {
+fn aggregate_scores(gradebook: &Gradebook, index: usize) -> Vec<f64> {
     gradebook
         .records
         .iter()
@@ -965,7 +965,7 @@ fn bootstrap_shares(
         .collect()
 }
 
-fn apply_weight_sensitivity(evaluations: &mut [EvaluationAnalytics], gradebook: &ParsedGradebook) {
+fn apply_weight_sensitivity(evaluations: &mut [EvaluationAnalytics], gradebook: &Gradebook) {
     let bases = supported_weight_bases(gradebook);
     if bases.len() < 2 {
         return;

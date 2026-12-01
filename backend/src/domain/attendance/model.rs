@@ -50,7 +50,7 @@ pub struct AttendanceRecord {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ParsedAttendance {
+pub struct AttendanceSheet {
     pub metadata: ClassMetadata,
     pub sessions: Vec<AttendanceSession>,
     pub records: Vec<AttendanceRecord>,

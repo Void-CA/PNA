@@ -5,11 +5,11 @@ pub mod sheet;
 
 pub use metadata::{ClassMetadata, parse_metadata};
 
-use crate::domain::attendance::model::ParsedAttendance;
+use crate::domain::attendance::model::AttendanceSheet;
 use crate::domain::attendance::parser::looks_like_attendance_sheet;
 use crate::domain::error::EngineError;
 use crate::domain::grades::model::ParseWarning;
-use crate::domain::grades::model::ParsedGradebook;
+use crate::domain::grades::model::Gradebook;
 use crate::domain::parsing::sheet::read_sheet;
 
 pub use crate::domain::attendance::parser::parse_attendance as parse_attendance_bytes;
@@ -26,8 +26,8 @@ pub enum SheetKind {
 /// juntos, de modo que no exista un estado con `kind` y contenido incompatibles.
 #[derive(Debug, Clone)]
 pub enum ParsedSheet {
-    Grades(ParsedGradebook),
-    Attendance(ParsedAttendance),
+    Grades(Gradebook),
+    Attendance(AttendanceSheet),
 }
 
 impl ParsedSheet {
@@ -52,14 +52,14 @@ impl ParsedSheet {
         }
     }
 
-    pub fn gradebook(&self) -> Option<&ParsedGradebook> {
+    pub fn gradebook(&self) -> Option<&Gradebook> {
         match self {
             ParsedSheet::Grades(gradebook) => Some(gradebook),
             ParsedSheet::Attendance(_) => None,
         }
     }
 
-    pub fn attendance(&self) -> Option<&ParsedAttendance> {
+    pub fn attendance(&self) -> Option<&AttendanceSheet> {
         match self {
             ParsedSheet::Grades(_) => None,
             ParsedSheet::Attendance(attendance) => Some(attendance),
@@ -80,10 +80,10 @@ pub fn detect_and_parse(bytes: &[u8]) -> Result<ParsedSheet, EngineError> {
     Ok(ParsedSheet::Grades(gradebook))
 }
 
-pub fn parse_gradebook(bytes: &[u8]) -> Result<ParsedGradebook, EngineError> {
+pub fn parse_gradebook(bytes: &[u8]) -> Result<Gradebook, EngineError> {
     crate::domain::grades::parser::parse_gradebook(bytes)
 }
 
-pub fn parse_attendance(bytes: &[u8]) -> Result<ParsedAttendance, EngineError> {
+pub fn parse_attendance(bytes: &[u8]) -> Result<AttendanceSheet, EngineError> {
     crate::domain::attendance::parser::parse_attendance(bytes)
 }

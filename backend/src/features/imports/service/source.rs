@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 use crate::app::error::{AppError, AppResult};
 use crate::domain::{
-    AggregateKind, ClassMetadata, EvaluationKind, ParseWarning, ParsedAttendance, ParsedGradebook,
+    AggregateKind, ClassMetadata, EvaluationKind, ParseWarning, AttendanceSheet, Gradebook,
     ParsedSheet, SheetKind, detect_and_parse,
 };
 
@@ -30,11 +30,11 @@ pub(super) struct SourceFile {
 }
 
 impl SourceFile {
-    pub(super) fn gradebook(&self) -> Option<&ParsedGradebook> {
+    pub(super) fn gradebook(&self) -> Option<&Gradebook> {
         self.parsed.gradebook()
     }
 
-    pub(super) fn attendance(&self) -> Option<&ParsedAttendance> {
+    pub(super) fn attendance(&self) -> Option<&AttendanceSheet> {
         self.parsed.attendance()
     }
 

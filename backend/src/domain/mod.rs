@@ -19,13 +19,13 @@ pub use analytics::{
     MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionScenario, ProjectionStatus,
     ScenarioKind, StudentConsistency, StudentProjection, Validity, WeightBasis, build_projection,
 };
-pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
+pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, AttendanceSheet};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};
 pub use error::EngineError;
 pub use grades::{
     AcademicStatus, AggregateColumn, AggregateKind, CourseResult, EvaluationColumn, EvaluationKind,
     GradeRecord, GradeSource, GradeValue, MIN_PASSING_SUM, MaxScoreSource, PASSING_SCORE,
-    ParseWarning, ParsedGradebook, PartialClosure, course_result, course_status,
+    ParseWarning, Gradebook, PartialClosure, course_result, course_status,
     course_status_for_result, final_grade, final_passed, mathematically_possible, parse_cell,
     partial_closure, partial_status, points_needed_in_p2,
 };

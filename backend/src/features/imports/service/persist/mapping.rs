@@ -1,5 +1,5 @@
 use crate::domain::{
-    AggregateKind, EvaluationKind, GradeRecord, GradeValue, MaxScoreSource, ParsedGradebook,
+    AggregateKind, EvaluationKind, GradeRecord, GradeValue, MaxScoreSource, Gradebook,
 };
 
 pub(super) fn evaluation_kind_to_db(kind: EvaluationKind) -> &'static str {
@@ -55,7 +55,7 @@ pub(super) fn grade_to_columns(
 }
 
 pub(super) fn aggregate_value(
-    gradebook: &ParsedGradebook,
+    gradebook: &Gradebook,
     record: &GradeRecord,
     kind: AggregateKind,
 ) -> Option<f64> {
@@ -63,7 +63,7 @@ pub(super) fn aggregate_value(
     record.aggregates.get(index).and_then(GradeValue::raw_score)
 }
 
-pub(super) fn cec_value(gradebook: &ParsedGradebook, record: &GradeRecord) -> Option<f64> {
+pub(super) fn cec_value(gradebook: &Gradebook, record: &GradeRecord) -> Option<f64> {
     let position = gradebook
         .evaluations
         .iter()

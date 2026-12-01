@@ -3,7 +3,7 @@ mod detection;
 mod values;
 
 use crate::domain::attendance::model::{
-    AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance,
+    AttendanceRecord, AttendanceSession, AttendanceState, AttendanceSheet,
 };
 use crate::domain::error::EngineError;
 use crate::domain::grades::model::ParseWarning;
@@ -15,12 +15,12 @@ pub use dates::{iso_date, parse_date_header};
 pub use detection::looks_like_attendance_sheet;
 use values::parse_percent;
 
-pub fn parse_attendance(bytes: &[u8]) -> Result<ParsedAttendance, EngineError> {
+pub fn parse_attendance(bytes: &[u8]) -> Result<AttendanceSheet, EngineError> {
     let sheet = crate::domain::parsing::sheet::read_sheet(bytes)?;
     parse_attendance_sheet(&sheet)
 }
 
-pub fn parse_attendance_sheet(sheet: &Sheet) -> Result<ParsedAttendance, EngineError> {
+pub fn parse_attendance_sheet(sheet: &Sheet) -> Result<AttendanceSheet, EngineError> {
     let carnet_index = find_column(&sheet.headers, &["CARNET"])
         .ok_or_else(|| EngineError::UnsupportedSheet("Falta la columna CARNET".to_string()))?;
     let name_index = find_column(&sheet.headers, &["ALUMNO", "NOMBRE", "ESTUDIANTE"])
@@ -215,7 +215,7 @@ pub fn parse_attendance_sheet(sheet: &Sheet) -> Result<ParsedAttendance, EngineE
     let mut metadata = parse_metadata(&sheet.metadata_lines);
     metadata.program_label = most_common_value(sheet, program_index);
 
-    Ok(ParsedAttendance {
+    Ok(AttendanceSheet {
         metadata,
         sessions,
         records,

@@ -4,7 +4,7 @@ pub mod rules;
 
 pub use model::{
     AggregateColumn, AggregateKind, EvaluationColumn, EvaluationKind, GradeRecord, GradeValue,
-    MaxScoreSource, ParseWarning, ParsedGradebook,
+    MaxScoreSource, ParseWarning, Gradebook,
 };
 pub use parser::{parse_cell, parse_gradebook, parse_gradebook_sheet};
 pub use rules::{

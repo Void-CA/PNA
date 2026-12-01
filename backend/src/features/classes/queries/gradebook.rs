@@ -9,15 +9,25 @@ use crate::db::mapping::{
 use crate::db::metadata::metadata_for_partial;
 use crate::db::warnings::warnings_for_partial;
 use crate::domain::{
-    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, ParsedGradebook,
+    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, Gradebook,
 };
 
 use super::enrollments::load_enrollments;
 
+/// Modelo de lectura del gradebook persistido.
+///
+/// A diferencia del hecho de dominio, conserva la identidad de la importación
+/// activa que le dio origen. El dominio consume `gradebook`; la capa de
+/// consulta conserva `active_import_id`.
+pub struct StoredGradebook {
+    pub gradebook: Gradebook,
+    pub active_import_id: Option<i64>,
+}
+
 pub async fn load_gradebook(
     pool: &SqlitePool,
     partial_id: i64,
-) -> AppResult<Option<ParsedGradebook>> {
+) -> AppResult<Option<StoredGradebook>> {
     let evaluation_rows = sqlx::query(
         "SELECT id, name, position, kind, max_score, max_score_source, weight_percent \
          FROM evaluations WHERE partial_id = ? ORDER BY position",
@@ -158,13 +168,23 @@ pub async fn load_gradebook(
         .collect::<Vec<_>>();
 
     let warnings = warnings_for_partial(pool, partial_id, "grades").await?;
+    let active_import_id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM imports \
+         WHERE partial_id = ? AND kind = 'grades' AND active = 1 LIMIT 1",
+    )
+    .bind(partial_id)
+    .fetch_optional(pool)
+    .await?;
 
-    Ok(Some(ParsedGradebook {
-        metadata,
-        evaluations,
-        aggregates,
-        records,
-        warnings,
+    Ok(Some(StoredGradebook {
+        gradebook: Gradebook {
+            metadata,
+            evaluations,
+            aggregates,
+            records,
+            warnings,
+        },
+        active_import_id,
     }))
 }
 #[derive(Debug, Clone, Default)]

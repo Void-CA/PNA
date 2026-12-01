@@ -33,8 +33,12 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
     let mut attendance2 = None;
 
     for partial in &partials {
-        let gradebook = load_gradebook(pool, partial.id).await?;
-        let attendance = load_attendance(pool, partial.id).await?;
+        let gradebook = load_gradebook(pool, partial.id)
+            .await?
+            .map(|stored| stored.gradebook);
+        let attendance = load_attendance(pool, partial.id)
+            .await?
+            .map(|stored| stored.attendance);
 
         match partial.ordinal {
             1 => {

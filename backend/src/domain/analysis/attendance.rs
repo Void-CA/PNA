@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::attendance::model::{AttendanceState, ParsedAttendance};
+use crate::domain::attendance::model::{AttendanceState, AttendanceSheet};
 use crate::domain::grades::model::ParseWarning;
 use crate::domain::parsing::metadata::ClassMetadata;
 
@@ -55,8 +55,8 @@ pub struct AttendanceAnalysis {
     pub warnings: Vec<ParseWarning>,
 }
 
-impl From<&ParsedAttendance> for AttendanceAnalysis {
-    fn from(attendance: &ParsedAttendance) -> Self {
+impl From<&AttendanceSheet> for AttendanceAnalysis {
+    fn from(attendance: &AttendanceSheet) -> Self {
         let total_sessions = attendance.sessions.len();
 
         let mut students = attendance

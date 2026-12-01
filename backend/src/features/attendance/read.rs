@@ -6,13 +6,20 @@ use crate::app::error::AppResult;
 use crate::db::mapping::{looks_like_iso_date, state_from_db};
 use crate::db::metadata::metadata_for_partial;
 use crate::db::warnings::warnings_for_partial;
-use crate::domain::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
+use crate::domain::{AttendanceRecord, AttendanceSession, AttendanceState, AttendanceSheet};
 use crate::features::classes::queries::enrollments::load_enrollments;
+
+/// Modelo de lectura de la asistencia persistida, con la importación activa
+/// que le dio origen.
+pub struct StoredAttendance {
+    pub attendance: AttendanceSheet,
+    pub active_import_id: Option<i64>,
+}
 
 pub async fn load_attendance(
     pool: &SqlitePool,
     partial_id: i64,
-) -> AppResult<Option<ParsedAttendance>> {
+) -> AppResult<Option<StoredAttendance>> {
     let session_rows = sqlx::query(
         "SELECT id, session_date, label, position, held \
          FROM attendance_sessions WHERE partial_id = ? ORDER BY position",
@@ -105,11 +112,21 @@ pub async fn load_attendance(
         .collect::<Vec<_>>();
 
     let warnings = warnings_for_partial(pool, partial_id, "attendance").await?;
+    let active_import_id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM imports \
+         WHERE partial_id = ? AND kind = 'attendance' AND active = 1 LIMIT 1",
+    )
+    .bind(partial_id)
+    .fetch_optional(pool)
+    .await?;
 
-    Ok(Some(ParsedAttendance {
-        metadata,
-        sessions,
-        records,
-        warnings,
+    Ok(Some(StoredAttendance {
+        attendance: AttendanceSheet {
+            metadata,
+            sessions,
+            records,
+            warnings,
+        },
+        active_import_id,
     }))
 }

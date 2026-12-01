@@ -140,7 +140,7 @@ impl ParseWarning {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ParsedGradebook {
+pub struct Gradebook {
     pub metadata: ClassMetadata,
     pub evaluations: Vec<EvaluationColumn>,
     pub aggregates: Vec<AggregateColumn>,
@@ -148,7 +148,7 @@ pub struct ParsedGradebook {
     pub warnings: Vec<ParseWarning>,
 }
 
-impl ParsedGradebook {
+impl Gradebook {
     pub fn aggregate(&self, kind: AggregateKind) -> Option<&AggregateColumn> {
         self.aggregates.iter().find(|column| column.kind == kind)
     }

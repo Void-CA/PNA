@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::attendance::model::{AttendanceRecord, ParsedAttendance};
+use crate::domain::attendance::model::{AttendanceRecord, AttendanceSheet};
 use crate::domain::carnet::{carnet_identity, carnet_segments, clean_carnet};
-use crate::domain::grades::model::{GradeRecord, ParsedGradebook};
+use crate::domain::grades::model::{GradeRecord, Gradebook};
 use crate::domain::grades::rules::{
     AcademicStatus, GradeSource, course_result, course_status_for_result, mathematically_possible,
     points_needed_in_p2,
@@ -74,10 +74,10 @@ pub struct CourseAnalysis {
 
 impl CourseAnalysis {
     pub fn build(
-        partial1: Option<&ParsedGradebook>,
-        partial2: Option<&ParsedGradebook>,
-        attendance1: Option<&ParsedAttendance>,
-        attendance2: Option<&ParsedAttendance>,
+        partial1: Option<&Gradebook>,
+        partial2: Option<&Gradebook>,
+        attendance1: Option<&AttendanceSheet>,
+        attendance2: Option<&AttendanceSheet>,
     ) -> Self {
         let mut partial1 = partial1.cloned();
         let mut partial2 = partial2.cloned();
@@ -285,10 +285,10 @@ impl CourseAnalysis {
 }
 
 fn normalize_carnets(
-    mut partial1: Option<&mut ParsedGradebook>,
-    mut partial2: Option<&mut ParsedGradebook>,
-    mut attendance1: Option<&mut ParsedAttendance>,
-    mut attendance2: Option<&mut ParsedAttendance>,
+    mut partial1: Option<&mut Gradebook>,
+    mut partial2: Option<&mut Gradebook>,
+    mut attendance1: Option<&mut AttendanceSheet>,
+    mut attendance2: Option<&mut AttendanceSheet>,
 ) {
     let mut display: HashMap<String, String> = HashMap::new();
 
@@ -339,7 +339,7 @@ fn register_display_carnet(display: &mut HashMap<String, String>, carnet: &str) 
     }
 }
 
-fn normalize_gradebook(gradebook: &mut ParsedGradebook, display: &HashMap<String, String>) {
+fn normalize_gradebook(gradebook: &mut Gradebook, display: &HashMap<String, String>) {
     for record in &mut gradebook.records {
         if let Some(carnet) = display.get(&carnet_identity(&record.carnet)) {
             record.carnet = carnet.clone();
@@ -364,7 +364,7 @@ fn normalize_gradebook(gradebook: &mut ParsedGradebook, display: &HashMap<String
     );
 }
 
-fn normalize_attendance(attendance: &mut ParsedAttendance, display: &HashMap<String, String>) {
+fn normalize_attendance(attendance: &mut AttendanceSheet, display: &HashMap<String, String>) {
     for record in &mut attendance.records {
         if let Some(carnet) = display.get(&carnet_identity(&record.carnet)) {
             record.carnet = carnet.clone();

@@ -1,6 +1,6 @@
-use crate::domain::grades::model::{GradeValue, ParseWarning, ParsedGradebook};
+use crate::domain::grades::model::{GradeValue, ParseWarning, Gradebook};
 
-pub(super) fn check_consistency(gradebook: &mut ParsedGradebook) {
+pub(super) fn check_consistency(gradebook: &mut Gradebook) {
     let mut warnings = Vec::new();
 
     for (row_index, record) in gradebook.records.iter().enumerate() {

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::grades::model::{
-    EvaluationKind, GradeValue, MaxScoreSource, ParseWarning, ParsedGradebook,
+    EvaluationKind, GradeValue, MaxScoreSource, ParseWarning, Gradebook,
 };
 use crate::domain::grades::rules::{
     AcademicStatus, GradeSource, evaluation_likely_not_applied, mathematically_possible,
@@ -79,8 +79,8 @@ pub struct PartialAnalysis {
     pub warnings: Vec<ParseWarning>,
 }
 
-impl From<&ParsedGradebook> for PartialAnalysis {
-    fn from(gradebook: &ParsedGradebook) -> Self {
+impl From<&Gradebook> for PartialAnalysis {
+    fn from(gradebook: &Gradebook) -> Self {
         let declared_total = gradebook.declared_total();
         let mut percentiles = compute_percentiles(
             &gradebook
@@ -273,8 +273,8 @@ mod tests {
     fn gradebook(
         evaluations: Vec<EvaluationColumn>,
         records: Vec<GradeRecord>,
-    ) -> ParsedGradebook {
-        ParsedGradebook {
+    ) -> Gradebook {
+        Gradebook {
             metadata: ClassMetadata::default(),
             evaluations,
             aggregates: Vec::new(),
