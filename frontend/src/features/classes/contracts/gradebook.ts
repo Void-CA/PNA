@@ -32,6 +32,8 @@ export interface EvaluationSummary {
   evaluated_count: number;
   missing_count: number;
   applied: boolean;
+  /** Todos los estudiantes tienen 0: probablemente aún no se realizó. */
+  all_zero: boolean;
 }
 
 export interface StudentPartialSummary {

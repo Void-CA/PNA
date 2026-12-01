@@ -109,6 +109,8 @@ export interface EvaluationAnalytics {
   max_score_source: MaxScoreSource;
   evaluated_count: number;
   coverage: number;
+  /** Todos los estudiantes tienen 0: probablemente aún no se realizó. */
+  all_zero: boolean;
   mean_pct: number | null;
   deficit_pct: number | null;
   concentration: Concentration | null;

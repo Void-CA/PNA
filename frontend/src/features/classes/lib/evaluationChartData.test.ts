@@ -23,6 +23,7 @@ function evaluation(
     evaluated_count: 25,
     missing_count: 0,
     applied: true,
+    all_zero: false,
     ...overrides,
   };
 }
