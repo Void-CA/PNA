@@ -6,6 +6,8 @@ export function StudentsSummary({
   totalCount,
   risks,
   riskLabel,
+  statusLabel,
+  statusSummary,
   rangeKey,
   rangeChipLabel,
   deltaFilter,
@@ -25,6 +27,8 @@ export function StudentsSummary({
     attendanceNoData: number;
   };
   riskLabel: string;
+  statusLabel?: string;
+  statusSummary?: string;
   rangeKey: string | null;
   rangeChipLabel: string;
   deltaFilter: DeltaFilter | null;
@@ -32,11 +36,13 @@ export function StudentsSummary({
   onClearDelta: () => void;
 }) {
   const riskSummary =
-    risks.known === 0
+    statusSummary ??
+    (risks.known === 0
       ? 'sin datos'
       : `${risks.attention} atención, ${risks.atRisk} en riesgo, ${risks.highRisk} alto${
           risks.noData > 0 ? ` · ${risks.noData} sin datos` : ''
-        }`;
+        }`);
+  const label = statusLabel ?? riskLabel;
   const attendanceSummary =
     risks.attendanceKnown === 0
       ? 'sin datos'
@@ -54,7 +60,7 @@ export function StudentsSummary({
         </span>
         <span>·</span>
         <span>
-          {riskLabel}: {riskSummary}
+          {label}: {riskSummary}
         </span>
         <span>·</span>
         <span>Sin derecho a examen: {attendanceSummary}</span>

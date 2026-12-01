@@ -8,13 +8,11 @@ import type { PartialSelection } from '../../contracts/selection';
 export function StudentsDataNotice({
   partial,
   missingPartial,
-  attendanceMissing,
 }: {
   partial: PartialSelection;
   missingPartial: 1 | 2 | null;
-  attendanceMissing: boolean;
 }) {
-  if (!missingPartial && !attendanceMissing) return null;
+  if (!missingPartial) return null;
 
   const messages: string[] = [];
 
@@ -25,16 +23,6 @@ export function StudentsDataNotice({
   } else if (missingPartial) {
     messages.push(
       `Faltan las notas del ${partialLabel(missingPartial).toLowerCase()}.`,
-    );
-  }
-
-  if (attendanceMissing) {
-    messages.push(
-      partial === 'final'
-        ? 'No hay asistencia importada; no se puede evaluar el derecho a examen.'
-        : `No hay asistencia del ${partialLabel(
-            partial,
-          ).toLowerCase()} importada; la columna de asistencia no se muestra.`,
     );
   }
 

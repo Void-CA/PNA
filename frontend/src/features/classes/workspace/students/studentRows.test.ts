@@ -5,10 +5,13 @@ import type {
   CourseStudentSummary,
 } from '@/features/classes/contracts/course';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
+import type { ClassProjection } from '@/features/classes/contracts/analytics';
 import {
   ariaSortFor,
   buildStudentRows,
+  countStudentProjections,
   countStudentRisks,
+  selectStudentRows,
   type StudentSort,
 } from './studentRows';
 
@@ -90,17 +93,18 @@ function partial2(
 function course(
   students: CourseStudentSummary[],
   partial: PartialAnalysis,
+  partial1: PartialAnalysis | null = null,
 ): CourseAnalysis {
   return {
     metadata,
-    partial1: null,
+    partial1,
     partial2: partial,
     attendance1: null,
     attendance2: null,
     students,
     class: {
       student_count: students.length,
-      partial1_students: 0,
+      partial1_students: partial1 ? students.length : 0,
       partial2_students: students.length,
       approved_count: 0,
       failed_count: 0,
@@ -108,6 +112,42 @@ function course(
       average_final: null,
       finals_are_definitive: false,
     },
+  };
+}
+
+function projectionFixture(): ClassProjection {
+  return {
+    partial1_status: 'closed',
+    partial2_status: 'open',
+    planned_total: 100,
+    observed_weight: 55,
+    pending_weight: 45,
+    data_status: 'partial',
+    students: [
+      {
+        carnet: '00-0000-1000',
+        name: 'Ana López',
+        np1: 88,
+        np2_current: 29,
+        np2_evaluated: 55,
+        np2_lost: 26,
+        np2_max_achievable: 74,
+        final_grade: 59,
+        passed: false,
+        need_total: 51,
+        need_remaining: 22,
+        remaining_min: 0,
+        remaining_max: 45,
+        required_rate_low: 22 / 45,
+        required_rate_high: null,
+        required_percentile: null,
+        percentile_n: 0,
+        percentile_provisional: false,
+        scenarios: [],
+        status: 'conditional',
+        notes: [],
+      },
+    ],
   };
 }
 
@@ -198,6 +238,73 @@ describe('student rows with only the second partial', () => {
       attendanceKnown: 0,
       attendanceNoData: 2,
     });
+  });
+});
+
+describe('student rows with a projection', () => {
+  it('uses the remaining points instead of the raw final grade', () => {
+    const p1 = partial2({ np: 88, progress_pct: 88 });
+    const p2 = partial2({ np: 29, progress_pct: (29 / 55) * 100 });
+    const rows = buildStudentRows(
+      course(
+        [
+          courseStudent({
+            np1: 88,
+            np2: 29,
+            final_grade: 59,
+            points_needed_in_p2: 51,
+          }),
+        ],
+        p2,
+        p1,
+      ),
+      2,
+      p2,
+      null,
+      projectionFixture(),
+    );
+
+    expect(rows[0]).toMatchObject({
+      np1: 88,
+      np2: 29,
+      projectionStatus: 'conditional',
+      projectionLabel: 'Condicional',
+      needRemaining: 22,
+      remainingMax: 45,
+      final_is_definitive: false,
+    });
+    expect(countStudentProjections(rows)).toMatchObject({
+      conditional: 1,
+      feasible: 0,
+      impossible: 0,
+      unknown: 0,
+    });
+
+    const attention = selectStudentRows(rows, {
+      search: '',
+      riskFilter: 'all',
+      projectionFilter: 'risk',
+      statusMode: 'projection',
+      attendanceFilter: 'all',
+      rangeKey: null,
+      range: null,
+      deltaFilter: null,
+      sort: { key: 'name', direction: 'asc' },
+    });
+    expect(attention).toHaveLength(1);
+
+    const feasible = selectStudentRows(rows, {
+      search: '',
+      riskFilter: 'all',
+      projectionFilter: 'feasible',
+      statusMode: 'projection',
+      attendanceFilter: 'all',
+      rangeKey: null,
+      range: null,
+      deltaFilter: null,
+      sort: { key: 'name', direction: 'asc' },
+    });
+    expect(feasible).toHaveLength(0);
   });
 });
 

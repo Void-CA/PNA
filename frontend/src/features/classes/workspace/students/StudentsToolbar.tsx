@@ -2,24 +2,32 @@ import { RotateCcw, Search } from 'lucide-react';
 
 import type {
   AttendanceFilter,
+  ProjectionFilter,
   RiskFilter,
+  StudentStatusMode,
 } from './studentRows';
 
 export function StudentsToolbar({
   search,
   onSearchChange,
+  statusMode,
   riskFilter,
+  projectionFilter,
   attendanceFilter,
   onRiskChange,
+  onProjectionChange,
   onAttendanceChange,
   hasFilters,
   onReset,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
+  statusMode: StudentStatusMode;
   riskFilter: RiskFilter;
+  projectionFilter: ProjectionFilter;
   attendanceFilter: AttendanceFilter;
   onRiskChange: (value: RiskFilter) => void;
+  onProjectionChange: (value: ProjectionFilter) => void;
   onAttendanceChange: (value: AttendanceFilter) => void;
   hasFilters: boolean;
   onReset: () => void;
@@ -37,20 +45,39 @@ export function StudentsToolbar({
             className="w-64 pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
-        <select
-          value={riskFilter}
-          onChange={(event) => onRiskChange(event.target.value as RiskFilter)}
-          aria-label="Filtrar por riesgo académico"
-          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        >
-          <option value="all">Riesgo: todos</option>
-          <option value="risk">En riesgo (cualquiera)</option>
-          <option value="on_track">Al día</option>
-          <option value="attention">Atención</option>
-          <option value="at_risk">En riesgo</option>
-          <option value="high_risk">Riesgo alto</option>
-          <option value="no_data">Sin datos</option>
-        </select>
+        {statusMode === 'risk' && (
+          <select
+            value={riskFilter}
+            onChange={(event) => onRiskChange(event.target.value as RiskFilter)}
+            aria-label="Filtrar por riesgo académico"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">Riesgo: todos</option>
+            <option value="risk">En riesgo (cualquiera)</option>
+            <option value="on_track">Al día</option>
+            <option value="attention">Atención</option>
+            <option value="at_risk">En riesgo</option>
+            <option value="high_risk">Riesgo alto</option>
+            <option value="no_data">Sin datos</option>
+          </select>
+        )}
+        {statusMode === 'projection' && (
+          <select
+            value={projectionFilter}
+            onChange={(event) =>
+              onProjectionChange(event.target.value as ProjectionFilter)
+            }
+            aria-label="Filtrar por proyección"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">Proyección: todas</option>
+            <option value="risk">Condicional o imposible</option>
+            <option value="feasible">Asequible</option>
+            <option value="conditional">Condicional</option>
+            <option value="impossible">Imposible</option>
+            <option value="unknown">Sin datos</option>
+          </select>
+        )}
         <select
           value={attendanceFilter}
           onChange={(event) =>

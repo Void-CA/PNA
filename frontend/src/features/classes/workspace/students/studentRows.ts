@@ -19,12 +19,19 @@ import type {
   PartialAnalysis,
   StudentPartialSummary,
 } from '@/features/classes/contracts/gradebook';
+import type {
+  ClassProjection,
+  ProjectionStatus,
+} from '@/features/classes/contracts/analytics';
+import { projectionLabel } from '@/features/classes/lib/projection';
 import type { PartialSelection } from '../../contracts/selection';
 
 export type SortKey = 'name' | 'np1' | 'np2' | 'final' | 'risk' | 'attendance';
 export type RiskFilter = AcademicRisk | 'risk' | 'all';
+export type ProjectionFilter = ProjectionStatus | 'risk' | 'all';
 export type AttendanceFilter = AttendanceRight | 'all';
 export type DeltaFilter = 'up' | 'same' | 'down';
+export type StudentStatusMode = 'risk' | 'projection' | 'final';
 
 export interface StudentSort {
   key: SortKey;
@@ -43,6 +50,11 @@ export function ariaSortFor(
 export interface StudentRow extends CourseStudentSummary {
   academicRisk: AcademicRisk;
   academicRiskBasis: AcademicRiskBasis | null;
+  projectionStatus: ProjectionStatus | null;
+  projectionLabel: string | null;
+  needRemaining: number | null;
+  remainingMax: number | null;
+  requiredRate: number | null;
   selectedPct: number | null;
   rangePct: number | null;
   attendanceRight: AttendanceRight;
@@ -63,6 +75,8 @@ export interface StudentTableAvailability {
   np2: boolean;
   final: boolean;
   risk: boolean;
+  projection: boolean;
+  statusMode: StudentStatusMode;
   attendance: boolean;
   riskBasis: StudentRiskBasis;
   riskLabel: string;
@@ -79,6 +93,14 @@ export const RISK_FILTERS: RiskFilter[] = [
   'high_risk',
   'no_data',
   'risk',
+];
+export const PROJECTION_FILTERS: ProjectionFilter[] = [
+  'all',
+  'risk',
+  'feasible',
+  'conditional',
+  'impossible',
+  'unknown',
 ];
 export const ATTENDANCE_FILTERS: AttendanceFilter[] = [
   'all',
@@ -126,7 +148,19 @@ export function buildStudentRows(
   partial: PartialSelection,
   partialAnalysis: PartialAnalysis | null,
   attendanceAnalysis: AttendanceAnalysis | null,
+  projection: ClassProjection | null = null,
 ): StudentRow[] {
+  const projectionByCarnet = new Map(
+    (projection?.students ?? []).map((student) => [student.carnet, student]),
+  );
+  const statusMode: StudentStatusMode =
+    partial === 1
+      ? 'risk'
+      : course.class.finals_are_definitive
+        ? 'final'
+        : projection !== null
+          ? 'projection'
+          : 'risk';
   const p1Pct = new Map(
     (course.attendance1?.students ?? []).map((student) => [
       student.carnet,
@@ -164,10 +198,41 @@ export function buildStudentRows(
     const np2 = p2Student && p2Student.status !== 'InProgress' ? student.np2 : null;
     const finalGrade =
       np1 !== null && np2 !== null ? student.final_grade : null;
+    const studentProjection = projectionByCarnet.get(student.carnet) ?? null;
+    const projectionStatus =
+      statusMode === 'projection'
+        ? (studentProjection?.status ?? 'unknown')
+        : null;
+    const projectionLabelValue = projectionStatus
+      ? projectionLabel(projectionStatus)
+      : null;
+    const fallbackNeed =
+      partial === 1 && np1 !== null && np2 === null
+        ? student.points_needed_in_p2
+        : null;
+    const needRemaining =
+      statusMode === 'projection'
+        ? (studentProjection?.need_remaining ?? null)
+        : fallbackNeed;
+    const remainingMax =
+      statusMode === 'projection'
+        ? (studentProjection?.remaining_max ?? null)
+        : fallbackNeed === null
+          ? null
+          : 100;
+    const requiredRate =
+      statusMode === 'projection'
+        ? (studentProjection?.required_rate_low ?? null)
+        : needRemaining !== null &&
+            remainingMax !== null &&
+            remainingMax > 0
+          ? needRemaining / remainingMax
+          : null;
     const partialPercent = riskPercent(partialStudent);
     const academicRisk = academicRiskForPhase(partial, partialPercent, finalGrade);
     const academicRiskBasis = academicRiskBasisForPhase(partial, finalGrade);
-    const rangePct = partialPercent;
+    const rangePct =
+      partial === 1 ? np1 : partial === 2 || partial === 'final' ? np2 : null;
 
     const first = p1Pct.get(student.carnet) ?? null;
     const second = p2Pct.get(student.carnet) ?? null;
@@ -208,6 +273,11 @@ export function buildStudentRows(
       mathematically_possible: np1 !== null ? student.mathematically_possible : null,
       academicRisk,
       academicRiskBasis,
+      projectionStatus,
+      projectionLabel: projectionLabelValue,
+      needRemaining,
+      remainingMax,
+      requiredRate,
       selectedPct,
       rangePct,
       attendanceRight,
@@ -222,21 +292,23 @@ export function selectStudentRows(
   {
     search,
     riskFilter,
+    projectionFilter,
+    statusMode,
     attendanceFilter,
     rangeKey,
     range,
     deltaFilter,
     sort,
-    partial,
   }: {
     search: string;
     riskFilter: RiskFilter;
+    projectionFilter: ProjectionFilter;
+    statusMode: StudentStatusMode;
     attendanceFilter: AttendanceFilter;
     rangeKey: string | null;
     range: RangeGroup | null;
     deltaFilter: DeltaFilter | null;
     sort: StudentSort;
-    partial: PartialSelection;
   },
 ): StudentRow[] {
   const term = search.trim().toLowerCase();
@@ -245,17 +317,25 @@ export function selectStudentRows(
       !term ||
       student.name.toLowerCase().includes(term) ||
       student.carnet.toLowerCase().includes(term);
-    const matchesRisk =
-      riskFilter === 'all' ||
-      (riskFilter === 'risk'
-        ? isAcademicRisk(student.academicRisk)
-        : student.academicRisk === riskFilter);
+    const matchesStatus =
+      statusMode === 'projection'
+        ? projectionFilter === 'all' ||
+          (projectionFilter === 'risk'
+            ? student.projectionStatus === 'conditional' ||
+              student.projectionStatus === 'impossible'
+            : student.projectionStatus === projectionFilter)
+        : statusMode === 'risk'
+          ? riskFilter === 'all' ||
+            (riskFilter === 'risk'
+              ? isAcademicRisk(student.academicRisk)
+              : student.academicRisk === riskFilter)
+          : true;
     const matchesAttendance =
       attendanceFilter === 'all' ||
       student.attendanceRight === attendanceFilter;
 
     const rangeValue =
-      partial === 'final' ? student.final_grade : student.rangePct;
+      statusMode === 'final' ? student.final_grade : student.rangePct;
     let matchesRange = true;
     if (rangeKey === 'none') {
       matchesRange = rangeValue === null;
@@ -283,7 +363,7 @@ export function selectStudentRows(
 
     return (
       matchesSearch &&
-      matchesRisk &&
+      matchesStatus &&
       matchesAttendance &&
       matchesRange &&
       matchesDelta
@@ -333,6 +413,22 @@ export function countStudentRisks(rows: StudentRow[]) {
     attendanceKnown,
     attendanceNoData: rows.length - attendanceKnown,
   };
+}
+
+export function countStudentProjections(
+  rows: StudentRow[],
+): Record<ProjectionStatus, number> {
+  const counts: Record<ProjectionStatus, number> = {
+    definitive: 0,
+    feasible: 0,
+    conditional: 0,
+    impossible: 0,
+    unknown: 0,
+  };
+  for (const row of rows) {
+    if (row.projectionStatus) counts[row.projectionStatus] += 1;
+  }
+  return counts;
 }
 
 function riskPercent(student: StudentPartialSummary | null): number | null {

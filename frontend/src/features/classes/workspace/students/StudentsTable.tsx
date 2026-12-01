@@ -92,9 +92,12 @@ export function StudentsTable({
                 </TableHead>
               )}
               {showNeeded && (
-                <TableHead className="min-w-[132px] text-center">
-                  Para el segundo parcial
+                <TableHead className="min-w-[150px] text-center">
+                  Necesita / quedan
                 </TableHead>
+              )}
+              {availability.projection && (
+                <TableHead className="text-center">Proyección</TableHead>
               )}
               {availability.risk && (
                 <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>
@@ -130,6 +133,7 @@ export function StudentsTable({
                 showNp2={showNp2}
                 showFinal={availability.final}
                 showNeeded={showNeeded}
+                showProjection={availability.projection}
                 showRisk={availability.risk}
                 showAttendance={availability.attendance}
                 finalView={partial === 'final'}

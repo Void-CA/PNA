@@ -4,7 +4,7 @@ import { StudentsPanel } from '@/features/classes/workspace/students/StudentsPan
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 
 export function StudentsPage() {
-  const { course, classId, selectedPartial } = useClassData();
+  const { course, classId, selectedPartial, detail } = useClassData();
   const navigate = useNavigate();
   const location = useLocation();
   if (!course) return null;
@@ -13,6 +13,7 @@ export function StudentsPage() {
     <StudentsPanel
       course={course}
       partial={selectedPartial}
+      projection={detail?.analytics?.projection ?? null}
       onSelect={(carnet) =>
         navigate(`/classes/${classId}/students/${encodeURIComponent(carnet)}${location.search}`)
       }

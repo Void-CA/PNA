@@ -1,4 +1,5 @@
 import { useDensity } from '@/shared/context/DensityContext';
+import type { ClassProjection } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
 import type { SortKey } from './studentRows';
@@ -12,45 +13,49 @@ import { useStudentsPanelFilters } from './useStudentsPanelFilters';
 interface StudentsPanelProps {
   course: CourseAnalysis;
   partial: PartialSelection;
+  projection: ClassProjection | null;
   onSelect: (carnet: string) => void;
 }
 
-export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps) {
+export function StudentsPanel({
+  course,
+  partial,
+  projection,
+  onSelect,
+}: StudentsPanelProps) {
   const { density } = useDensity();
   const compact = density === 'compact';
-  const defaultSortKey: SortKey = course.students.some(
-    (student) => student.final_grade !== null,
-  )
+  const defaultSortKey: SortKey = course.class.finals_are_definitive
     ? 'final'
-    : partial === 2 && course.partial2
+    : (partial === 2 || partial === 'final') && course.partial2
       ? 'np2'
       : partial === 1 && course.partial1
         ? 'np1'
         : 'name';
   const filters = useStudentsPanelFilters(defaultSortKey);
-  const { filtered, showNeeded, risks, rangeChipLabel, availability } =
-    useStudentsPanelData(course, partial, filters);
-  const hasAttendance1 = (course.attendance1?.students ?? []).some(
-    (student) => student.pct !== null,
-  );
-  const hasAttendance2 = (course.attendance2?.students ?? []).some(
-    (student) => student.pct !== null,
-  );
-  const attendanceMissing =
-    partial === 'final'
-      ? !hasAttendance1 && !hasAttendance2
-      : partial === 1
-        ? !hasAttendance1
-        : !hasAttendance2;
+  const {
+    filtered,
+    showNeeded,
+    risks,
+    statusLabel,
+    statusSummary,
+    rangeChipLabel,
+    availability,
+  } = useStudentsPanelData(course, partial, projection, filters);
 
   return (
     <div className="space-y-5">
       <StudentsToolbar
         search={filters.search}
         onSearchChange={filters.setSearch}
+        statusMode={availability.statusMode}
         riskFilter={filters.riskFilter}
+        projectionFilter={filters.projectionFilter}
         attendanceFilter={filters.attendanceFilter}
         onRiskChange={(value) => filters.updateParams({ risk: value })}
+        onProjectionChange={(value) =>
+          filters.updateParams({ projection: value })
+        }
         onAttendanceChange={(value) =>
           filters.updateParams({ attendance: value })
         }
@@ -60,13 +65,14 @@ export function StudentsPanel({ course, partial, onSelect }: StudentsPanelProps)
       <StudentsDataNotice
         partial={partial}
         missingPartial={availability.missingPartial}
-        attendanceMissing={attendanceMissing}
       />
       <StudentsSummary
         filteredCount={filtered.length}
         totalCount={course.class.student_count}
         risks={risks}
         riskLabel={availability.riskLabel}
+        statusLabel={statusLabel}
+        statusSummary={statusSummary}
         rangeKey={filters.rangeKey}
         rangeChipLabel={rangeChipLabel}
         deltaFilter={filters.deltaFilter}

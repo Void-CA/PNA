@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 
 import { partialLabel } from '@/features/classes/lib/format';
+import type { ClassProjection } from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
 import {
   buildStudentRows,
+  countStudentProjections,
   countStudentRisks,
   selectStudentRows,
   type StudentRiskBasis,
+  type StudentStatusMode,
   type StudentTableAvailability,
 } from './studentRows';
 import type { StudentsPanelFilters } from './useStudentsPanelFilters';
@@ -15,6 +18,7 @@ import type { StudentsPanelFilters } from './useStudentsPanelFilters';
 export function useStudentsPanelData(
   course: CourseAnalysis,
   partial: PartialSelection,
+  projection: ClassProjection | null,
   filters: StudentsPanelFilters,
 ) {
   const partialAnalysis =
@@ -22,9 +26,31 @@ export function useStudentsPanelData(
   const attendanceAnalysis =
     partial === 1 ? course.attendance1 : partial === 2 ? course.attendance2 : null;
 
+  const statusMode: StudentStatusMode =
+    partial === 1
+      ? 'risk'
+      : course.class.finals_are_definitive
+        ? 'final'
+        : projection !== null
+          ? 'projection'
+          : 'risk';
+
   const rows = useMemo(
-    () => buildStudentRows(course, partial, partialAnalysis, attendanceAnalysis),
-    [course, partial, partialAnalysis, attendanceAnalysis],
+    () =>
+      buildStudentRows(
+        course,
+        partial,
+        partialAnalysis,
+        attendanceAnalysis,
+        projection,
+      ),
+    [
+      course,
+      partial,
+      partialAnalysis,
+      attendanceAnalysis,
+      projection,
+    ],
   );
 
   const filtered = useMemo(
@@ -32,31 +58,37 @@ export function useStudentsPanelData(
       selectStudentRows(rows, {
         search: filters.search,
         riskFilter: filters.riskFilter,
+        projectionFilter: filters.projectionFilter,
+        statusMode,
         attendanceFilter: filters.attendanceFilter,
         rangeKey: filters.rangeKey,
         range: filters.range,
         deltaFilter: filters.deltaFilter,
         sort: filters.sort,
-        partial,
       }),
     [
       rows,
       filters.search,
       filters.riskFilter,
+      filters.projectionFilter,
+      statusMode,
       filters.attendanceFilter,
       filters.rangeKey,
       filters.range,
       filters.deltaFilter,
       filters.sort,
-      partial,
     ],
   );
 
   const risks = useMemo(() => countStudentRisks(rows), [rows]);
+  const projectionCounts = useMemo(() => countStudentProjections(rows), [rows]);
 
   const showNeeded =
-    partial === 1 &&
-    course.students.some((student) => student.np1 !== null && student.np2 === null);
+    statusMode === 'projection' ||
+    (partial === 1 &&
+      course.students.some(
+        (student) => student.np1 !== null && student.np2 === null,
+      ));
 
   const finalKnown = course.students.some(
     (student) => student.final_grade !== null,
@@ -65,27 +97,33 @@ export function useStudentsPanelData(
     (student) => student.final_grade !== null,
   );
   const riskBasis: StudentRiskBasis =
-    partial === 1
+    statusMode === 'risk'
       ? 'partial'
-      : partial === 2
-        ? finalKnown
+      : statusMode === 'final'
+        ? 'final'
+        : finalKnown
           ? allFinalKnown
             ? 'final'
             : 'mixed'
-          : 'partial'
-        : finalKnown
-          ? 'final'
-          : 'none';
+          : 'partial';
+
   const riskLabel =
-    partial === 1
-      ? 'Riesgo · primer parcial'
-      : partial === 2
-        ? riskBasis === 'partial'
-          ? 'Riesgo · segundo parcial'
-          : riskBasis === 'mixed'
-            ? 'Riesgo final o del parcial'
-            : 'Riesgo acumulado'
-        : 'Riesgo final';
+    statusMode === 'projection'
+      ? 'Proyección'
+      : statusMode === 'final'
+        ? 'Resultado final'
+        : 'Riesgo · primer parcial';
+
+  const statusSummary =
+    statusMode === 'projection'
+      ? `${projectionCounts.feasible} asequibles, ${projectionCounts.conditional} condicionales, ${projectionCounts.impossible} imposibles${
+          projectionCounts.unknown > 0
+            ? ` · ${projectionCounts.unknown} sin datos`
+            : ''
+        }`
+      : statusMode === 'final'
+        ? `${rows.filter((row) => row.final_grade !== null && row.final_grade >= 70).length} aprobados, ${rows.filter((row) => row.final_grade !== null && row.final_grade < 70).length} reprobados`
+        : undefined;
 
   const missingPartial: 1 | 2 | null = !course.partial1
     ? 1
@@ -111,8 +149,12 @@ export function useStudentsPanelData(
   const availability: StudentTableAvailability = {
     np1: rows.some((row) => row.np1 !== null),
     np2: rows.some((row) => row.np2 !== null),
-    final: rows.some((row) => row.final_grade !== null),
-    risk: rows.some((row) => row.academicRisk !== 'no_data'),
+    final:
+      course.class.finals_are_definitive &&
+      rows.some((row) => row.final_grade !== null),
+    risk: statusMode === 'risk' && rows.some((row) => row.academicRisk !== 'no_data'),
+    projection: statusMode === 'projection',
+    statusMode,
     attendance: rows.some((row) => row.attendanceSort !== null),
     riskBasis,
     riskLabel,
@@ -120,19 +162,25 @@ export function useStudentsPanelData(
     missingPartial,
   };
 
+  const rangeBase = statusMode === 'final' ? 'Nota final' : 'Avance';
   const rangeChipLabel =
     filters.rangeKey === 'none'
-      ? 'Sin nota final'
+      ? statusMode === 'final'
+        ? 'Sin nota final'
+        : 'Sin avance'
       : filters.rangeKey === 'pass'
-        ? 'Nota final ≥70'
+        ? `${rangeBase} ≥70`
         : filters.rangeKey === 'fail'
-          ? 'Nota final <70'
-          : `${partial === 'final' ? 'Nota final' : 'Avance'} ${filters.range?.label ?? ''}`;
+          ? `${rangeBase} <70`
+          : `${rangeBase} ${filters.range?.label ?? ''}`;
 
   return {
     rows,
     filtered,
     risks,
+    projectionCounts,
+    statusLabel: riskLabel,
+    statusSummary,
     showNeeded,
     rangeChipLabel,
     availability,

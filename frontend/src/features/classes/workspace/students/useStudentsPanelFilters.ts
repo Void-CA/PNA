@@ -4,12 +4,14 @@ import { useSearchParams } from 'react-router-dom';
 import {
   ATTENDANCE_FILTERS,
   DELTA_FILTERS,
+  PROJECTION_FILTERS,
   RANGE_GROUPS,
   RISK_FILTERS,
   SORT_KEYS,
   isOneOf,
   type AttendanceFilter,
   type DeltaFilter,
+  type ProjectionFilter,
   type RangeGroup,
   type RiskFilter,
   type SortKey,
@@ -20,6 +22,7 @@ export interface StudentsPanelFilters {
   search: string;
   setSearch: (value: string) => void;
   riskFilter: RiskFilter;
+  projectionFilter: ProjectionFilter;
   attendanceFilter: AttendanceFilter;
   sort: StudentSort;
   rangeKey: string | null;
@@ -40,6 +43,13 @@ export function useStudentsPanelFilters(
   const riskParam = searchParams.get('risk');
   const riskFilter: RiskFilter = isOneOf(RISK_FILTERS, riskParam)
     ? riskParam
+    : 'all';
+  const projectionParam = searchParams.get('projection');
+  const projectionFilter: ProjectionFilter = isOneOf(
+    PROJECTION_FILTERS,
+    projectionParam,
+  )
+    ? projectionParam
     : 'all';
   const attendanceParam = searchParams.get('attendance');
   const attendanceFilter: AttendanceFilter = isOneOf(
@@ -76,8 +86,8 @@ export function useStudentsPanelFilters(
   const resetFilters = () => {
     setSearch('');
     const next = new URLSearchParams(searchParams);
-    ['risk', 'attendance', 'sort', 'dir', 'range', 'delta'].forEach((key) =>
-      next.delete(key),
+    ['risk', 'projection', 'attendance', 'sort', 'dir', 'range', 'delta'].forEach(
+      (key) => next.delete(key),
     );
     setSearchParams(next, { replace: true });
   };
@@ -91,6 +101,7 @@ export function useStudentsPanelFilters(
   const hasFilters =
     search.trim().length > 0 ||
     riskFilter !== 'all' ||
+    projectionFilter !== 'all' ||
     attendanceFilter !== 'all' ||
     rangeKey !== null ||
     deltaFilter !== null;
@@ -99,6 +110,7 @@ export function useStudentsPanelFilters(
     search,
     setSearch,
     riskFilter,
+    projectionFilter,
     attendanceFilter,
     sort,
     rangeKey,
