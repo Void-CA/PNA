@@ -23,6 +23,10 @@ const TONE_CLASS: Record<ComparisonTone, string> = {
 
 export function StudentComparisonCard({ data }: { data: StudentPageData }) {
   const situation = buildStudentSituation(data.student, data.projection);
+  const securedPass =
+    situation.kind === 'projection' &&
+    situation.needRemaining !== null &&
+    situation.needRemaining <= 0;
   const finalValue =
     data.student.final_grade === null
       ? '—'
@@ -105,6 +109,8 @@ export function StudentComparisonCard({ data }: { data: StudentPageData }) {
                 />
                 <FooterMetric label="Mínimo" value={String(PASSING_SCORE)} />
               </>
+            ) : securedPass ? (
+              <FooterMetric label="Estado" value="Aprobado" />
             ) : (
               <>
                 {situation.pending !== null && (

@@ -3,7 +3,6 @@ import {
   Legend,
   Line,
   LineChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -57,12 +56,6 @@ export function StudentProgressChart({ data }: { data: StudentProgressPoint[] })
             contentStyle={{ borderRadius: 10, borderColor: '#e2e8f0', fontSize: 12 }}
           />
           <Legend wrapperStyle={{ fontSize: 11 }} />
-          <ReferenceLine
-            y={70}
-            stroke="#f43f5e"
-            strokeDasharray="4 4"
-            label={{ value: '70%', position: 'insideTopRight', fontSize: 10, fill: '#e11d48' }}
-          />
           <Line
             type="monotone"
             dataKey="score"

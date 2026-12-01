@@ -87,7 +87,7 @@ export function StudentScenariosCard({
                 remaining,
                 0,
               )} pts por definir${
-                need === null || rate === null
+                need === null || rate === null || need <= 0
                   ? ''
                   : ` · el umbral exige ${fmtNumber(need, 0)} (${fmtPercent(
                       rate * 100,

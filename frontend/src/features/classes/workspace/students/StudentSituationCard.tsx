@@ -62,7 +62,9 @@ export function StudentSituationCard({
               <Badge variant="secondary">Mínimo {PASSING_SCORE}</Badge>
             </>
           ) : (
-            situation.pending !== null && (
+            situation.pending !== null &&
+            (situation.needRemaining === null ||
+              situation.needRemaining > 0) && (
               <Badge variant="warning">
                 Por definir {fmtNumber(situation.pending, 0)} pts
               </Badge>

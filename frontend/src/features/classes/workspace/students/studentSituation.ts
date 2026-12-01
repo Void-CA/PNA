@@ -97,11 +97,8 @@ export function buildStudentSituation(
         kind: 'projection',
         tone: 'feasible',
         title: 'Proyección al cierre',
-        headline: 'Mínimo asegurado',
-        detail: `La suma actual ya alcanza ${MIN_PASSING_SUM}. Quedan ${fmtNumber(
-          remaining,
-          0,
-        )} puntos por definir.`,
+        headline: 'Aprobado',
+        detail: 'El estudiante ya aprobó la clase.',
       };
     }
 

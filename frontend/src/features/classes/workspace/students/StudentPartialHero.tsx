@@ -92,9 +92,14 @@ export function StudentPartialHero({
         : 'sin pendientes';
 
   const situation = buildStudentSituation(data.student, data.projection);
+  const securedPass =
+    situation.kind === 'projection' &&
+    situation.needRemaining !== null &&
+    situation.needRemaining <= 0;
   const showClose =
     ordinal === 2 &&
     view.partial !== null &&
+    !securedPass &&
     (situation.kind === 'projection' ||
       situation.kind === 'definitive' ||
       (situation.kind === 'pending' &&
