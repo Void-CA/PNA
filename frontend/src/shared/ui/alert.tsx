@@ -5,8 +5,13 @@ import { ChevronDown, X } from 'lucide-react';
 import { feedbackTone } from '@/shared/lib/feedback';
 import { cn } from '@/shared/lib/utils';
 
+/**
+ * Superficie y tono compartidos. Sin layout a propósito: Alert es una fila
+ * (icono + contenido) y CollapsibleAlert apila encabezado y detalle. Mezclar
+ * ambos layouts deja el detalle como una columna suelta al expandir.
+ */
 const alertVariants = cva(
-  'flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm',
+  'rounded-xl border text-sm shadow-sm',
   {
     variants: {
       tone: {
@@ -48,7 +53,12 @@ function Alert({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       aria-live={tone === 'error' ? 'assertive' : 'polite'}
-      className={cn(alertVariants({ tone }), compact && 'px-3 py-2 text-xs', className)}
+      className={cn(
+        alertVariants({ tone }),
+        'flex items-start gap-3 px-4 py-3',
+        compact && 'px-3 py-2 text-xs',
+        className,
+      )}
       {...props}
     >
       <Icon
@@ -153,8 +163,10 @@ function CollapsibleAlert({
         id={contentId}
         hidden={!open}
         className={cn(
-          'px-4 pb-3 pl-10 text-slate-700',
-          compact && 'px-3 pb-2.5 pl-[2.125rem] text-xs',
+          'max-w-2xl px-4 pb-3 pl-[2.8125rem] pt-1 text-slate-700',
+          compact && 'px-3 pb-2.5 pl-[2.3125rem] text-xs',
+          // Después de text-xs: tailwind-merge descarta leading-* si va antes.
+          'leading-relaxed',
         )}
       >
         {children}

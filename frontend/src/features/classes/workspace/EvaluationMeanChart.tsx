@@ -55,28 +55,6 @@ export function EvaluationMeanChart({
 
   return (
     <div className="w-full">
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] text-slate-500">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-3.5 rounded-sm bg-indigo-500" />
-          Promedio
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 border-l-2 border-slate-900" />
-          ±1 DE
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-3.5 rounded-sm bg-sky-500" />
-          Examen
-        </span>
-        <span>⚠ Todos en 0</span>
-        <span>Sin bigote: valor único</span>
-        {provisional && (
-          <span className="font-semibold text-amber-700">
-            * Máximo inferido · grupo provisional
-          </span>
-        )}
-      </div>
-
       <div className="h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -132,14 +110,6 @@ export function EvaluationMeanChart({
           </BarChart>
         </ResponsiveContainer>
       </div>
-
-      <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-        La barra es el promedio; el bigote, ±1 desviación estándar de las notas
-        válidas. El 100% es el máximo de cada evaluación. No es un intervalo de
-        confianza. El bigote se recorta visualmente a 0–100; el tooltip muestra
-        el rango real. Las barras en 0 marcadas con ⚠ requieren revisar la
-        fuente.
-      </p>
     </div>
   );
 }

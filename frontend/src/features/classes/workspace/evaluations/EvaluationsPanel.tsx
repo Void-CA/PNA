@@ -87,15 +87,33 @@ export function EvaluationsPanel({
           compact
           title={
             allZero.length === 1
-              ? 'Una evaluación tiene todos los puntajes en 0'
+              ? `${allZero[0].name} tiene todos los puntajes en 0`
               : `${allZero.length} evaluaciones tienen todos los puntajes en 0`
           }
         >
-          {allZero.map((evaluation) => evaluation.name).join(', ')}: todos los
-          estudiantes tienen 0. Puede ser una evaluación realizada con
-          resultados 0, una evaluación no realizada o una importación
-          incompleta. Revisá la fuente antes de interpretar sus promedios o
-          incluirla en el avance.
+          <div className="space-y-2">
+            {allZero.length > 1 && (
+              <ul className="space-y-0.5">
+                {allZero.map((evaluation) => (
+                  <li key={evaluation.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(evaluation)}
+                      className="rounded text-left font-semibold text-amber-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
+                    >
+                      {evaluation.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p>
+              Puede deberse a una evaluación realizada con resultados 0, una
+              evaluación no realizada o una importación incompleta. Revisá la
+              fuente antes de interpretar sus promedios o incluir estas
+              evaluaciones en el avance.
+            </p>
+          </div>
         </CollapsibleAlert>
       )}
 
