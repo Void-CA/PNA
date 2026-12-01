@@ -46,7 +46,13 @@ export function EvaluationHeader({
         { label: evaluation.name },
       ]}
       title={evaluation.name}
-      description={`${partialLabel(ordinal)} · ${evaluation.applied ? 'Aplicada' : 'Pendiente de aplicar'}`}
+      description={`${partialLabel(ordinal)} · ${
+        evaluation.applied
+          ? 'Aplicada'
+          : evaluation.all_zero
+            ? 'Posiblemente no realizada (todos los puntajes en 0)'
+            : 'Pendiente de aplicar'
+      }`}
       actions={
         <>
           <Button variant="outline" className="gap-2" onClick={onBack}>

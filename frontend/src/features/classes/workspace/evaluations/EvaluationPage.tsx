@@ -2,9 +2,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
 import { studentPath } from '@/features/classes/lib/paths';
-import { EvaluationComparisonCard } from './EvaluationComparisonCard';
+import { Alert } from '@/shared/ui/alert';
 import { EvaluationDistributionCard } from './EvaluationDistributionCard';
 import { EvaluationHeader } from './EvaluationHeader';
+import { EvaluationInsightCard } from './EvaluationInsightCard';
 import { EvaluationKpiGrid } from './EvaluationKpiGrid';
 import { EvaluationNotFound } from './EvaluationNotFound';
 import { EvaluationRankingTable } from './EvaluationRankingTable';
@@ -56,6 +57,18 @@ export function EvaluationPage() {
         onExportPdf={exportPdf}
       />
 
+      {!evaluation.applied && evaluation.all_zero && (
+        <Alert
+          tone="warning"
+          compact
+          className="mb-5"
+          title="Evaluación probablemente no realizada"
+        >
+          Todos los estudiantes tienen 0 en esta evaluación. Confirma si ya se
+          aplicó antes de interpretar el promedio, la distribución o el ranking.
+        </Alert>
+      )}
+
       <EvaluationKpiGrid
         average={average}
         medianValue={medianValue}
@@ -69,14 +82,10 @@ export function EvaluationPage() {
           distribution={distribution}
           maxScore={evaluation.max_score}
         />
-        <EvaluationComparisonCard
-          classId={classId}
-          ordinal={ordinal}
-          partial={partial}
-          evaluation={evaluation}
-          average={average}
+        <EvaluationInsightCard
+          applied={evaluation.applied}
+          allZero={evaluation.all_zero}
           passRate={passRate}
-          rows={rows}
         />
       </div>
 

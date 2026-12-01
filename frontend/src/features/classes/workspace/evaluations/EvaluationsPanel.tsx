@@ -2,6 +2,7 @@ import { ArrowUpDown, ClipboardList, Maximize2 } from 'lucide-react';
 
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Alert } from '@/shared/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
   Table,
@@ -12,24 +13,20 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
-import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { EvaluationSummary, PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import {
   buildEvaluationAverageData,
   type EvaluationAverageDatum,
 } from '@/features/classes/lib/evaluationChartData';
 import { EvaluationAverageChart } from '@/features/classes/workspace/EvaluationAverageChart';
-import { EvaluationsKpiGrid } from './EvaluationsKpiGrid';
 
 interface EvaluationsPanelProps {
   partial: PartialAnalysis | null;
-  attendance: AttendanceAnalysis | null;
   onSelect: (evaluation: EvaluationSummary) => void;
 }
 
 export function EvaluationsPanel({
   partial,
-  attendance,
   onSelect,
 }: EvaluationsPanelProps) {
   if (!partial) {
@@ -51,6 +48,9 @@ export function EvaluationsPanel({
   }
 
   const applied = partial.evaluations.filter((evaluation) => evaluation.applied);
+  const likelyNotApplied = partial.evaluations.filter(
+    (evaluation) => evaluation.all_zero,
+  );
   const average = applied.length
     ? applied.reduce((sum, evaluation) => sum + (evaluation.average ?? 0), 0) / applied.length
     : null;
@@ -78,11 +78,17 @@ export function EvaluationsPanel({
         </div>
       </div>
 
-      <EvaluationsKpiGrid
-        applied={applied.length}
-        total={partial.evaluations.length}
-        attendance={attendance}
-      />
+      {likelyNotApplied.length > 0 && (
+        <Alert
+          tone="warning"
+          compact
+          title="Evaluaciones probablemente no realizadas"
+        >
+          {likelyNotApplied.map((evaluation) => evaluation.name).join(', ')}:{' '}
+          todos los estudiantes tienen 0. Confirma si ya se aplicaron antes de
+          interpretar sus promedios o incluirlas en el avance.
+        </Alert>
+      )}
 
       <Card>
         <CardHeader>
@@ -148,8 +154,25 @@ export function EvaluationsPanel({
                   {evaluation.missing_count}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Badge variant={evaluation.applied ? 'success' : 'secondary'}>
-                    {evaluation.applied ? 'Aplicada' : 'Pendiente'}
+                  <Badge
+                    variant={
+                      evaluation.applied
+                        ? 'success'
+                        : evaluation.all_zero
+                          ? 'warning'
+                          : 'secondary'
+                    }
+                    title={
+                      evaluation.all_zero
+                        ? 'Todos los puntajes están en 0. Es probable que la evaluación aún no se haya realizado.'
+                        : undefined
+                    }
+                  >
+                    {evaluation.applied
+                      ? 'Aplicada'
+                      : evaluation.all_zero
+                        ? 'Posiblemente no realizada'
+                        : 'Pendiente'}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
