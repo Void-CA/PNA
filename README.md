@@ -75,6 +75,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Archivos anteriores**: si el archivo de origen es más antiguo que la versión vigente, la importación exige confirmación explícita.
 - **Procedencia**: la nota parcial autoritativa se distingue de la oficial y de la calculada; los warnings del archivo activo se conservan y se vuelven a mostrar al abrir la clase.
 - **Metadatos por estudiante**: el programa/carrera que trae cada archivo se guarda por inscripción y no se reemplaza por el programa del curso. Las líneas originales de periodo, asignatura y grupo también se conservan.
+- **Errores y migraciones**: los errores conservan código, mensaje y contexto de operación/archivo/fila/columna. Las migraciones se aplican desde un registro versionado y actualizan `user_version` solo después de completar cada paso.
 - **Evaluación probablemente no realizada**: si todos los estudiantes de un grupo de al menos 5 tienen 0 en una evaluación, se marca como posiblemente no realizada. No cuenta como aplicada, no participa en promedios ni insights y, mientras el parcial siga abierto, sus puntos se consideran pendientes en la proyección en lugar de puntos perdidos.
 
 ## Datos

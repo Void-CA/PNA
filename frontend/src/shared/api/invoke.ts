@@ -1,12 +1,21 @@
 import { invoke } from '@tauri-apps/api/core';
 
+export interface ApiErrorContext {
+  operation?: string;
+  file?: string;
+  row?: number;
+  column?: number;
+}
+
 export class ApiError extends Error {
   code: string;
+  context?: ApiErrorContext;
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, context?: ApiErrorContext) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
+    this.context = context;
   }
 }
 
@@ -16,9 +25,17 @@ function normalizeError(error: unknown): ApiError {
   }
 
   if (error && typeof error === 'object') {
-    const candidate = error as { code?: string; message?: string };
+    const candidate = error as {
+      code?: string;
+      message?: string;
+      context?: ApiErrorContext;
+    };
     if (candidate.message) {
-      return new ApiError(candidate.code ?? 'unknown', candidate.message);
+      return new ApiError(
+        candidate.code ?? 'unknown',
+        candidate.message,
+        candidate.context,
+      );
     }
   }
 

@@ -1364,6 +1364,10 @@ async fn merges_students_with_same_carnet_base() {
     .await
     .unwrap();
 
+    sqlx::query("PRAGMA user_version = 5")
+        .execute(&pool)
+        .await
+        .unwrap();
     schema::initialize(&pool).await.unwrap();
 
     let students: Vec<(String, String)> =
@@ -1439,6 +1443,10 @@ async fn migrates_students_table_without_carnet_base() {
     .await
     .unwrap();
 
+    sqlx::query("PRAGMA user_version = 5")
+        .execute(&pool)
+        .await
+        .unwrap();
     schema::initialize(&pool).await.unwrap();
 
     let base: String = sqlx::query_scalar("SELECT carnet_base FROM students LIMIT 1")

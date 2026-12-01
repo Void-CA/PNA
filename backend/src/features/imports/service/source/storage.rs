@@ -26,7 +26,12 @@ pub(crate) fn copy_source_file(app_data_dir: &Path, source: &SourceFile) -> AppR
     let destination = imports_dir.join(format!("{}.{}", source.file_hash, extension));
 
     if !destination.exists() {
-        fs::copy(&source.path, &destination)?;
+        fs::copy(&source.path, &destination)
+            .map_err(|error| {
+                AppError::from(error)
+                    .with_file(&source.file_name)
+                    .with_operation("guardar copia del archivo importado")
+            })?;
     }
 
     Ok(destination.to_string_lossy().to_string())

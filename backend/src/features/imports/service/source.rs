@@ -60,6 +60,11 @@ impl SourceFile {
 
 pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
     let path_buf = PathBuf::from(path);
+    let source_label = path_buf
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path)
+        .to_string();
     let extension = path_buf
         .extension()
         .and_then(|value| value.to_str())
@@ -70,10 +75,13 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
         return Err(AppError::new(
             "unsupported_file",
             format!("El archivo {path} no es un Excel .xls o .xlsx"),
-        ));
+        )
+        .with_file(&source_label));
     }
 
-    let metadata = fs::metadata(&path_buf)?;
+    let metadata = fs::metadata(&path_buf).map_err(|error| {
+        AppError::from(error).with_file(&source_label)
+    })?;
     let modified_at = metadata
         .modified()
         .ok()
@@ -83,15 +91,18 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
         return Err(AppError::new(
             "file_too_large",
             format!("El archivo {path} supera el tamaño máximo permitido"),
-        ));
+        )
+        .with_file(&source_label));
     }
 
-    let bytes = fs::read(&path_buf)?;
+    let bytes = fs::read(&path_buf)
+        .map_err(|error| AppError::from(error).with_file(&source_label))?;
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
     let hash = format!("{:x}", hasher.finalize());
 
-    let parsed = detect_and_parse(&bytes)?;
+    let parsed = detect_and_parse(&bytes)
+        .map_err(|error| AppError::from(error).with_file(&source_label))?;
     let content_hash = compute_content_hash(&parsed);
 
     let parsed_metadata = parsed.metadata();
@@ -101,14 +112,9 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
     {
         return Err(AppError::new(
             "missing_metadata",
-            format!(
-                "{}: faltan metadatos de periodo, asignatura o grupo",
-                path_buf
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or(path)
-            ),
-        ));
+            format!("{source_label}: faltan metadatos de periodo, asignatura o grupo."),
+        )
+        .with_file(&source_label));
     }
 
     Ok(SourceFile {

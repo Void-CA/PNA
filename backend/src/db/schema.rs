@@ -1,44 +1,118 @@
 use magic_orm::schema::create_all;
 use sqlx::{Row, SqlitePool};
 
-use crate::app::error::AppResult;
+use crate::app::error::{AppError, AppResult};
 use crate::domain::carnet::{carnet_identity, carnet_segments};
 
 use super::models::*;
 
+const CURRENT_VERSION: i64 = 10;
+
+#[derive(Clone, Copy)]
+struct Migration {
+    version: i64,
+    name: &'static str,
+    kind: MigrationKind,
+}
+
+#[derive(Clone, Copy)]
+enum MigrationKind {
+    StudentIdentity,
+    EvaluationKind,
+    SourceProvenance,
+    PartialStatus,
+    EnrollmentProgram,
+}
+
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 6,
+        name: "student_identity",
+        kind: MigrationKind::StudentIdentity,
+    },
+    Migration {
+        version: 7,
+        name: "evaluation_kind",
+        kind: MigrationKind::EvaluationKind,
+    },
+    Migration {
+        version: 8,
+        name: "source_provenance",
+        kind: MigrationKind::SourceProvenance,
+    },
+    Migration {
+        version: 9,
+        name: "partial_status",
+        kind: MigrationKind::PartialStatus,
+    },
+    Migration {
+        version: 10,
+        name: "enrollment_program",
+        kind: MigrationKind::EnrollmentProgram,
+    },
+];
+
 pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     // Las tablas y sus índices se declaran en `models.rs`; `create_all` los crea.
-    let previous_version: i64 = sqlx::query_scalar("PRAGMA user_version")
+    let previous_version = current_version(pool).await?;
+
+    create_all::<_, AppModels>(pool)
+        .await
+        .map_err(|error| AppError::from(error).with_operation("crear esquema"))?;
+    ensure_columns(pool)
+        .await
+        .map_err(|error| error.with_operation("actualizar columnas"))?;
+    run_migrations(pool, previous_version).await?;
+    ensure_indexes(pool)
+        .await
+        .map_err(|error| error.with_operation("crear índices"))?;
+    set_version(pool, CURRENT_VERSION)
+        .await
+        .map_err(|error| error.with_operation("actualizar versión del esquema"))?;
+    Ok(())
+}
+
+async fn current_version(pool: &SqlitePool) -> AppResult<i64> {
+    Ok(sqlx::query_scalar("PRAGMA user_version")
         .fetch_one(pool)
+        .await?)
+}
+
+async fn set_version(pool: &SqlitePool, version: i64) -> AppResult<()> {
+    sqlx::query(&format!("PRAGMA user_version = {version}"))
+        .execute(pool)
         .await?;
+    Ok(())
+}
 
-    create_all::<_, AppModels>(pool).await?;
-    ensure_columns(pool).await?;
+async fn run_migrations(pool: &SqlitePool, previous_version: i64) -> AppResult<()> {
+    let mut version = previous_version;
 
-    // Si una base antigua tuviera más de una fila para la misma fuente, se
-    // conserva la más reciente y el resto pasa a historial.
-    sqlx::query(
-        "UPDATE imports SET active = 0, superseded_at = COALESCE(superseded_at, imported_at) \
-         WHERE active = 1 AND id NOT IN ( \
-            SELECT MAX(id) FROM imports WHERE active = 1 GROUP BY partial_id, kind \
-         )",
-    )
-    .execute(pool)
-    .await?;
+    for migration in MIGRATIONS {
+        if migration.version <= version {
+            continue;
+        }
+        apply_migration(pool, migration.kind)
+            .await
+            .map_err(|error| error.with_operation(format!("migración {}", migration.name)))?;
+        set_version(pool, migration.version).await?;
+        version = migration.version;
+    }
 
-    if previous_version < 7 {
-        backfill_evaluation_kind(pool).await?;
+    Ok(())
+}
+
+async fn apply_migration(pool: &SqlitePool, kind: MigrationKind) -> AppResult<()> {
+    match kind {
+        MigrationKind::StudentIdentity => migrate_student_identity(pool).await,
+        MigrationKind::EvaluationKind => backfill_evaluation_kind(pool).await,
+        MigrationKind::SourceProvenance => backfill_source_provenance(pool).await,
+        MigrationKind::PartialStatus => backfill_partial_status(pool).await,
+        MigrationKind::EnrollmentProgram => backfill_enrollment_program(pool).await,
     }
-    if previous_version < 8 {
-        backfill_source_provenance(pool).await?;
-    }
-    if previous_version < 9 {
-        backfill_partial_status(pool).await?;
-    }
-    if previous_version < 10 {
-        backfill_enrollment_program(pool).await?;
-    }
-    migrate_student_identity(pool).await?;
+}
+
+async fn ensure_indexes(pool: &SqlitePool) -> AppResult<()> {
     // El índice se crea después de la migración para que las bases existentes
     // ya tengan la columna `content_hash`.
     sqlx::query("CREATE INDEX IF NOT EXISTS ix_imports_content_hash ON imports(content_hash)")
@@ -50,7 +124,6 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     )
     .execute(pool)
     .await?;
-    sqlx::query("PRAGMA user_version = 10").execute(pool).await?;
     Ok(())
 }
 
@@ -147,6 +220,17 @@ async fn backfill_evaluation_kind(pool: &SqlitePool) -> AppResult<()> {
 /// vincula el roster completo de la clase a cada fuente. Las reimportaciones
 /// nuevas ya construyen vínculos exactos.
 async fn backfill_source_provenance(pool: &SqlitePool) -> AppResult<()> {
+    // Si una base antigua tuviera más de una fila activa para la misma fuente,
+    // se conserva la más reciente y el resto pasa a historial.
+    sqlx::query(
+        "UPDATE imports SET active = 0, superseded_at = COALESCE(superseded_at, imported_at) \
+         WHERE active = 1 AND id NOT IN ( \
+            SELECT MAX(id) FROM imports WHERE active = 1 GROUP BY partial_id, kind \
+         )",
+    )
+    .execute(pool)
+    .await?;
+
     sqlx::query(
         "INSERT OR IGNORE INTO enrollment_sources (enrollment_id, import_id, created_at) \
          SELECT e.id, i.id, 0 \
@@ -517,4 +601,24 @@ async fn delete_enrollment(pool: &SqlitePool, enrollment_id: i64) -> AppResult<(
         .execute(pool)
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_are_ordered_and_end_at_the_current_version() {
+        assert!(!MIGRATIONS.is_empty());
+        let mut previous = 0;
+        for migration in MIGRATIONS {
+            assert!(
+                migration.version > previous,
+                "las migraciones deben ser estrictamente crecientes"
+            );
+            assert!(!migration.name.is_empty());
+            previous = migration.version;
+        }
+        assert_eq!(previous, CURRENT_VERSION);
+    }
 }
