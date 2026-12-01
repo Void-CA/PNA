@@ -24,7 +24,8 @@ export interface StudentPageData {
   partial2: StudentPartialView;
   comparison: StudentComparison;
   projection: StudentProjection | null;
-  progress: StudentProgressPoint[];
+  progress1: StudentProgressPoint[];
+  progress2: StudentProgressPoint[];
   evaluationStats: ReturnType<typeof collectEvaluationStats>;
   insightFeed: StudentInsight[];
   finals: number[];
@@ -52,7 +53,8 @@ export function useStudentPageData(
       detail?.analytics.projection?.students.find(
         (item) => item.carnet === carnet,
       ) ?? null;
-    const progress = buildProgress(course, carnet);
+    const progress1 = buildProgress(course, carnet, 1);
+    const progress2 = buildProgress(course, carnet, 2);
     const evaluationStats = collectEvaluationStats(course, carnet);
 
     const finals = course.students
@@ -92,7 +94,8 @@ export function useStudentPageData(
       partial2,
       comparison: buildPartialComparison({ 1: partial1, 2: partial2 }),
       projection,
-      progress,
+      progress1,
+      progress2,
       evaluationStats,
       insightFeed: buildStudentInsightFeed({
         student,

@@ -2,6 +2,7 @@ import { partialLabel } from '@/features/classes/lib/format';
 import { StudentAttendanceCard, StudentGradesCard } from './StudentCards';
 import { StudentDataEmpty } from './StudentDataEmpty';
 import { StudentPartialHero } from './StudentPartialHero';
+import { StudentProgressCard } from './StudentProgressCard';
 import type { PartialOrdinal, StudentPartialView } from './studentPartial';
 import type { StudentPageData } from './useStudentPageData';
 
@@ -66,6 +67,13 @@ export function StudentPartialTab({
   return (
     <>
       <StudentPartialHero data={data} ordinal={ordinal} />
+
+      {view.hasStudentScores && (
+        <StudentProgressCard
+          data={ordinal === 1 ? data.progress1 : data.progress2}
+          ordinal={ordinal}
+        />
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-5">
