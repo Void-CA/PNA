@@ -44,6 +44,7 @@ pub async fn preview_import(pool: &SqlitePool, paths: &[String]) -> AppResult<Im
             suggested_partial: suggest_partial(&source),
             existing_imports,
             warnings: source.warnings().to_vec(),
+            source_modified_at: source.modified_at,
         });
     }
 
@@ -74,14 +75,15 @@ async fn find_existing_imports(
 
     let rows = sqlx::query(
         "SELECT i.id AS import_id, cg.id AS class_group_id, pa.ordinal, i.kind, \
-                i.file_name, i.imported_at, i.file_hash, i.content_hash, i.summary_json \
+                i.file_name, i.imported_at, i.file_hash, i.content_hash, i.summary_json, \
+                i.active, i.source_modified_at \
          FROM imports i \
          JOIN partials pa ON pa.id = i.partial_id \
          JOIN class_groups cg ON cg.id = pa.class_group_id \
          JOIN periods p ON p.id = cg.period_id \
          JOIN courses c ON c.id = cg.course_id \
          WHERE p.code = ? AND c.code = ? AND cg.group_label = ? \
-         ORDER BY i.imported_at DESC, i.id DESC",
+         ORDER BY i.active DESC, i.imported_at DESC, i.id DESC",
     )
     .bind(period)
     .bind(course_code)
@@ -117,8 +119,10 @@ async fn find_existing_imports(
 
         let file_hash: String = row.try_get("file_hash")?;
         let content_hash: Option<String> = row.try_get("content_hash")?;
-        let identical = file_hash == source.file_hash
-            || content_hash.as_deref() == Some(source.content_hash.as_str());
+        let active: bool = row.try_get::<i64, _>("active")? != 0;
+        let identical = active
+            && (file_hash == source.file_hash
+                || content_hash.as_deref() == Some(source.content_hash.as_str()));
 
         existing.push(ExistingImportInfo {
             import_id: row.try_get("import_id")?,
@@ -130,6 +134,8 @@ async fn find_existing_imports(
             student_count,
             item_count,
             identical,
+            active,
+            source_modified_at: row.try_get("source_modified_at")?,
         });
     }
 

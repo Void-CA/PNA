@@ -6,6 +6,15 @@ use crate::domain::ClassMetadata;
 
 use super::SourceFile;
 
+impl SourceFile {
+    pub(crate) fn prepare_storage(&mut self, app_data_dir: &Path) -> AppResult<()> {
+        if self.stored_path.is_none() {
+            self.stored_path = Some(copy_source_file(app_data_dir, self)?);
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn copy_source_file(app_data_dir: &Path, source: &SourceFile) -> AppResult<String> {
     let imports_dir = app_data_dir.join("imports");
     fs::create_dir_all(&imports_dir)?;

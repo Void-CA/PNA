@@ -11,8 +11,10 @@ export interface ExistingImportInfo {
   student_count: number;
   /** Evaluaciones para notas; sesiones para asistencia. */
   item_count: number;
-  /** El archivo o sus datos coinciden exactamente con los ya guardados. */
+  /** El archivo o sus datos coinciden exactamente con la versión activa. */
   identical: boolean;
+  active: boolean;
+  source_modified_at: number | null;
 }
 
 export interface FileImportPreview {
@@ -29,6 +31,7 @@ export interface FileImportPreview {
   suggested_partial: number | null;
   existing_imports: ExistingImportInfo[];
   warnings: ParseWarning[];
+  source_modified_at: number | null;
 }
 
 export interface PreviewGroup {
@@ -45,6 +48,7 @@ export interface ImportPreview {
 export interface ImportAssignment {
   path: string;
   partial_ordinal: number;
+  allow_older?: boolean;
 }
 
 export interface CommitImportInput {
@@ -58,7 +62,14 @@ export interface ImportedCourse {
   course: CourseAnalysis;
 }
 
+export interface ClassImportFailure {
+  metadata: ClassMetadata;
+  code: string;
+  message: string;
+}
+
 export interface ImportResult {
   persisted: boolean;
   courses: ImportedCourse[];
+  failures: ClassImportFailure[];
 }

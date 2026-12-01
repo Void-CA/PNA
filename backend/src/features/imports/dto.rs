@@ -14,8 +14,10 @@ pub struct ExistingImportInfo {
     pub student_count: i64,
     /// Evaluaciones para notas; sesiones para asistencia.
     pub item_count: i64,
-    /// true si el archivo o sus datos coinciden exactamente con los ya guardados.
+    /// true si el archivo o sus datos coinciden exactamente con la versión activa.
     pub identical: bool,
+    pub active: bool,
+    pub source_modified_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -33,6 +35,7 @@ pub struct FileImportPreview {
     pub suggested_partial: Option<i64>,
     pub existing_imports: Vec<ExistingImportInfo>,
     pub warnings: Vec<ParseWarning>,
+    pub source_modified_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -52,6 +55,9 @@ pub struct ImportPreview {
 pub struct ImportAssignment {
     pub path: String,
     pub partial_ordinal: i64,
+    /// El usuario confirmó reemplazar la versión activa por un archivo anterior.
+    #[serde(default)]
+    pub allow_older: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -68,7 +74,15 @@ pub struct ImportedCourse {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct ClassImportFailure {
+    pub metadata: ClassMetadata,
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct ImportResult {
     pub persisted: bool,
     pub courses: Vec<ImportedCourse>,
+    pub failures: Vec<ClassImportFailure>,
 }

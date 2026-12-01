@@ -105,9 +105,14 @@ export function ImportsPanel({ detail, quickAssignments }: ImportsPanelProps) {
                     {item.file_name}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={item.kind === 'grades' ? 'info' : 'success'}>
-                      {item.kind === 'grades' ? 'Notas' : 'Asistencia'}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={item.kind === 'grades' ? 'info' : 'success'}>
+                        {item.kind === 'grades' ? 'Notas' : 'Asistencia'}
+                      </Badge>
+                      <Badge variant={item.active ? 'success' : 'secondary'}>
+                        {item.active ? 'Vigente' : 'Histórico'}
+                      </Badge>
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-slate-500">
                     {fmtDate(item.imported_at)}

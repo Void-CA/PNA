@@ -7,9 +7,9 @@ use crate::db::mapping::{
     parse_aggregate_kind, parse_evaluation_kind, parse_max_score_source,
 };
 use crate::db::metadata::metadata_for_partial;
+use crate::db::warnings::warnings_for_partial;
 use crate::domain::{
-    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, ParseWarning,
-    ParsedGradebook,
+    AggregateColumn, AggregateKind, EvaluationColumn, GradeRecord, GradeValue, ParsedGradebook,
 };
 
 use super::enrollments::load_enrollments;
@@ -89,7 +89,7 @@ pub async fn load_gradebook(
     }
 
     let result_rows = sqlx::query(
-        "SELECT enrollment_id, acu, cec, exa, np, final_grade \
+        "SELECT enrollment_id, acu, cec, exa, official_np, final_grade \
          FROM partial_results WHERE partial_id = ?",
     )
     .bind(partial_id)
@@ -104,7 +104,7 @@ pub async fn load_gradebook(
                 acu: row.try_get("acu")?,
                 cec: row.try_get("cec")?,
                 exa: row.try_get("exa")?,
-                np: row.try_get("np")?,
+                official_np: row.try_get("official_np")?,
                 final_grade: row.try_get("final_grade")?,
             },
         );
@@ -112,7 +112,7 @@ pub async fn load_gradebook(
 
     let records = enrollments
         .iter()
-        .map(|enrollment| {
+        .filter_map(|enrollment| {
             let grade_values = evaluation_rows
                 .iter()
                 .map(|row| {
@@ -131,30 +131,40 @@ pub async fn load_gradebook(
                     AggregateKind::Acu => result.and_then(|value| value.acu),
                     AggregateKind::Cec => result.and_then(|value| value.cec),
                     AggregateKind::Exa => result.and_then(|value| value.exa),
-                    AggregateKind::Np => result.and_then(|value| value.np),
+                    AggregateKind::Np => result.and_then(|value| value.official_np),
                     AggregateKind::Final => result.and_then(|value| value.final_grade),
                     AggregateKind::Other => None,
                 })
                 .map(|value| value.map(GradeValue::Numeric).unwrap_or(GradeValue::NotRecorded))
                 .collect::<Vec<_>>();
 
-            GradeRecord {
+            let has_grade_data = grade_values
+                .iter()
+                .chain(aggregate_values.iter())
+                .any(|value| !matches!(value, GradeValue::NotRecorded));
+            if !has_grade_data {
+                return None;
+            }
+
+            Some(GradeRecord {
                 carnet: enrollment.carnet.clone(),
                 name: enrollment.name.clone(),
                 email: enrollment.email.clone(),
                 program: metadata.program_label.clone(),
                 grades: grade_values,
                 aggregates: aggregate_values,
-            }
+            })
         })
         .collect::<Vec<_>>();
+
+    let warnings = warnings_for_partial(pool, partial_id, "grades").await?;
 
     Ok(Some(ParsedGradebook {
         metadata,
         evaluations,
         aggregates,
         records,
-        warnings: Vec::<ParseWarning>::new(),
+        warnings,
     }))
 }
 #[derive(Debug, Clone, Default)]
@@ -162,7 +172,7 @@ struct StoredPartialResult {
     acu: Option<f64>,
     cec: Option<f64>,
     exa: Option<f64>,
-    np: Option<f64>,
+    official_np: Option<f64>,
     final_grade: Option<f64>,
 }
 

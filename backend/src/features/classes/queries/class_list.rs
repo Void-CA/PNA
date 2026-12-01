@@ -43,7 +43,7 @@ pub async fn load_class_list(pool: &SqlitePool, scope: &str) -> AppResult<Vec<Cl
                  )) AS closed_partials, \
                 (SELECT MAX(i.imported_at) FROM imports i \
                  JOIN partials pa ON pa.id = i.partial_id \
-                 WHERE pa.class_group_id = cg.id) AS last_import_at \
+                 WHERE pa.class_group_id = cg.id AND i.active = 1) AS last_import_at \
          FROM class_groups cg \
          JOIN periods p ON p.id = cg.period_id \
          JOIN courses c ON c.id = cg.course_id \

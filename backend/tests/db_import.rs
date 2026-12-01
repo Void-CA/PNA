@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 
 use magic_orm::sqlite::Sqlite;
 use pna_lib::db::schema;
@@ -24,18 +25,22 @@ fn assignments() -> Vec<ImportAssignment> {
         ImportAssignment {
             path: fixture("grades_p1_estructuras.xls"),
             partial_ordinal: 1,
+            allow_older: false,
         },
         ImportAssignment {
             path: fixture("attendance_p1_estructuras.xls"),
             partial_ordinal: 1,
+            allow_older: false,
         },
         ImportAssignment {
             path: fixture("grades_p2_estructuras.xls"),
             partial_ordinal: 2,
+            allow_older: false,
         },
         ImportAssignment {
             path: fixture("attendance_p2_estructuras.xls"),
             partial_ordinal: 2,
+            allow_older: false,
         },
     ]
 }
@@ -68,6 +73,8 @@ async fn schema_creates_expected_indexes() {
 
     let names: BTreeSet<&str> = rows.iter().map(|(name, _)| name.as_str()).collect();
     let expected: BTreeSet<&str> = [
+        "ix_enrollment_sources_import",
+        "ix_import_warnings_import",
         "ix_imports_content_hash",
         "ix_imports_hash",
         "ix_imports_partial",
@@ -76,9 +83,11 @@ async fn schema_creates_expected_indexes() {
         "ux_attendance_sessions_identity",
         "ux_class_groups_identity",
         "ux_courses_code",
+        "ux_enrollment_sources_identity",
         "ux_enrollments_identity",
         "ux_evaluations_identity",
         "ux_grades_identity",
+        "ux_imports_active_source",
         "ux_partial_results_identity",
         "ux_partials_identity",
         "ux_periods_code",
@@ -94,7 +103,7 @@ async fn schema_creates_expected_indexes() {
         .iter()
         .filter(|(_, sql)| sql.to_ascii_lowercase().contains("unique index"))
         .count();
-    assert_eq!(unique_count, 13);
+    assert_eq!(unique_count, 15);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -135,7 +144,7 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -177,6 +186,73 @@ async fn migrates_existing_evaluations_to_canonical_kind() {
             .unwrap();
     assert_eq!(exam_kind, "exam");
     assert_eq!(ordinary_kind, "ordinary");
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn migrates_v7_sources_to_v8_provenance() {
+    let (pool, dir) = database().await;
+    import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+
+    for statement in [
+        "DROP TABLE IF EXISTS enrollment_sources",
+        "DROP TABLE IF EXISTS import_warnings",
+        "DROP INDEX IF EXISTS ux_imports_active_source",
+        "ALTER TABLE imports DROP COLUMN active",
+        "ALTER TABLE imports DROP COLUMN superseded_at",
+        "ALTER TABLE imports DROP COLUMN source_modified_at",
+        "ALTER TABLE evaluations DROP COLUMN import_id",
+        "ALTER TABLE attendance_sessions DROP COLUMN import_id",
+        "ALTER TABLE partial_results DROP COLUMN official_np",
+        "ALTER TABLE partial_results DROP COLUMN computed_np",
+        "ALTER TABLE partial_results DROP COLUMN np_source",
+        "ALTER TABLE partial_results DROP COLUMN final_source",
+        "ALTER TABLE partial_results DROP COLUMN grades_import_id",
+        "ALTER TABLE partial_results DROP COLUMN attendance_import_id",
+        "PRAGMA user_version = 7",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+    }
+
+    schema::initialize(&pool).await.unwrap();
+
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 8);
+
+    let active_imports: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports WHERE active = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(active_imports, 4);
+
+    let links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM enrollment_sources")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(links > 0);
+
+    let provenance: (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(official_np), COUNT(grades_import_id) FROM partial_results",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(provenance.0 > 0);
+    assert_eq!(provenance.1, provenance.0);
+    assert_eq!(provenance.2, provenance.0);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -455,6 +531,416 @@ async fn reimport_is_idempotent() {
         .await
         .unwrap();
     assert_eq!(attendance_count, 31 * 25);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn import_persists_active_sources_and_provenance() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: assignments(),
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(result.failures.is_empty());
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+
+    let sources: Vec<(String, i64, i64)> = sqlx::query_as(
+        "SELECT i.kind, i.active, COUNT(es.id) \
+         FROM imports i \
+         JOIN partials pa ON pa.id = i.partial_id \
+         LEFT JOIN enrollment_sources es ON es.import_id = i.id \
+         WHERE pa.class_group_id = ? AND i.active = 1 \
+         GROUP BY i.id ORDER BY i.kind, pa.ordinal",
+    )
+    .bind(class_group_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    assert_eq!(sources.len(), 4);
+    assert!(sources.iter().all(|(_, active, links)| *active == 1 && *links == 31));
+
+    let source_links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM enrollment_sources es \
+         JOIN imports i ON i.id = es.import_id \
+         JOIN partials pa ON pa.id = i.partial_id \
+         WHERE pa.class_group_id = ?",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(source_links, 124);
+
+    let unbound_evaluations: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM evaluations WHERE import_id IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let unbound_sessions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM attendance_sessions WHERE import_id IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(unbound_evaluations, 0);
+    assert_eq!(unbound_sessions, 0);
+
+    let grade_sources: (i64, i64, i64, String) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(official_np), COUNT(computed_np), MIN(np_source) \
+         FROM partial_results pr \
+         JOIN partials pa ON pa.id = pr.partial_id \
+         WHERE pa.class_group_id = ? AND pr.grades_import_id IS NOT NULL",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(grade_sources.0, 62);
+    assert_eq!(grade_sources.1, 62);
+    assert_eq!(grade_sources.2, 62);
+    assert_eq!(grade_sources.3, "official");
+
+    let attendance_sources: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM partial_results pr \
+         JOIN partials pa ON pa.id = pr.partial_id \
+         WHERE pa.class_group_id = ? AND pr.attendance_import_id IS NOT NULL",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(attendance_sources, 62);
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn reimport_reconciles_a_removed_student() {
+    let (pool, dir) = database().await;
+    let full = vec![ImportAssignment {
+        path: fixture("grades_p2_estructuras.xls"),
+        partial_ordinal: 2,
+        allow_older: false,
+    }];
+    let first = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: full,
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = first.courses[0].class_group_id.unwrap();
+    assert_eq!(first.courses[0].course.class.student_count, 31);
+
+    let subset = vec![ImportAssignment {
+        path: fixture("grades_p2_estructuras_subset.xlsx"),
+        partial_ordinal: 2,
+        allow_older: false,
+    }];
+    let second = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: subset,
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(second.failures.is_empty());
+    assert_eq!(second.courses[0].course.class.student_count, 30);
+
+    let enrollment_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM enrollments WHERE class_group_id = ?")
+            .bind(class_group_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(enrollment_count, 30);
+
+    let removed_enrollment: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM enrollments e JOIN students s ON s.id = e.student_id \
+         WHERE e.class_group_id = ? AND s.carnet = '24-A0201-0203'",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(removed_enrollment, 0);
+
+    let versions: (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), SUM(i.active) FROM imports i \
+         JOIN partials pa ON pa.id = i.partial_id \
+         WHERE pa.class_group_id = ? AND i.kind = 'grades'",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(versions, (2, 1), "se conserva historial y solo una versión activa");
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn reimport_keeps_attendance_when_grades_remove_a_student() {
+    let (pool, dir) = database().await;
+    let full = vec![
+        ImportAssignment {
+            path: fixture("grades_p2_estructuras.xls"),
+            partial_ordinal: 2,
+            allow_older: false,
+        },
+        ImportAssignment {
+            path: fixture("attendance_p2_estructuras.xls"),
+            partial_ordinal: 2,
+            allow_older: false,
+        },
+    ];
+    let first = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: full,
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = first.courses[0].class_group_id.unwrap();
+
+    let subset = vec![ImportAssignment {
+        path: fixture("grades_p2_estructuras_subset.xlsx"),
+        partial_ordinal: 2,
+        allow_older: false,
+    }];
+    import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: subset,
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+
+    let enrollment_id: i64 = sqlx::query_scalar(
+        "SELECT e.id FROM enrollments e JOIN students s ON s.id = e.student_id \
+         WHERE e.class_group_id = ? AND s.carnet = '24-A0201-0203'",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let grade_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM grades WHERE enrollment_id = ?")
+            .bind(enrollment_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(grade_count, 0);
+
+    let attendance_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM attendance_records WHERE enrollment_id = ?",
+    )
+    .bind(enrollment_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(attendance_count > 0);
+
+    let provenance: (Option<i64>, Option<i64>, Option<f64>, Option<f64>) = sqlx::query_as(
+        "SELECT grades_import_id, attendance_import_id, np, official_attendance_pct \
+         FROM partial_results WHERE enrollment_id = ?",
+    )
+    .bind(enrollment_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(provenance.0, None);
+    assert!(provenance.1.is_some());
+    assert_eq!(provenance.2, None);
+    assert!(provenance.3.is_some());
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    assert!(
+        detail
+            .course
+            .partial2
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .all(|student| student.carnet != "24-A0201-0203"),
+        "sin notas no debe aparecer en el análisis de notas"
+    );
+    assert!(
+        detail
+            .course
+            .attendance2
+            .as_ref()
+            .unwrap()
+            .students
+            .iter()
+            .any(|student| student.carnet == "24-A0201-0203"),
+        "la asistencia sigue siendo su fuente vigente"
+    );
+
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn older_file_requires_confirmation_and_keeps_previous_version() {
+    let (pool, dir) = database().await;
+    let first = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: vec![ImportAssignment {
+                path: fixture("grades_p2_estructuras.xls"),
+                partial_ordinal: 2,
+                allow_older: false,
+            }],
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = first.courses[0].class_group_id.unwrap();
+
+    let old_dir = temp_dir();
+    let old_path = old_dir.join("grades_p2_estructuras_subset.xlsx");
+    std::fs::copy(
+        fixture("grades_p2_estructuras_subset.xlsx"),
+        &old_path,
+    )
+    .unwrap();
+    let old_file = std::fs::OpenOptions::new().write(true).open(&old_path).unwrap();
+    old_file
+        .set_times(
+            std::fs::FileTimes::new()
+                .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000)),
+        )
+        .unwrap();
+    drop(old_file);
+
+    let preview = import::preview_import(
+        &pool,
+        &[old_path.to_string_lossy().to_string()],
+    )
+    .await
+    .unwrap();
+    let preview_file = &preview.files[0];
+    let active = preview_file
+        .existing_imports
+        .iter()
+        .find(|item| item.active)
+        .unwrap();
+    assert!(
+        preview_file.source_modified_at.unwrap() < active.source_modified_at.unwrap(),
+        "el preview debe exponer la comparación de fechas"
+    );
+
+    let rejected = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: vec![ImportAssignment {
+                path: old_path.to_string_lossy().to_string(),
+                partial_ordinal: 2,
+                allow_older: false,
+            }],
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(rejected.courses.len(), 0);
+    assert_eq!(rejected.failures.len(), 1);
+    assert_eq!(rejected.failures[0].code, "older_version");
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    assert_eq!(detail.course.class.student_count, 31);
+    let active_versions: (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), SUM(i.active) FROM imports i \
+         JOIN partials pa ON pa.id = i.partial_id \
+         WHERE pa.class_group_id = ? AND i.kind = 'grades'",
+    )
+    .bind(class_group_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(active_versions, (1, 1));
+
+    let accepted = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: vec![ImportAssignment {
+                path: old_path.to_string_lossy().to_string(),
+                partial_ordinal: 2,
+                allow_older: true,
+            }],
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(accepted.failures.is_empty());
+    assert_eq!(accepted.courses[0].course.class.student_count, 30);
+
+    std::fs::remove_dir_all(old_dir).ok();
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn warnings_survive_reload() {
+    let (pool, dir) = database().await;
+    let result = import::commit_import(
+        &pool,
+        &dir,
+        CommitImportInput {
+            files: vec![ImportAssignment {
+                path: fixture("attendance_p2_estructuras_unknown.xlsx"),
+                partial_ordinal: 2,
+                allow_older: false,
+            }],
+            persist: true,
+        },
+    )
+    .await
+    .unwrap();
+    let class_group_id = result.courses[0].class_group_id.unwrap();
+
+    let warning_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_warnings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(warning_count > 0);
+
+    let detail = load_course(&pool, class_group_id).await.unwrap();
+    assert!(
+        detail
+            .course
+            .attendance2
+            .as_ref()
+            .unwrap()
+            .warnings
+            .iter()
+            .any(|warning| warning.code == "unknown_attendance_symbol")
+    );
 
     std::fs::remove_dir_all(dir).ok();
 }

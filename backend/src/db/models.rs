@@ -231,9 +231,23 @@ pub struct PartialResult {
     pub acu: Option<f64>,
     pub cec: Option<f64>,
     pub exa: Option<f64>,
+    /// Nota parcial autoritativa: oficial si existe, calculada si no.
     pub np: Option<f64>,
+    /// Nota parcial declarada por el archivo, sin fallback.
+    pub official_np: Option<f64>,
+    /// Suma de las notas de las evaluaciones.
+    pub computed_np: Option<f64>,
+    /// `official`, `computed` o `legacy`.
+    pub np_source: Option<String>,
+    /// Nota final declarada por el archivo, cuando existe.
     pub final_grade: Option<f64>,
+    /// `official` o `null`.
+    pub final_source: Option<String>,
     pub official_attendance_pct: Option<f64>,
+    /// Fuente de los campos de notas de esta fila.
+    pub grades_import_id: Option<i64>,
+    /// Fuente del porcentaje oficial de asistencia.
+    pub attendance_import_id: Option<i64>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -258,6 +272,45 @@ pub struct ImportRow {
     pub imported_at: i64,
     pub stored_path: Option<String>,
     pub summary_json: Option<String>,
+    /// Solo una importación activa por `(partial_id, kind)`.
+    pub active: bool,
+    pub superseded_at: Option<i64>,
+    /// Fecha de modificación del archivo de origen, para detectar versiones anteriores.
+    pub source_modified_at: Option<i64>,
+}
+
+#[derive(MagicModel, Debug, Clone)]
+#[magic(
+    table = "enrollment_sources",
+    index(
+        name = "ux_enrollment_sources_identity",
+        columns = ["enrollment_id", "import_id"],
+        unique
+    ),
+    index(name = "ix_enrollment_sources_import", columns = ["import_id"])
+)]
+pub struct EnrollmentSource {
+    pub id: i64,
+    #[FK(Enrollment)]
+    pub enrollment_id: i64,
+    #[FK(ImportRow)]
+    pub import_id: i64,
+    pub created_at: i64,
+}
+
+#[derive(MagicModel, Debug, Clone)]
+#[magic(
+    table = "import_warnings",
+    index(name = "ix_import_warnings_import", columns = ["import_id"])
+)]
+pub struct ImportWarningRow {
+    pub id: i64,
+    #[FK(ImportRow)]
+    pub import_id: i64,
+    pub code: String,
+    pub message: String,
+    pub row_index: Option<i64>,
+    pub column_index: Option<i64>,
 }
 
 register_models!(
@@ -273,5 +326,7 @@ register_models!(
     AttendanceSessionRow,
     AttendanceRecordRow,
     PartialResult,
-    ImportRow
+    ImportRow,
+    EnrollmentSource,
+    ImportWarningRow
 );

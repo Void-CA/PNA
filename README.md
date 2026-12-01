@@ -70,6 +70,9 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial**.
 - **Estado del parcial**: se cierra automáticamente cuando el examen tiene al menos una nota mayor que 0. Si el examen no existe o todas sus notas son 0, sigue en curso. Cada parcial vale 100 puntos; los pendientes son `100 − puntos observados`. Si el segundo parcial tiene datos y el primero no está cerrado, PNA muestra una inconsistencia en lugar de cerrarlo por su cuenta.
 - **Examen**: tiene identidad institucional propia (`exam`) y se reconoce por la columna de examen o por el agregado `EXA[...]`. La analítica lo contrasta contra el composite de evaluaciones ordinarias y no lo mezcla en la consistencia; no afirma cobertura curricular ni representatividad.
+- **Importación vigente**: una fuente activa por parcial y tipo (notas o asistencia). Las versiones anteriores se conservan como historial. Una reimportación reemplaza solo los hechos de esa fuente y reconcilia el roster: si un estudiante deja de aparecer en todas las fuentes activas, se elimina su inscripción y sus resultados.
+- **Archivos anteriores**: si el archivo de origen es más antiguo que la versión vigente, la importación exige confirmación explícita.
+- **Procedencia**: la nota parcial autoritativa se distingue de la oficial y de la calculada; los warnings del archivo activo se conservan y se vuelven a mostrar al abrir la clase.
 - **Evaluación probablemente no realizada**: si todos los estudiantes de un grupo de al menos 5 tienen 0 en una evaluación, se marca como posiblemente no realizada. No cuenta como aplicada, no participa en promedios ni insights y, mientras el parcial siga abierto, sus puntos se consideran pendientes en la proyección en lugar de puntos perdidos.
 
 ## Datos

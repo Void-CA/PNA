@@ -14,8 +14,23 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
 
     create_all::<_, AppModels>(pool).await?;
     ensure_columns(pool).await?;
+
+    // Si una base antigua tuviera más de una fila para la misma fuente, se
+    // conserva la más reciente y el resto pasa a historial.
+    sqlx::query(
+        "UPDATE imports SET active = 0, superseded_at = COALESCE(superseded_at, imported_at) \
+         WHERE active = 1 AND id NOT IN ( \
+            SELECT MAX(id) FROM imports WHERE active = 1 GROUP BY partial_id, kind \
+         )",
+    )
+    .execute(pool)
+    .await?;
+
     if previous_version < 7 {
         backfill_evaluation_kind(pool).await?;
+    }
+    if previous_version < 8 {
+        backfill_source_provenance(pool).await?;
     }
     migrate_student_identity(pool).await?;
     // El índice se crea después de la migración para que las bases existentes
@@ -23,7 +38,13 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     sqlx::query("CREATE INDEX IF NOT EXISTS ix_imports_content_hash ON imports(content_hash)")
         .execute(pool)
         .await?;
-    sqlx::query("PRAGMA user_version = 7").execute(pool).await?;
+    sqlx::query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_imports_active_source \
+         ON imports(partial_id, kind) WHERE active = 1",
+    )
+    .execute(pool)
+    .await?;
+    sqlx::query("PRAGMA user_version = 8").execute(pool).await?;
     Ok(())
 }
 
@@ -40,12 +61,41 @@ async fn ensure_columns(pool: &SqlitePool) -> AppResult<()> {
     )
     .await?;
 
-    ensure_columns_for(pool, "imports", &[("content_hash", "TEXT")]).await?;
+    ensure_columns_for(
+        pool,
+        "imports",
+        &[
+            ("content_hash", "TEXT"),
+            ("active", "INTEGER NOT NULL DEFAULT 1"),
+            ("superseded_at", "INTEGER"),
+            ("source_modified_at", "INTEGER"),
+        ],
+    )
+    .await?;
 
     ensure_columns_for(
         pool,
         "evaluations",
-        &[("kind", "TEXT NOT NULL DEFAULT 'ordinary'")],
+        &[
+            ("kind", "TEXT NOT NULL DEFAULT 'ordinary'"),
+            ("import_id", "INTEGER"),
+        ],
+    )
+    .await?;
+
+    ensure_columns_for(pool, "attendance_sessions", &[("import_id", "INTEGER")]).await?;
+
+    ensure_columns_for(
+        pool,
+        "partial_results",
+        &[
+            ("official_np", "REAL"),
+            ("computed_np", "REAL"),
+            ("np_source", "TEXT"),
+            ("final_source", "TEXT"),
+            ("grades_import_id", "INTEGER"),
+            ("attendance_import_id", "INTEGER"),
+        ],
     )
     .await?;
 
@@ -74,6 +124,84 @@ async fn backfill_evaluation_kind(pool: &SqlitePool) -> AppResult<()> {
     )
     .execute(pool)
     .await?;
+    Ok(())
+}
+
+/// Migración de procedencia para bases anteriores al versionado de fuentes.
+/// Es conservadora: marca todas las importaciones existentes como activas y
+/// vincula el roster completo de la clase a cada fuente. Las reimportaciones
+/// nuevas ya construyen vínculos exactos.
+async fn backfill_source_provenance(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query(
+        "INSERT OR IGNORE INTO enrollment_sources (enrollment_id, import_id, created_at) \
+         SELECT e.id, i.id, 0 \
+         FROM imports i \
+         JOIN partials pa ON pa.id = i.partial_id \
+         JOIN enrollments e ON e.class_group_id = pa.class_group_id \
+         WHERE i.active = 1",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE evaluations SET import_id = ( \
+            SELECT i.id FROM imports i \
+            WHERE i.active = 1 AND i.partial_id = evaluations.partial_id \
+              AND i.kind = 'grades' LIMIT 1 \
+         ) WHERE import_id IS NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE attendance_sessions SET import_id = ( \
+            SELECT i.id FROM imports i \
+            WHERE i.active = 1 AND i.partial_id = attendance_sessions.partial_id \
+              AND i.kind = 'attendance' LIMIT 1 \
+         ) WHERE import_id IS NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE partial_results SET grades_import_id = ( \
+            SELECT i.id FROM imports i \
+            WHERE i.active = 1 AND i.partial_id = partial_results.partial_id \
+              AND i.kind = 'grades' LIMIT 1 \
+         ) WHERE acu IS NOT NULL OR cec IS NOT NULL OR exa IS NOT NULL \
+                 OR np IS NOT NULL OR final_grade IS NOT NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE partial_results SET attendance_import_id = ( \
+            SELECT i.id FROM imports i \
+            WHERE i.active = 1 AND i.partial_id = partial_results.partial_id \
+              AND i.kind = 'attendance' LIMIT 1 \
+         ) WHERE official_attendance_pct IS NOT NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    // Datos legacy: no había distinción entre NP oficial y calculada. Se
+    // conserva el valor autoritativo y se marca como legacy para no fingir
+    // una procedencia que el archivo no permitía conocer.
+    sqlx::query(
+        "UPDATE partial_results \
+         SET official_np = np, np_source = 'legacy' \
+         WHERE np IS NOT NULL AND official_np IS NULL AND np_source IS NULL",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE partial_results SET final_source = 'official' \
+         WHERE final_grade IS NOT NULL AND final_source IS NULL",
+    )
+    .execute(pool)
+    .await?;
+
     Ok(())
 }
 
@@ -246,6 +374,15 @@ async fn merge_enrollment(
     duplicate_enrollment_id: i64,
 ) -> AppResult<()> {
     sqlx::query(
+        "INSERT OR IGNORE INTO enrollment_sources (enrollment_id, import_id, created_at) \
+         SELECT ?, import_id, created_at FROM enrollment_sources WHERE enrollment_id = ?",
+    )
+    .bind(canonical_enrollment_id)
+    .bind(duplicate_enrollment_id)
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
         "INSERT INTO attendance_records (enrollment_id, session_id, state) \
          SELECT ?, session_id, state FROM attendance_records \
          WHERE enrollment_id = ? AND true \
@@ -272,17 +409,26 @@ async fn merge_enrollment(
 
     sqlx::query(
         "INSERT INTO partial_results \
-         (enrollment_id, partial_id, acu, cec, exa, np, final_grade, official_attendance_pct) \
-         SELECT ?, partial_id, acu, cec, exa, np, final_grade, official_attendance_pct \
+         (enrollment_id, partial_id, acu, cec, exa, np, official_np, computed_np, np_source, \
+          final_grade, final_source, official_attendance_pct, grades_import_id, attendance_import_id) \
+         SELECT ?, partial_id, acu, cec, exa, np, official_np, computed_np, np_source, \
+                final_grade, final_source, official_attendance_pct, grades_import_id, attendance_import_id \
          FROM partial_results WHERE enrollment_id = ? AND true \
          ON CONFLICT(enrollment_id, partial_id) DO UPDATE SET \
             acu = COALESCE(partial_results.acu, excluded.acu), \
             cec = COALESCE(partial_results.cec, excluded.cec), \
             exa = COALESCE(partial_results.exa, excluded.exa), \
             np = COALESCE(partial_results.np, excluded.np), \
+            official_np = COALESCE(partial_results.official_np, excluded.official_np), \
+            computed_np = COALESCE(partial_results.computed_np, excluded.computed_np), \
+            np_source = COALESCE(partial_results.np_source, excluded.np_source), \
             final_grade = COALESCE(partial_results.final_grade, excluded.final_grade), \
+            final_source = COALESCE(partial_results.final_source, excluded.final_source), \
             official_attendance_pct = COALESCE( \
-                partial_results.official_attendance_pct, excluded.official_attendance_pct)",
+                partial_results.official_attendance_pct, excluded.official_attendance_pct), \
+            grades_import_id = COALESCE(partial_results.grades_import_id, excluded.grades_import_id), \
+            attendance_import_id = COALESCE( \
+                partial_results.attendance_import_id, excluded.attendance_import_id)",
     )
     .bind(canonical_enrollment_id)
     .bind(duplicate_enrollment_id)
@@ -302,6 +448,10 @@ async fn delete_enrollment(pool: &SqlitePool, enrollment_id: i64) -> AppResult<(
         .execute(pool)
         .await?;
     sqlx::query("DELETE FROM partial_results WHERE enrollment_id = ?")
+        .bind(enrollment_id)
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM enrollment_sources WHERE enrollment_id = ?")
         .bind(enrollment_id)
         .execute(pool)
         .await?;

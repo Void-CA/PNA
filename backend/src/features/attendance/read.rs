@@ -5,6 +5,7 @@ use sqlx::{Row, SqlitePool};
 use crate::app::error::AppResult;
 use crate::db::mapping::{looks_like_iso_date, state_from_db};
 use crate::db::metadata::metadata_for_partial;
+use crate::db::warnings::warnings_for_partial;
 use crate::domain::{AttendanceRecord, AttendanceSession, AttendanceState, ParsedAttendance};
 use crate::features::classes::queries::enrollments::load_enrollments;
 
@@ -103,10 +104,12 @@ pub async fn load_attendance(
         })
         .collect::<Vec<_>>();
 
+    let warnings = warnings_for_partial(pool, partial_id, "attendance").await?;
+
     Ok(Some(ParsedAttendance {
         metadata,
         sessions,
         records,
-        warnings: Vec::new(),
+        warnings,
     }))
 }

@@ -19,19 +19,41 @@ export interface PendingUpdate {
 
 export interface ImportValidation {
   missing: number;
+  olderPending: number;
   conflicts: BatchConflict[];
   updates: PendingUpdate[];
   ready: boolean;
+}
+
+export function isOlderThanActive(
+  file: FileImportPreview,
+  ordinal: number,
+): boolean {
+  if (!ordinal || file.source_modified_at === null) return false;
+  const active = file.existing_imports.find(
+    (item) =>
+      item.active &&
+      item.kind === file.kind &&
+      item.partial_ordinal === ordinal,
+  );
+  if (active?.identical) return false;
+  return (
+    active?.source_modified_at !== null &&
+    active?.source_modified_at !== undefined &&
+    file.source_modified_at < active.source_modified_at
+  );
 }
 
 export function validateImportBatch(
   preview: ImportPreview | null,
   includedFiles: FileImportPreview[],
   assignments: Record<string, number>,
+  allowOlder: Record<string, boolean>,
 ): ImportValidation {
   if (!preview) {
     return {
       missing: 0,
+      olderPending: 0,
       conflicts: [],
       updates: [],
       ready: false,
@@ -39,6 +61,10 @@ export function validateImportBatch(
   }
 
   const missing = includedFiles.filter((file) => !assignments[file.path]).length;
+  const olderPending = includedFiles.filter(
+    (file) =>
+      isOlderThanActive(file, assignments[file.path]) && !allowOlder[file.path],
+  ).length;
   const conflictsByKey = new Map<string, BatchConflict>();
   const updates: PendingUpdate[] = [];
 
@@ -61,14 +87,19 @@ export function validateImportBatch(
       });
     }
 
-    const existing = file.existing_imports.find(
-      (item) =>
-        !item.identical &&
-        item.kind === file.kind &&
-        item.partial_ordinal === ordinal,
+    const identical = file.existing_imports.some(
+      (item) => item.identical && item.partial_ordinal === ordinal,
     );
-    if (existing) {
-      updates.push({ file, existing });
+    if (!identical) {
+      const existing = file.existing_imports.find(
+        (item) =>
+          item.active &&
+          item.kind === file.kind &&
+          item.partial_ordinal === ordinal,
+      );
+      if (existing) {
+        updates.push({ file, existing });
+      }
     }
   }
 
@@ -78,8 +109,13 @@ export function validateImportBatch(
 
   return {
     missing,
+    olderPending,
     conflicts,
     updates,
-    ready: includedFiles.length > 0 && missing === 0 && conflicts.length === 0,
+    ready:
+      includedFiles.length > 0 &&
+      missing === 0 &&
+      olderPending === 0 &&
+      conflicts.length === 0,
   };
 }

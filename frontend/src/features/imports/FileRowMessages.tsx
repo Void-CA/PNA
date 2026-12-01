@@ -97,6 +97,30 @@ export function UpdateNotice({
   );
 }
 
+export function OlderNotice({
+  allowOlder,
+  onChange,
+}: {
+  allowOlder: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs text-amber-800">
+      <AlertTriangle size={13} className="shrink-0" aria-hidden />
+      <span>
+        El archivo es anterior a la versión vigente. Reemplazarla requiere confirmación.
+      </span>
+      <input
+        type="checkbox"
+        checked={allowOlder}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-3.5 w-3.5 rounded border-amber-300 text-amber-700 focus:ring-amber-500"
+      />
+      <span className="font-semibold">Reemplazar igualmente</span>
+    </label>
+  );
+}
+
 export function FileWarningsButton({
   count,
   onClick,

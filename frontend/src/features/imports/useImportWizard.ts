@@ -16,6 +16,7 @@ export function useImportWizard() {
   const toast = useToast();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [assignments, setAssignments] = useState<Record<string, number>>({});
+  const [allowOlder, setAllowOlder] = useState<Record<string, boolean>>({});
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -40,8 +41,8 @@ export function useImportWizard() {
   ).length;
 
   const validation = useMemo(
-    () => validateImportBatch(preview, includedFiles, assignments),
-    [preview, assignments, includedFiles],
+    () => validateImportBatch(preview, includedFiles, assignments, allowOlder),
+    [preview, assignments, includedFiles, allowOlder],
   );
 
   const pickFiles = async () => {
@@ -56,6 +57,7 @@ export function useImportWizard() {
 
       const nextAssignments: Record<string, number> = {};
       const nextIncluded: Record<string, boolean> = {};
+      const nextAllowOlder: Record<string, boolean> = {};
       result.files.forEach((file) => {
         if (file.suggested_partial) {
           nextAssignments[file.path] = file.suggested_partial;
@@ -63,9 +65,11 @@ export function useImportWizard() {
         nextIncluded[file.path] = !file.existing_imports.some(
           (item) => item.identical,
         );
+        nextAllowOlder[file.path] = false;
       });
       setAssignments(nextAssignments);
       setIncluded(nextIncluded);
+      setAllowOlder(nextAllowOlder);
       setRemoved({});
     } catch (caught) {
       setError(
@@ -85,8 +89,20 @@ export function useImportWizard() {
       const files: ImportAssignment[] = includedFiles.map((file) => ({
         path: file.path,
         partial_ordinal: assignments[file.path],
+        allow_older: !!allowOlder[file.path],
       }));
       const result = await commitImport({ files, persist });
+
+      if (result.failures.length > 0) {
+        const detail = result.failures
+          .map((failure) => failure.message)
+          .join(' · ');
+        if (result.courses.length === 0) {
+          setError(detail);
+          return;
+        }
+        toast.push(`Algunas clases no se importaron: ${detail}`);
+      }
 
       if (persist) {
         const saved = result.courses.find(
@@ -121,6 +137,7 @@ export function useImportWizard() {
   const reset = () => {
     setPreview(null);
     setAssignments({});
+    setAllowOlder({});
     setIncluded({});
     setRemoved({});
     setError(null);
@@ -130,8 +147,13 @@ export function useImportWizard() {
     setIncluded((current) => ({ ...current, [path]: value }));
   };
 
+  const toggleAllowOlder = (path: string, value: boolean) => {
+    setAllowOlder((current) => ({ ...current, [path]: value }));
+  };
+
   const assignPartial = (path: string, ordinal: number) => {
     setAssignments((current) => ({ ...current, [path]: ordinal }));
+    setAllowOlder((current) => ({ ...current, [path]: false }));
   };
 
   const removeFile = (path: string) => {
@@ -163,6 +185,7 @@ export function useImportWizard() {
     error,
     included,
     assignments,
+    allowOlder,
     expandedWarnings,
     activeFiles,
     includedFiles,
@@ -173,6 +196,7 @@ export function useImportWizard() {
     commit,
     reset,
     toggleIncluded,
+    toggleAllowOlder,
     assignPartial,
     removeFile,
     restoreRemoved,

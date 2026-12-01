@@ -4,10 +4,12 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { partialLabel } from '@/features/classes/lib/format';
 import type { FileImportPreview } from '@/features/imports/contracts';
+import { isOlderThanActive } from './importValidation';
 import {
   FileWarningsAlert,
   FileWarningsButton,
   IdenticalNotice,
+  OlderNotice,
   UpdateNotice,
 } from './FileRowMessages';
 
@@ -15,8 +17,10 @@ export function FileRow({
   file,
   ordinal,
   included,
+  allowOlder,
   onChange,
   onToggleInclude,
+  onToggleAllowOlder,
   onRemove,
   warningsOpen,
   onToggleWarnings,
@@ -25,8 +29,10 @@ export function FileRow({
   file: FileImportPreview;
   ordinal: number;
   included: boolean;
+  allowOlder: boolean;
   onChange: (ordinal: number) => void;
   onToggleInclude: (value: boolean) => void;
+  onToggleAllowOlder: (value: boolean) => void;
   onRemove: () => void;
   warningsOpen: boolean;
   onToggleWarnings: () => void;
@@ -43,6 +49,7 @@ export function FileRow({
     ordinal > 0
       ? file.existing_imports.find(
           (item) =>
+            item.active &&
             !item.identical &&
             item.kind === file.kind &&
             item.partial_ordinal === ordinal,
@@ -54,6 +61,7 @@ export function FileRow({
       (update.kind === 'grades'
         ? file.evaluation_count < update.item_count
         : file.session_count < update.item_count));
+  const older = !identical && isOlderThanActive(file, ordinal);
 
   return (
     <div
@@ -117,6 +125,13 @@ export function FileRow({
                 included={included}
                 shrinks={shrinks}
                 onOpenClass={onOpenClass}
+              />
+            )}
+
+            {older && (
+              <OlderNotice
+                allowOlder={allowOlder}
+                onChange={onToggleAllowOlder}
               />
             )}
 

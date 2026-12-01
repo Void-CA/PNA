@@ -1,13 +1,11 @@
-use std::path::Path;
-
 use serde_json::json;
 use sqlx::SqliteConnection;
 
 use crate::app::error::{AppError, AppResult};
-use crate::domain::AggregateKind;
+use crate::domain::{AggregateKind, GradeValue};
 
-use super::super::source::{SourceFile, copy_source_file};
-use super::imports::insert_import;
+use super::super::source::SourceFile;
+use super::imports::prepare_import_version;
 use super::mapping::{
     aggregate_kind_to_db, aggregate_value, cec_value, evaluation_kind_to_db, grade_to_columns,
     max_score_source_to_db,
@@ -16,15 +14,40 @@ use super::rows::{upsert_enrollment, upsert_student};
 
 pub(super) async fn persist_grades(
     conn: &mut SqliteConnection,
-    app_data_dir: &Path,
     class_group_id: i64,
     partial_id: i64,
     source: &SourceFile,
+    allow_older: bool,
     now: i64,
 ) -> AppResult<()> {
     let gradebook = source
         .gradebook()
         .ok_or_else(|| AppError::new("parse_error", "Archivo de notas inválido"))?;
+
+    let summary = json!({
+        "students": gradebook.records.len(),
+        "evaluations": gradebook.evaluations.len(),
+        "warnings": gradebook.warnings.len(),
+    });
+
+    let Some(import_id) =
+        prepare_import_version(conn, source, partial_id, allow_older, &summary, now).await?
+    else {
+        return Ok(());
+    };
+
+    // Se limpian solo los campos que posee la fuente de notas. Los campos de
+    // asistencia y su procedencia se conservan.
+    sqlx::query(
+        "UPDATE partial_results SET \
+            acu = NULL, cec = NULL, exa = NULL, np = NULL, official_np = NULL, \
+            computed_np = NULL, np_source = NULL, final_grade = NULL, final_source = NULL, \
+            grades_import_id = NULL \
+         WHERE partial_id = ?",
+    )
+    .bind(partial_id)
+    .execute(&mut *conn)
+    .await?;
 
     sqlx::query(
         "DELETE FROM grades WHERE evaluation_id IN \
@@ -46,13 +69,14 @@ pub(super) async fn persist_grades(
     for (position, evaluation) in gradebook.evaluations.iter().enumerate() {
         let (id,): (i64,) = sqlx::query_as(
             "INSERT INTO evaluations \
-             (partial_id, name, position, kind, max_score, max_score_source, weight_percent) \
-             VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+             (partial_id, name, position, kind, import_id, max_score, max_score_source, weight_percent) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(partial_id)
         .bind(&evaluation.name)
         .bind(position as i64)
         .bind(evaluation_kind_to_db(evaluation.kind))
+        .bind(import_id)
         .bind(evaluation.max_score)
         .bind(max_score_source_to_db(evaluation.max_score_source))
         .bind(evaluation.weight_percent)
@@ -86,6 +110,16 @@ pub(super) async fn persist_grades(
         .await?;
         let enrollment_id = upsert_enrollment(conn, class_group_id, student_id, now).await?;
 
+        sqlx::query(
+            "INSERT OR IGNORE INTO enrollment_sources (enrollment_id, import_id, created_at) \
+             VALUES (?, ?, ?)",
+        )
+        .bind(enrollment_id)
+        .bind(import_id)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
+
         for (position, grade) in record.grades.iter().enumerate() {
             let Some(evaluation_id) = evaluation_ids.get(position) else {
                 continue;
@@ -108,22 +142,38 @@ pub(super) async fn persist_grades(
             .await?;
         }
 
-        let np = gradebook.official_np(record).or_else(|| {
-            let computed = gradebook.computed_np(record);
-            (computed > 0.0).then_some(computed)
-        });
+        let official_np = gradebook.official_np(record);
+        let computed_np = record
+            .grades
+            .iter()
+            .any(GradeValue::is_applied)
+            .then(|| gradebook.computed_np(record));
+        let np = official_np.or(computed_np);
+        let np_source = official_np
+            .map(|_| "official")
+            .or_else(|| computed_np.map(|_| "computed"));
         let acu = aggregate_value(gradebook, record, AggregateKind::Acu);
         let cec = cec_value(gradebook, record);
         let exa = aggregate_value(gradebook, record, AggregateKind::Exa);
         let final_grade = gradebook.official_final(record);
+        let final_source = final_grade.map(|_| "official");
+
+        if np.is_none() && acu.is_none() && cec.is_none() && exa.is_none() && final_grade.is_none()
+        {
+            continue;
+        }
 
         sqlx::query(
             "INSERT INTO partial_results \
-             (enrollment_id, partial_id, acu, cec, exa, np, final_grade) \
-             VALUES (?, ?, ?, ?, ?, ?, ?) \
+             (enrollment_id, partial_id, acu, cec, exa, np, official_np, computed_np, np_source, \
+              final_grade, final_source, grades_import_id) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(enrollment_id, partial_id) DO UPDATE SET \
                 acu = excluded.acu, cec = excluded.cec, exa = excluded.exa, \
-                np = excluded.np, final_grade = excluded.final_grade",
+                np = excluded.np, official_np = excluded.official_np, \
+                computed_np = excluded.computed_np, np_source = excluded.np_source, \
+                final_grade = excluded.final_grade, final_source = excluded.final_source, \
+                grades_import_id = excluded.grades_import_id",
         )
         .bind(enrollment_id)
         .bind(partial_id)
@@ -131,24 +181,15 @@ pub(super) async fn persist_grades(
         .bind(cec)
         .bind(exa)
         .bind(np)
+        .bind(official_np)
+        .bind(computed_np)
+        .bind(np_source)
         .bind(final_grade)
+        .bind(final_source)
+        .bind(import_id)
         .execute(&mut *conn)
         .await?;
     }
-
-    let stored_path = copy_source_file(app_data_dir, source)?;
-    insert_import(
-        conn,
-        source,
-        partial_id,
-        &stored_path,
-        &json!({
-            "students": gradebook.records.len(),
-            "evaluations": gradebook.evaluations.len(),
-            "warnings": gradebook.warnings.len(),
-        }),
-    )
-    .await?;
 
     Ok(())
 }

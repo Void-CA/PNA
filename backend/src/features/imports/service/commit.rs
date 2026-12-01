@@ -6,9 +6,11 @@ use sqlx::SqlitePool;
 use crate::app::error::{AppError, AppResult};
 use crate::domain::{CourseAnalysis, SheetKind};
 use crate::features::classes::queries::class_detail::load_course;
-use crate::features::imports::dto::{CommitImportInput, ImportResult, ImportedCourse};
+use crate::features::imports::dto::{
+    ClassImportFailure, CommitImportInput, ImportResult, ImportedCourse,
+};
 
-use super::persist::{ClassImport, persist_class};
+use super::persist::{ClassImport, persist_class, prepare_class_storage};
 use super::source::{SourceFile, merge_metadata, read_source};
 
 pub async fn commit_import(
@@ -64,6 +66,7 @@ pub async fn commit_import(
                         ),
                     ));
                 }
+                partial.grades_allow_older = assignment.allow_older;
                 partial.grades = Some(source);
             }
             SheetKind::Attendance => {
@@ -81,6 +84,7 @@ pub async fn commit_import(
                         ),
                     ));
                 }
+                partial.attendance_allow_older = assignment.allow_older;
                 partial.attendance = Some(source);
             }
         }
@@ -117,23 +121,47 @@ pub async fn commit_import(
         return Ok(ImportResult {
             persisted: false,
             courses,
+            failures: Vec::new(),
         });
     }
 
     let mut courses = Vec::new();
+    let mut failures = Vec::new();
 
-    for class in classes.values() {
-        let class_group_id = persist_class(pool, app_data_dir, class).await?;
-        let detail = load_course(pool, class_group_id).await?;
-        courses.push(ImportedCourse {
-            class_group_id: Some(class_group_id),
-            metadata: detail.metadata.clone(),
-            course: detail.course,
-        });
+    for class in classes.values_mut() {
+        if let Err(error) = prepare_class_storage(app_data_dir, class) {
+            failures.push(ClassImportFailure {
+                metadata: class.metadata.clone(),
+                code: error.code,
+                message: error.message,
+            });
+            continue;
+        }
+
+        match persist_class(pool, class).await {
+            Ok(class_group_id) => match load_course(pool, class_group_id).await {
+                Ok(detail) => courses.push(ImportedCourse {
+                    class_group_id: Some(class_group_id),
+                    metadata: detail.metadata.clone(),
+                    course: detail.course,
+                }),
+                Err(error) => failures.push(ClassImportFailure {
+                    metadata: class.metadata.clone(),
+                    code: error.code,
+                    message: error.message,
+                }),
+            },
+            Err(error) => failures.push(ClassImportFailure {
+                metadata: class.metadata.clone(),
+                code: error.code,
+                message: error.message,
+            }),
+        }
     }
 
     Ok(ImportResult {
-        persisted: true,
+        persisted: !courses.is_empty(),
         courses,
+        failures,
     })
 }

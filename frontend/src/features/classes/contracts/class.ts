@@ -30,6 +30,7 @@ export interface ImportInfo {
   kind: string;
   imported_at: number;
   stored_path: string | null;
+  active: boolean;
 }
 
 export interface ClassDetail {

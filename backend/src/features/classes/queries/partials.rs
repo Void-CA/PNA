@@ -8,8 +8,8 @@ pub async fn load_partials(pool: &SqlitePool, class_group_id: i64) -> AppResult<
         "SELECT pa.id, pa.ordinal, pa.label, pa.status, pa.planned_total, \
                 (SELECT COUNT(*) FROM evaluations ev WHERE ev.partial_id = pa.id) AS evaluation_count, \
                 (SELECT COUNT(*) FROM attendance_sessions s WHERE s.partial_id = pa.id) AS session_count, \
-                (SELECT COUNT(*) FROM imports i WHERE i.partial_id = pa.id) AS import_count, \
-                (SELECT MAX(i.imported_at) FROM imports i WHERE i.partial_id = pa.id) AS last_import_at \
+                (SELECT COUNT(*) FROM imports i WHERE i.partial_id = pa.id AND i.active = 1) AS import_count, \
+                (SELECT MAX(i.imported_at) FROM imports i WHERE i.partial_id = pa.id AND i.active = 1) AS last_import_at \
          FROM partials pa \
          WHERE pa.class_group_id = ? ORDER BY pa.ordinal",
     )

@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
+use std::time::UNIX_EPOCH;
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -12,7 +13,7 @@ use crate::domain::{
 
 mod storage;
 
-pub(super) use storage::{copy_source_file, merge_metadata, required};
+pub(super) use storage::{merge_metadata, required};
 
 const MAX_FILE_SIZE: u64 = 20 * 1024 * 1024;
 
@@ -22,6 +23,9 @@ pub(super) struct SourceFile {
     pub(super) file_hash: String,
     pub(super) content_hash: String,
     pub(super) size_bytes: i64,
+    pub(super) modified_at: Option<i64>,
+    /// Se completa antes de abrir la transacción de persistencia.
+    pub(super) stored_path: Option<String>,
     parsed: ParsedSheet,
 }
 
@@ -70,6 +74,11 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
     }
 
     let metadata = fs::metadata(&path_buf)?;
+    let modified_at = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as i64);
     if metadata.len() > MAX_FILE_SIZE {
         return Err(AppError::new(
             "file_too_large",
@@ -112,6 +121,8 @@ pub(super) fn read_source(path: &str) -> AppResult<SourceFile> {
         file_hash: hash,
         content_hash,
         size_bytes: bytes.len() as i64,
+        modified_at,
+        stored_path: None,
         parsed,
     })
 }

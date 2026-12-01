@@ -18,13 +18,47 @@ pub async fn delete_class(pool: &SqlitePool, class_group_id: i64) -> AppResult<(
     .fetch_all(pool)
     .await?;
 
+    sqlx::query(
+        "DELETE FROM import_warnings WHERE import_id IN ( \
+            SELECT i.id FROM imports i \
+            JOIN partials pa ON pa.id = i.partial_id \
+            WHERE pa.class_group_id = ? \
+         )",
+    )
+    .bind(class_group_id)
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "DELETE FROM enrollment_sources WHERE import_id IN ( \
+            SELECT i.id FROM imports i \
+            JOIN partials pa ON pa.id = i.partial_id \
+            WHERE pa.class_group_id = ? \
+         ) OR enrollment_id IN ( \
+            SELECT e.id FROM enrollments e WHERE e.class_group_id = ? \
+         )",
+    )
+    .bind(class_group_id)
+    .bind(class_group_id)
+    .execute(pool)
+    .await?;
+
     sqlx::query("DELETE FROM class_groups WHERE id = ?")
         .bind(class_group_id)
         .execute(pool)
         .await?;
 
     for path in stored_paths {
-        let _ = fs::remove_file(path);
+        // El almacenamiento es content-addressed: dos clases pueden compartir
+        // el mismo archivo. Solo se borra si ninguna importación lo referencia.
+        let references: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM imports WHERE stored_path = ?")
+                .bind(&path)
+                .fetch_one(pool)
+                .await?;
+        if references == 0 {
+            let _ = fs::remove_file(path);
+        }
     }
 
     Ok(())

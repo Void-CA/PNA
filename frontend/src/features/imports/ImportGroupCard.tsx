@@ -50,8 +50,12 @@ export function ImportGroupCard({
               file={file}
               ordinal={wizard.assignments[file.path] ?? 0}
               included={!!wizard.included[file.path]}
+              allowOlder={!!wizard.allowOlder[file.path]}
               onChange={(ordinal) => wizard.assignPartial(file.path, ordinal)}
               onToggleInclude={(value) => wizard.toggleIncluded(file.path, value)}
+              onToggleAllowOlder={(value) =>
+                wizard.toggleAllowOlder(file.path, value)
+              }
               onRemove={() => wizard.removeFile(file.path)}
               warningsOpen={!!wizard.expandedWarnings[file.path]}
               onToggleWarnings={() => wizard.toggleWarnings(file.path)}

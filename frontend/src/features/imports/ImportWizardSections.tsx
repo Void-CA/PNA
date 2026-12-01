@@ -8,14 +8,21 @@ export type { BatchConflict, PendingUpdate } from './importValidation';
 
 export function BatchReview({
   missing,
+  olderPending,
   conflicts,
   updates,
 }: {
   missing: number;
+  olderPending: number;
   conflicts: BatchConflict[];
   updates: PendingUpdate[];
 }) {
-  if (missing === 0 && conflicts.length === 0 && updates.length === 0) {
+  if (
+    missing === 0 &&
+    olderPending === 0 &&
+    conflicts.length === 0 &&
+    updates.length === 0
+  ) {
     return null;
   }
 
@@ -56,6 +63,19 @@ export function BatchReview({
             <span className="text-slate-600">
               Asigna un parcial a {missing} archivo{missing === 1 ? '' : 's'} incluido
               {missing === 1 ? '' : 's'}.
+            </span>
+          </li>
+        )}
+        {olderPending > 0 && (
+          <li className="flex items-start gap-2">
+            <WarningIcon
+              size={15}
+              className={`mt-0.5 shrink-0 ${feedbackTone.warning.iconClass}`}
+              aria-hidden
+            />
+            <span className="text-slate-600">
+              Confirma {olderPending} archivo{olderPending === 1 ? '' : 's'} anterior
+              {olderPending === 1 ? '' : 'es'} a la versión vigente.
             </span>
           </li>
         )}

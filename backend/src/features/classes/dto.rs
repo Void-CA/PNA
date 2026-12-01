@@ -39,6 +39,7 @@ pub struct ImportInfo {
     pub kind: String,
     pub imported_at: i64,
     pub stored_path: Option<String>,
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

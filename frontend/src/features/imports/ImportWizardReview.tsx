@@ -101,6 +101,7 @@ export function ImportWizardReview({
 
       <BatchReview
         missing={wizard.validation.missing}
+        olderPending={wizard.validation.olderPending}
         conflicts={wizard.validation.conflicts}
         updates={wizard.validation.updates}
       />
