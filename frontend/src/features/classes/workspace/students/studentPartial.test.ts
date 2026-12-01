@@ -47,6 +47,8 @@ function courseStudent(
     points_needed_in_p2: null,
     mathematically_possible: null,
     status: 'InProgress',
+    risk: 'no_data',
+    attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
     final_source: 'missing',
@@ -74,6 +76,7 @@ function partialStudent(
     progress_pct: null,
     percentile: null,
     status: 'InProgress',
+    risk: 'no_data',
     official_final: null,
     points_needed_in_p2: 0,
     mathematically_possible: true,
@@ -143,6 +146,7 @@ function attendanceStudent(
     total_sessions: 10,
     pct: 90,
     official_pct: null,
+    right: 'preserved',
     states: [],
     ...patch,
   };
@@ -159,6 +163,7 @@ function attendance(students: AttendanceStudentSummary[]): AttendanceAnalysis {
       held_sessions: 10,
       overall_pct: 80,
       at_risk_count: 0,
+      lost_right_count: 0,
     },
     warnings: [],
   };
@@ -179,6 +184,12 @@ function course(patch: Partial<CourseAnalysis> = {}): CourseAnalysis {
       approved_count: 0,
       failed_count: 0,
       in_progress_count: 1,
+      attention_count: 0,
+      at_risk_count: 0,
+      high_risk_count: 0,
+      risk_count: 0,
+      no_data_count: 1,
+      attendance_right_lost_count: 0,
       average_final: null,
       finals_are_definitive: false,
     },
@@ -276,7 +287,12 @@ describe('buildPartialView', () => {
     const student = courseStudent({ np1: 72 });
     const current = course({
       partial1: partial([
-        partialStudent({ np: 72, progress_pct: 72, status: 'OnTrack' }),
+        partialStudent({
+          np: 72,
+          progress_pct: 72,
+          status: 'OnTrack',
+          risk: 'on_track',
+        }),
       ]),
       attendance1: attendance([attendanceStudent({ pct: 90 })]),
       students: [student],
@@ -300,6 +316,7 @@ describe('buildPartialView', () => {
       np2: 60,
       final_grade: 70,
       final_is_definitive: true,
+      risk: 'on_track',
     });
     const current = course({
       partial1: partial([partialStudent({ np: 80 })]),
@@ -403,6 +420,7 @@ describe('buildPartialComparison', () => {
           absent: 2,
           justified: 1,
           pct: 75,
+          right: 'lost',
         }),
       ]),
       students: [student],

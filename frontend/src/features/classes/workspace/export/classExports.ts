@@ -11,9 +11,7 @@ import {
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
-  academicRiskFromFinal,
   academicRiskLabel,
-  attendanceRightFromPct,
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
   courseOutcomeLabel,
@@ -55,7 +53,7 @@ export async function exportClassCsv(course: CourseAnalysis): Promise<boolean> {
       student.final_is_definitive
         ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
         : 'Provisional',
-      `${academicRiskLabel(academicRiskFromFinal(student.final_grade))}${
+      `${academicRiskLabel(student.risk)}${
         student.final_is_definitive ? '' : ' (provisional)'
       }`,
       fmtPercent(attendancePctFor(course, 1, student.carnet), 1),
@@ -118,7 +116,7 @@ export async function exportAttendanceCsv(
       ...student.states.map(csvAttendanceSymbol),
       student.pct === null ? '' : fmtNumber(student.pct, 1),
       student.official_pct === null ? '' : fmtNumber(student.official_pct, 1),
-      attendanceRightShortLabel(attendanceRightFromPct(student.pct)),
+      attendanceRightShortLabel(student.right),
     ]),
   ];
 
@@ -174,7 +172,7 @@ export async function exportClassPdf(course: CourseAnalysis): Promise<boolean> {
       student.final_is_definitive
         ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
         : 'Provisional',
-      `${academicRiskLabel(academicRiskFromFinal(student.final_grade))}${
+      `${academicRiskLabel(student.risk)}${
         student.final_is_definitive ? '' : ' (provisional)'
       }`,
       attendanceDetailFor(course, student.carnet),
@@ -240,7 +238,7 @@ export async function exportAttendancePdf(
       String(student.not_recorded),
       fmtPercent(student.pct, 1),
       fmtPercent(student.official_pct, 1),
-      attendanceRightShortLabel(attendanceRightFromPct(student.pct)),
+      attendanceRightShortLabel(student.right),
     ]),
     styles: { fontSize: 7, cellPadding: 3 },
     headStyles: { fillColor: [13, 148, 136], textColor: 255 },

@@ -9,6 +9,7 @@ use crate::domain::grades::rules::{
 };
 use crate::domain::parsing::metadata::ClassMetadata;
 
+use super::risk::{AcademicRisk, academic_risk_from_percent};
 use super::stats::{compute_percentiles, mean, sample_std_dev};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -47,6 +48,7 @@ pub struct StudentPartialSummary {
     pub lost_points: Option<f64>,
     pub progress_pct: Option<f64>,
     pub percentile: Option<f64>,
+    pub risk: AcademicRisk,
     pub status: AcademicStatus,
     pub official_final: Option<f64>,
     pub points_needed_in_p2: f64,
@@ -167,6 +169,11 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                                 .is_some_and(|evaluation| evaluation.all_zero)
                     });
 
+                let risk = academic_risk_from_percent(
+                    (applied && declared_total > 0.0)
+                        .then_some(np / declared_total * 100.0),
+                );
+
                 StudentPartialSummary {
                     carnet: record.carnet.clone(),
                     name: record.name.clone(),
@@ -181,6 +188,7 @@ impl From<&ParsedGradebook> for PartialAnalysis {
                     lost_points,
                     progress_pct,
                     percentile: percentiles[index].take(),
+                    risk,
                     status: if applied {
                         partial_status(np, declared_total)
                     } else {

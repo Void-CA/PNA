@@ -10,7 +10,6 @@ import {
 } from '@/features/classes/lib/format';
 import {
   ATTENDANCE_MIN_PCT,
-  attendanceRightFromPct,
   attendanceRightLabel,
   attendanceRightText,
   allowedAbsences,
@@ -184,7 +183,7 @@ export function StudentAttendanceCard({
     );
   }
 
-  const right = attendanceRightFromPct(student.pct);
+  const right = student.right;
   const allowed = allowedAbsences(
     student.present,
     student.absent,

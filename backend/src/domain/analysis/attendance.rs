@@ -4,7 +4,7 @@ use crate::domain::attendance::model::{AttendanceState, ParsedAttendance};
 use crate::domain::grades::model::ParseWarning;
 use crate::domain::parsing::metadata::ClassMetadata;
 
-pub const ATTENDANCE_RISK_THRESHOLD: f64 = 80.0;
+use super::risk::{AttendanceRight, attendance_right_from_pct};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AttendanceStudentSummary {
@@ -19,6 +19,7 @@ pub struct AttendanceStudentSummary {
     pub total_sessions: usize,
     pub pct: Option<f64>,
     pub official_pct: Option<f64>,
+    pub right: AttendanceRight,
     pub states: Vec<AttendanceState>,
 }
 
@@ -42,6 +43,7 @@ pub struct AttendanceClassSummary {
     pub held_sessions: usize,
     pub overall_pct: Option<f64>,
     pub at_risk_count: usize,
+    pub lost_right_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,6 +98,7 @@ impl From<&ParsedAttendance> for AttendanceAnalysis {
                     total_sessions,
                     pct,
                     official_pct: record.official_percent,
+                    right: attendance_right_from_pct(pct),
                     states: record.states.clone(),
                 }
             })
@@ -155,11 +158,11 @@ impl From<&ParsedAttendance> for AttendanceAnalysis {
             },
             at_risk_count: students
                 .iter()
-                .filter(|student| {
-                    student
-                        .pct
-                        .is_some_and(|pct| pct < ATTENDANCE_RISK_THRESHOLD)
-                })
+                .filter(|student| student.right == AttendanceRight::Lost)
+                .count(),
+            lost_right_count: students
+                .iter()
+                .filter(|student| student.right == AttendanceRight::Lost)
                 .count(),
         };
 

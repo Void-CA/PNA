@@ -7,10 +7,11 @@ pub mod grades;
 pub mod parsing;
 
 pub use analysis::{
-    ATTENDANCE_RISK_THRESHOLD, AttendanceAnalysis, AttendanceClassSummary,
+    ATTENDANCE_MIN_PCT, AcademicRisk, AttendanceAnalysis, AttendanceClassSummary, AttendanceRight,
     AttendanceSessionSummary, AttendanceStudentSummary, CourseAnalysis, CourseClassSummary,
     CourseStudentSummary, EvaluationSummary, PartialAnalysis, PartialClassSummary,
-    StudentPartialSummary,
+    StudentPartialSummary, academic_risk_from_percent, attendance_right_from_pct,
+    worst_attendance_right,
 };
 pub use analytics::{
     Alignment, ClassAnalytics, ClassProjection, Concentration, ConsistencyBand, DataStatus,

@@ -1,3 +1,5 @@
+import type { AttendanceRight } from '@/features/classes/lib/risk';
+
 import type { ClassMetadata, ParseWarning } from './metadata';
 
 export type AttendanceState =
@@ -19,6 +21,7 @@ export interface AttendanceStudentSummary {
   total_sessions: number;
   pct: number | null;
   official_pct: number | null;
+  right: AttendanceRight;
   states: AttendanceState[];
 }
 
@@ -40,6 +43,7 @@ export interface AttendanceClassSummary {
   held_sessions: number;
   overall_pct: number | null;
   at_risk_count: number;
+  lost_right_count: number;
 }
 
 export interface AttendanceAnalysis {

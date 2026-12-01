@@ -13,11 +13,13 @@ const students: UnifiedStudent[] = [
   {
     carnet: 'A1',
     name: 'Ana',
+    right: 'preserved',
     states: ['present', 'present', 'absent', 'justified', 'not_recorded'],
   },
   {
     carnet: 'B2',
     name: 'Beto',
+    right: 'lost',
     states: ['absent', 'present', 'present', 'not_recorded', 'not_recorded'],
   },
 ];

@@ -7,9 +7,7 @@ import {
 } from '@/features/classes/lib/format';
 import {
   academicRiskBasisForPhase,
-  academicRiskForPhase,
   academicRiskLabel,
-  attendanceRightFromPct,
   attendanceRightShortLabel,
   type AcademicRisk,
   type AcademicRiskBasis,
@@ -154,13 +152,10 @@ export function buildPartialView(
     analytics?.consistency.find((item) => item.carnet === carnet) ?? null;
   const closed = info?.status === 'closed';
   const expectedTotal = info?.expected_total ?? partial?.class.declared_total ?? 100;
-  const progressPct =
-    student && student.status !== 'InProgress' ? student.progress_pct : null;
-  const risk = academicRiskForPhase(
-    ordinal,
-    progressPct,
-    courseStudent?.final_grade ?? null,
-  );
+  const risk =
+    ordinal === 2 && courseStudent?.final_grade !== null
+      ? (courseStudent?.risk ?? student?.risk ?? 'no_data')
+      : (student?.risk ?? 'no_data');
   const riskBasis = academicRiskBasisForPhase(
     ordinal,
     courseStudent?.final_grade ?? null,
@@ -186,7 +181,7 @@ export function buildPartialView(
     stats: collectPartialStats(partial, student, closed),
     risk,
     riskBasis,
-    right: attendanceRightFromPct(attendanceStudent?.pct),
+    right: attendanceStudent?.right ?? 'no_data',
     status: info?.status ?? 'unknown',
     expectedTotal,
     hasGrades: partial !== null && student !== null,

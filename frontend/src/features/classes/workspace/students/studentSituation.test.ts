@@ -19,6 +19,8 @@ function student(
     points_needed_in_p2: 51,
     mathematically_possible: true,
     status: 'Warning',
+    risk: 'attention',
+    attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
     final_source: 'missing',

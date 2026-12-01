@@ -1,3 +1,5 @@
+import type { AcademicRisk } from '@/features/classes/lib/risk';
+
 import type { ClassMetadata, ParseWarning } from './metadata';
 
 export type AcademicStatus =
@@ -53,6 +55,7 @@ export interface StudentPartialSummary {
   lost_points: number | null;
   progress_pct: number | null;
   percentile: number | null;
+  risk: AcademicRisk;
   status: AcademicStatus;
   official_final: number | null;
   points_needed_in_p2: number;

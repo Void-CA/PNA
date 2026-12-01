@@ -1,4 +1,5 @@
 import type { AttendanceAnalysis, AttendanceState } from '@/features/classes/contracts/attendance';
+import type { AttendanceRight } from '@/features/classes/lib/risk';
 
 export interface UnifiedSession {
   label: string;
@@ -10,6 +11,7 @@ export interface UnifiedSession {
 export interface UnifiedStudent {
   carnet: string;
   name: string;
+  right: AttendanceRight;
   states: AttendanceState[];
 }
 
@@ -60,6 +62,7 @@ export function unify(
     students: (analysis?.students ?? []).map((student) => ({
       carnet: student.carnet,
       name: student.name,
+      right: student.right,
       states: student.states,
     })),
   };

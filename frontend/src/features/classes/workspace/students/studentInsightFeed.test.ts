@@ -40,6 +40,8 @@ function courseStudent(
     points_needed_in_p2: null,
     mathematically_possible: null,
     status: 'InProgress',
+    risk: 'no_data',
+    attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
     final_source: 'missing',
@@ -67,6 +69,7 @@ function partialStudent(
     progress_pct: null,
     percentile: null,
     status: 'InProgress',
+    risk: 'no_data',
     official_final: null,
     points_needed_in_p2: 0,
     mathematically_possible: true,
@@ -111,6 +114,7 @@ function attendanceStudent(
     total_sessions: 10,
     pct: 90,
     official_pct: null,
+    right: 'preserved',
     states: [],
     ...patch,
   };
@@ -127,6 +131,7 @@ function someAttendance(): AttendanceAnalysis {
       held_sessions: 10,
       overall_pct: 90,
       at_risk_count: 0,
+      lost_right_count: 0,
     },
     warnings: [],
   };

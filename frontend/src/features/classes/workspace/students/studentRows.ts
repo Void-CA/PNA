@@ -2,10 +2,7 @@ import { fmtPercent } from '@/shared/lib/format';
 import { partialShortLabel } from '@/features/classes/lib/format';
 import {
   academicRiskBasisForPhase,
-  academicRiskForPhase,
-  attendanceRightFromPct,
   isAcademicRisk,
-  worstAttendanceRight,
   type AcademicRisk,
   type AcademicRiskBasis,
   type AttendanceRight,
@@ -17,7 +14,6 @@ import type {
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type {
   PartialAnalysis,
-  StudentPartialSummary,
 } from '@/features/classes/contracts/gradebook';
 import type {
   ClassProjection,
@@ -188,6 +184,12 @@ export function buildStudentRows(
       student.pct,
     ]),
   );
+  const selectedRight = new Map(
+    (attendanceAnalysis?.students ?? []).map((student) => [
+      student.carnet,
+      student.right,
+    ]),
+  );
 
   return course.students.map((student) => {
     const partialStudent = partialStudents.get(student.carnet) ?? null;
@@ -228,8 +230,12 @@ export function buildStudentRows(
             remainingMax > 0
           ? needRemaining / remainingMax
           : null;
-    const partialPercent = riskPercent(partialStudent);
-    const academicRisk = academicRiskForPhase(partial, partialPercent, finalGrade);
+    const academicRisk =
+      partial === 'final'
+        ? student.risk
+        : partial === 2 && finalGrade !== null
+          ? student.risk
+          : (partialStudent?.risk ?? 'no_data');
     const academicRiskBasis = academicRiskBasisForPhase(partial, finalGrade);
     const rangePct =
       partial === 1 ? np1 : partial === 2 || partial === 'final' ? np2 : null;
@@ -240,8 +246,8 @@ export function buildStudentRows(
       partial === 'final' ? null : (selectedAttendance.get(student.carnet) ?? null);
     const attendanceRight =
       partial === 'final'
-        ? worstAttendanceRight([first, second])
-        : attendanceRightFromPct(selectedPct);
+        ? student.attendance_right
+        : (selectedRight.get(student.carnet) ?? 'no_data');
     const attendanceLabel =
       partial === 'final'
         ? [
@@ -429,8 +435,4 @@ export function countStudentProjections(
     if (row.projectionStatus) counts[row.projectionStatus] += 1;
   }
   return counts;
-}
-
-function riskPercent(student: StudentPartialSummary | null): number | null {
-  return student && student.status !== 'InProgress' ? student.progress_pct : null;
 }

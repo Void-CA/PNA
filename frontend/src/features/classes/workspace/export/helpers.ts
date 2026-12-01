@@ -11,10 +11,6 @@ import {
   partialShortLabel,
 } from '@/features/classes/lib/format';
 import {
-  academicRiskFromFinal,
-  academicRiskFromPercent,
-  attendanceRightFromPct,
-  worstAttendanceRight,
   type AcademicRisk,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
@@ -53,17 +49,21 @@ export function attendanceRightFor(
   ordinal: 1 | 2,
   carnet: string,
 ): AttendanceRight {
-  return attendanceRightFromPct(attendancePctFor(course, ordinal, carnet));
+  const analysis = ordinal === 1 ? course.attendance1 : course.attendance2;
+  return (
+    analysis?.students.find((student) => student.carnet === carnet)?.right ??
+    'no_data'
+  );
 }
 
 export function finalAttendanceRight(
   course: CourseAnalysis,
   carnet: string,
 ): AttendanceRight {
-  return worstAttendanceRight([
-    attendancePctFor(course, 1, carnet),
-    attendancePctFor(course, 2, carnet),
-  ]);
+  return (
+    course.students.find((student) => student.carnet === carnet)
+      ?.attendance_right ?? 'no_data'
+  );
 }
 
 export function attendanceDetailFor(
@@ -83,9 +83,9 @@ export function partialAcademicRisk(
   partial: PartialAnalysis | null,
   carnet: string,
 ): AcademicRisk {
-  const student = partial?.students.find((item) => item.carnet === carnet);
-  if (!student || student.status === 'InProgress') return 'no_data';
-  return academicRiskFromPercent(student.progress_pct);
+  return (
+    partial?.students.find((item) => item.carnet === carnet)?.risk ?? 'no_data'
+  );
 }
 
 export function phaseAcademicRisk(
@@ -93,15 +93,16 @@ export function phaseAcademicRisk(
   carnet: string,
   phase: 1 | 2 | 'final',
 ): AcademicRisk {
-  if (phase === 1) return partialAcademicRisk(course.partial1, carnet);
   const student = course.students.find((item) => item.carnet === carnet);
-  return academicRiskFromFinal(student?.final_grade);
+  if (phase === 1) return partialAcademicRisk(course.partial1, carnet);
+  if (phase === 2 && student?.final_grade === null) {
+    return partialAcademicRisk(course.partial2, carnet);
+  }
+  return student?.risk ?? 'no_data';
 }
 
 export function countAttendanceRisk(course: CourseAnalysis): number {
-  return course.students.filter(
-    (student) => finalAttendanceRight(course, student.carnet) === 'lost',
-  ).length;
+  return course.class.attendance_right_lost_count;
 }
 
 export function metadataLine(course: CourseAnalysis): string {

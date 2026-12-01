@@ -13,6 +13,9 @@ use std::collections::HashMap;
 
 use super::attendance::AttendanceAnalysis;
 use super::partial::{PartialAnalysis, StudentPartialSummary};
+use super::risk::{
+    AcademicRisk, AttendanceRight, academic_risk_from_percent, worst_attendance_right,
+};
 use super::stats::mean;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,6 +33,8 @@ pub struct CourseStudentSummary {
     pub points_needed_in_p2: Option<f64>,
     pub mathematically_possible: Option<bool>,
     pub status: AcademicStatus,
+    pub risk: AcademicRisk,
+    pub attendance_right: AttendanceRight,
     pub official_final: Option<f64>,
     pub computed_final: Option<f64>,
     pub final_source: GradeSource,
@@ -46,6 +51,12 @@ pub struct CourseClassSummary {
     pub approved_count: usize,
     pub failed_count: usize,
     pub in_progress_count: usize,
+    pub attention_count: usize,
+    pub at_risk_count: usize,
+    pub high_risk_count: usize,
+    pub risk_count: usize,
+    pub no_data_count: usize,
+    pub attendance_right_lost_count: usize,
     pub average_final: Option<f64>,
     pub finals_are_definitive: bool,
 }
@@ -175,6 +186,12 @@ impl CourseAnalysis {
                 declared2,
                 &result,
             );
+            student.risk = academic_risk_from_percent(student.final_grade);
+            student.attendance_right = combined_attendance_right(
+                attendance_analysis1.as_ref(),
+                attendance_analysis2.as_ref(),
+                &student.carnet,
+            );
 
             student.attendance_pct = combined_attendance(
                 attendance_analysis1.as_ref(),
@@ -194,6 +211,22 @@ impl CourseAnalysis {
             .iter()
             .filter_map(|student| student.final_grade)
             .collect::<Vec<_>>();
+        let attention_count = students
+            .iter()
+            .filter(|student| student.risk == AcademicRisk::Attention)
+            .count();
+        let at_risk_count = students
+            .iter()
+            .filter(|student| student.risk == AcademicRisk::AtRisk)
+            .count();
+        let high_risk_count = students
+            .iter()
+            .filter(|student| student.risk == AcademicRisk::HighRisk)
+            .count();
+        let no_data_count = students
+            .iter()
+            .filter(|student| student.risk == AcademicRisk::NoData)
+            .count();
 
         let class = CourseClassSummary {
             student_count: students.len(),
@@ -216,6 +249,15 @@ impl CourseAnalysis {
             in_progress_count: students
                 .iter()
                 .filter(|student| student.final_grade.is_none())
+                .count(),
+            attention_count,
+            at_risk_count,
+            high_risk_count,
+            risk_count: attention_count + at_risk_count + high_risk_count,
+            no_data_count,
+            attendance_right_lost_count: students
+                .iter()
+                .filter(|student| student.attendance_right == AttendanceRight::Lost)
                 .count(),
             average_final: mean(&finals),
             finals_are_definitive: false,
@@ -393,6 +435,8 @@ fn upsert_course_student(
         points_needed_in_p2: None,
         mathematically_possible: None,
         status: AcademicStatus::InProgress,
+        risk: AcademicRisk::NoData,
+        attendance_right: AttendanceRight::NoData,
         official_final: None,
         computed_final: None,
         final_source: GradeSource::Missing,
@@ -413,6 +457,25 @@ fn find_student_mut<'a>(
     carnet: &str,
 ) -> Option<&'a mut CourseStudentSummary> {
     students.iter_mut().find(|student| student.carnet == carnet)
+}
+
+fn combined_attendance_right(
+    first: Option<&AttendanceAnalysis>,
+    second: Option<&AttendanceAnalysis>,
+    carnet: &str,
+) -> AttendanceRight {
+    worst_attendance_right(
+        [first, second]
+            .into_iter()
+            .flatten()
+            .filter_map(|analysis| {
+                analysis
+                    .students
+                    .iter()
+                    .find(|student| student.carnet == carnet)
+                    .map(|student| student.right)
+            }),
+    )
 }
 
 fn combined_attendance(

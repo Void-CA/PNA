@@ -3,10 +3,7 @@ import { useMemo } from 'react';
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import { partialShortLabel } from '@/features/classes/lib/format';
 import {
-  ATTENDANCE_MIN_PCT,
   academicRiskBasisForPhase,
-  academicRiskForPhase,
-  attendanceRightFromPct,
   isAcademicRisk,
   isAttendanceRisk,
   type AcademicRisk,
@@ -63,6 +60,10 @@ export function usePartialOverviewData(
     [analysis, expectedTotal],
   );
 
+  const courseByCarnet = useMemo(
+    () => new Map(course.students.map((student) => [student.carnet, student])),
+    [course.students],
+  );
   const finalByCarnet = useMemo(
     () =>
       new Map(
@@ -82,8 +83,8 @@ export function usePartialOverviewData(
   );
 
   const risks = useMemo(
-    () => countAcademicRisks(analysis.students, finalByCarnet, ordinal),
-    [analysis.students, finalByCarnet, ordinal],
+    () => countAcademicRisks(analysis.students, courseByCarnet, ordinal),
+    [analysis.students, courseByCarnet, ordinal],
   );
   const projectionSummary = useMemo(
     () => projectionCounts(projection?.students ?? []),
@@ -208,9 +209,7 @@ export function usePartialOverviewData(
           risks.at_risk + risks.high_risk
         } en riesgo`;
 
-  const attendanceRiskCount = (attendance?.students ?? []).filter(
-    (student) => student.pct !== null && student.pct < ATTENDANCE_MIN_PCT,
-  ).length;
+  const attendanceRiskCount = attendance?.class.lost_right_count ?? 0;
 
   const attention = useMemo<AttentionItem[]>(() => {
     if (statusMode === 'projection') {
@@ -220,7 +219,7 @@ export function usePartialOverviewData(
           const studentProjection =
             projectionByCarnet.get(student.carnet) ?? null;
           const status: ProjectionStatus = studentProjection?.status ?? 'unknown';
-          const right = attendanceRightFromPct(record?.pct);
+          const right = record?.right ?? 'no_data';
           const mappedRisk: AcademicRisk =
             status === 'impossible'
               ? 'high_risk'
@@ -264,15 +263,19 @@ export function usePartialOverviewData(
       .map((student) => {
         const record = attendanceByCarnet.get(student.carnet) ?? null;
         const finalGrade = finalByCarnet.get(student.carnet) ?? null;
+        const courseStudent = courseByCarnet.get(student.carnet) ?? null;
         const partialPercent =
           student.status === 'InProgress' ? null : student.progress_pct;
-        const risk = academicRiskForPhase(ordinal, partialPercent, finalGrade);
+        const risk =
+          ordinal === 2 && finalGrade !== null
+            ? (courseStudent?.risk ?? student.risk)
+            : student.risk;
         const basis = academicRiskBasisForPhase(ordinal, finalGrade);
         const partialDetail =
           partialPercent === null
             ? `${partialShortLabel(ordinal)} sin notas`
             : `${partialShortLabel(ordinal)} ${fmtPercent(partialPercent, 0)}`;
-        const right = attendanceRightFromPct(record?.pct);
+        const right = record?.right ?? 'no_data';
         return {
           carnet: student.carnet,
           name: student.name,

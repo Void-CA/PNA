@@ -7,7 +7,6 @@ import {
 } from '@/features/classes/lib/format';
 import {
   academicRiskBasisForPhase,
-  academicRiskFromFinal,
   isAcademicRisk,
   isAttendanceRisk,
 } from '@/features/classes/lib/risk';
@@ -15,7 +14,6 @@ import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   OUTCOME_COLORS,
   RISK_ORDER,
-  attendanceRightForFinal,
   bucketize,
   type AttentionItem,
 } from './overviewData';
@@ -101,15 +99,9 @@ export function useFinalOverviewData(course: CourseAnalysis) {
       ? 2
       : null;
 
-  const academicRiskCount = course.students.filter((student) =>
-    isAcademicRisk(academicRiskFromFinal(student.final_grade)),
-  ).length;
-  const academicNoDataCount = course.students.length - finalKnownCount;
-
-  const attendanceRiskCount = course.students.filter((student) => {
-    const right = attendanceRightForFinal(student.carnet, attendanceByCarnet);
-    return right === 'lost';
-  }).length;
+  const academicRiskCount = course.class.risk_count;
+  const academicNoDataCount = course.class.no_data_count;
+  const attendanceRiskCount = course.class.attendance_right_lost_count;
   const hasAttendance = [course.attendance1, course.attendance2].some((analysis) =>
     (analysis?.students ?? []).some((student) => student.pct !== null),
   );
@@ -117,8 +109,8 @@ export function useFinalOverviewData(course: CourseAnalysis) {
   const attention = useMemo<AttentionItem[]>(() => {
     return course.students
       .map((student) => {
-        const risk = academicRiskFromFinal(student.final_grade);
-        const right = attendanceRightForFinal(student.carnet, attendanceByCarnet);
+        const risk = student.risk;
+        const right = student.attendance_right;
         const first = attendanceByCarnet.p1.get(student.carnet) ?? null;
         const second = attendanceByCarnet.p2.get(student.carnet) ?? null;
         const attendanceDetail =

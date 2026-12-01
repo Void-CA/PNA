@@ -47,7 +47,7 @@ export function AttendancePanel({
   }
 
   const withoutRight = viewState.studentStats.filter(
-    (student) => student.pct !== null && student.pct < ATTENDANCE_MIN_PCT,
+    (student) => student.right === 'lost',
   ).length;
 
   return (

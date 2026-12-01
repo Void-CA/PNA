@@ -1,5 +1,3 @@
-import type { AcademicStatus } from '../contracts/gradebook';
-
 /** Nota mínima del curso y de cada banda de riesgo académico. */
 export const PASSING_SCORE = 70;
 /** Asistencia mínima por parcial para conservar el derecho a examen. */
@@ -16,80 +14,8 @@ export type AttendanceRight = 'preserved' | 'lost' | 'no_data';
 
 export type CourseOutcome = 'approved' | 'failed' | 'in_progress';
 
-export function academicRiskFromPercent(
-  percent: number | null | undefined,
-): AcademicRisk {
-  if (percent === null || percent === undefined || Number.isNaN(percent)) {
-    return 'no_data';
-  }
-  if (percent >= PASSING_SCORE) return 'on_track';
-  if (percent >= 60) return 'attention';
-  if (percent >= 50) return 'at_risk';
-  return 'high_risk';
-}
-
-export function academicRiskFromPartial(
-  np: number | null | undefined,
-  declaredTotal: number | null | undefined,
-): AcademicRisk {
-  if (
-    np === null ||
-    np === undefined ||
-    declaredTotal === null ||
-    declaredTotal === undefined ||
-    declaredTotal <= 0
-  ) {
-    return 'no_data';
-  }
-  return academicRiskFromPercent((np / declaredTotal) * 100);
-}
-
-export function academicRiskFromFinal(
-  finalGrade: number | null | undefined,
-): AcademicRisk {
-  return academicRiskFromPercent(finalGrade);
-}
-
-export function academicRiskFromStatus(status: AcademicStatus): AcademicRisk {
-  switch (status) {
-    case 'Approved':
-    case 'OnTrack':
-      return 'on_track';
-    case 'Warning':
-      return 'attention';
-    case 'Critical':
-      return 'at_risk';
-    case 'Failed':
-      return 'high_risk';
-    case 'InProgress':
-      return 'no_data';
-  }
-}
-
 /** Base usada para clasificar el riesgo académico. */
 export type AcademicRiskBasis = 'partial' | 'final';
-
-/**
- * El primer parcial se evalúa con su porcentaje; desde el segundo parcial la
- * referencia es la nota final acumulada, para no marcar como riesgo una nota
- * baja del segundo parcial si el promedio ya llega a 70.
- *
- * Si todavía no hay nota final (por ejemplo, solo se importó el segundo
- * parcial), el segundo parcial usa su propio avance como señal provisional en
- * lugar de declarar "sin datos" cuando las notas del parcial sí existen.
- */
-export function academicRiskForPhase(
-  phase: 1 | 2 | 'final',
-  partialPercent: number | null | undefined,
-  finalGrade: number | null | undefined,
-): AcademicRisk {
-  if (phase === 1) return academicRiskFromPercent(partialPercent);
-  if (phase === 'final') return academicRiskFromFinal(finalGrade);
-  if (finalGrade !== null && finalGrade !== undefined) {
-    return academicRiskFromFinal(finalGrade);
-  }
-  return academicRiskFromPercent(partialPercent);
-}
 
 /** Indica si el riesgo mostrado se calculó con la nota final o con el parcial. */
 export function academicRiskBasisForPhase(
@@ -177,15 +103,6 @@ export function allowedAbsences(
   return { allowed, remaining: allowed - current, current };
 }
 
-export function attendanceRightFromPct(
-  pct: number | null | undefined,
-): AttendanceRight {
-  if (pct === null || pct === undefined || Number.isNaN(pct)) {
-    return 'no_data';
-  }
-  return pct >= ATTENDANCE_MIN_PCT ? 'preserved' : 'lost';
-}
-
 export function isAttendanceRisk(right: AttendanceRight): boolean {
   return right === 'lost';
 }
@@ -232,19 +149,6 @@ export function attendanceRightText(right: AttendanceRight): string {
     case 'no_data':
       return 'text-slate-500';
   }
-}
-
-export function worstAttendanceRight(
-  values: (number | null | undefined)[],
-): AttendanceRight {
-  const known = values.filter(
-    (value): value is number =>
-      value !== null && value !== undefined && !Number.isNaN(value),
-  );
-  if (known.length === 0) return 'no_data';
-  return known.some((value) => value < ATTENDANCE_MIN_PCT)
-    ? 'lost'
-    : 'preserved';
 }
 
 export function courseOutcomeFromFinal(

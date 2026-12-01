@@ -11,9 +11,7 @@ import {
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
-  academicRiskFromFinal,
   academicRiskLabel,
-  attendanceRightFromPct,
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
   courseOutcomeLabel,
@@ -52,9 +50,9 @@ export async function exportStudentPdf(
   const outcomeLabel = student.final_is_definitive
     ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
     : 'Provisional';
-  const riskLabel = `${academicRiskLabel(
-    academicRiskFromFinal(student.final_grade),
-  )}${student.final_is_definitive ? '' : ' (provisional)'}`;
+  const riskLabel = `${academicRiskLabel(student.risk)}${
+    student.final_is_definitive ? '' : ' (provisional)'
+  }`;
 
   autoTable(doc, {
     startY: 90,
@@ -128,7 +126,7 @@ export async function exportStudentPdf(
       String(record.absent),
       String(record.justified),
       fmtPercent(record.pct, 1),
-      attendanceRightShortLabel(attendanceRightFromPct(record.pct)),
+      attendanceRightShortLabel(record.right),
     ]);
   }
 

@@ -1,10 +1,9 @@
 import {
-  academicRiskForPhase,
-  worstAttendanceRight,
   type AcademicRisk,
   type AcademicRiskBasis,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
+import type { CourseStudentSummary } from '@/features/classes/contracts/course';
 import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
 import type { ProjectionStatus } from '@/features/classes/contracts/analytics';
 
@@ -65,7 +64,7 @@ export function bucketize(
 
 export function countAcademicRisks(
   students: StudentPartialSummary[],
-  finalByCarnet: Map<string, number | null>,
+  courseByCarnet: Map<string, CourseStudentSummary>,
   ordinal: 1 | 2,
 ): Record<AcademicRisk, number> {
   const counts: Record<AcademicRisk, number> = {
@@ -76,24 +75,12 @@ export function countAcademicRisks(
     no_data: 0,
   };
   students.forEach((student) => {
-    const partialPercent =
-      student.status === 'InProgress' ? null : student.progress_pct;
-    const risk = academicRiskForPhase(
-      ordinal,
-      partialPercent,
-      finalByCarnet.get(student.carnet) ?? null,
-    );
+    const courseStudent = courseByCarnet.get(student.carnet);
+    const risk =
+      ordinal === 2 && courseStudent?.final_grade !== null
+        ? (courseStudent?.risk ?? student.risk)
+        : student.risk;
     counts[risk] += 1;
   });
   return counts;
-}
-
-export function attendanceRightForFinal(
-  carnet: string,
-  attendance: { p1: Map<string, number | null>; p2: Map<string, number | null> },
-): AttendanceRight {
-  return worstAttendanceRight([
-    attendance.p1.get(carnet) ?? null,
-    attendance.p2.get(carnet) ?? null,
-  ]);
 }
