@@ -135,6 +135,28 @@ export function buildStudentSituation(
     };
   }
 
+  if (np1 !== null && np2 !== null) {
+    return {
+      kind: 'pending',
+      tone: 'conditional',
+      title: 'Cierre provisional',
+      headline: fmtScore(student.final_grade ?? Math.round((np1 + np2) / 2)),
+      detail: `Primer parcial ${fmtScore(
+        np1,
+      )} · Segundo parcial ${fmtScore(
+        np2,
+      )}. La nota final se declara definitiva cuando ambos exámenes tienen notas registradas.`,
+      np1,
+      np2,
+      evaluated: null,
+      lost: null,
+      pending: null,
+      maxAchievable: np2,
+      needRemaining: null,
+      requiredRate: null,
+    };
+  }
+
   if (np1 !== null) {
     const need = Math.max(MIN_PASSING_SUM - np1, 0);
     return {
@@ -151,6 +173,26 @@ export function buildStudentSituation(
       maxAchievable: 100,
       needRemaining: need,
       requiredRate: need / 100,
+    };
+  }
+
+  if (np2 !== null) {
+    return {
+      kind: 'pending',
+      tone: 'conditional',
+      title: 'Falta el primer parcial',
+      headline: 'Sin nota final todavía',
+      detail: `El segundo parcial registra ${fmtScore(
+        np2,
+      )}. La nota final se calcula cuando exista el primer parcial.`,
+      np1: null,
+      np2,
+      evaluated: null,
+      lost: null,
+      pending: null,
+      maxAchievable: null,
+      needRemaining: null,
+      requiredRate: null,
     };
   }
 

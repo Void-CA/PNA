@@ -94,3 +94,5 @@ export function collectEvaluationStats(course: CourseAnalysis, carnet: string) {
 
   return { best, worst, missing };
 }
+
+export type EvaluationStats = ReturnType<typeof collectEvaluationStats>;

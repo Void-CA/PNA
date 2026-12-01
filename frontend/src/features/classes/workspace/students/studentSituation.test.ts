@@ -96,4 +96,36 @@ describe('buildStudentSituation', () => {
     expect(situation.headline).toBe('70');
     expect(situation.tone).toBe('approved');
   });
+
+  it('names the missing first partial when only the second one has grades', () => {
+    const situation = buildStudentSituation(
+      student({
+        np1: null,
+        np2: 65,
+        final_grade: null,
+        final_is_definitive: false,
+      }),
+      null,
+    );
+
+    expect(situation.kind).toBe('pending');
+    expect(situation.title).toBe('Falta el primer parcial');
+    expect(situation.detail).toContain('65');
+  });
+
+  it('shows a provisional final when both partials have grades but no projection', () => {
+    const situation = buildStudentSituation(
+      student({
+        np1: 80,
+        np2: 70,
+        final_grade: 75,
+        final_is_definitive: false,
+      }),
+      null,
+    );
+
+    expect(situation.kind).toBe('pending');
+    expect(situation.title).toBe('Cierre provisional');
+    expect(situation.headline).toBe('75');
+  });
 });
