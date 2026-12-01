@@ -3,6 +3,11 @@ import type {
   EvaluationSummary,
 } from '@/features/classes/contracts/gradebook';
 
+/**
+ * @deprecated Adaptador del gráfico actual de promedio/rango.
+ * El contrato estadístico canónico vive en `evaluationDistribution.ts`.
+ * Se mantiene hasta migrar la UI.
+ */
 export interface EvaluationChartDatum {
   /** Identificador estable de la evaluación. */
   id: string;
