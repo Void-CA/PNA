@@ -43,6 +43,8 @@ pub struct ClassGroup {
     pub group_label: String,
     pub year_label: Option<String>,
     pub program_label: Option<String>,
+    /// Líneas de metadatos originales, serializadas como JSON.
+    pub description_lines: Option<String>,
     pub pinned: bool,
     pub archived_at: Option<i64>,
     pub last_opened_at: Option<i64>,
@@ -81,6 +83,8 @@ pub struct Enrollment {
     pub class_group_id: i64,
     #[FK(Student)]
     pub student_id: i64,
+    /// Programa/carrera que el archivo declara para esta inscripción.
+    pub program: Option<String>,
     pub created_at: i64,
 }
 

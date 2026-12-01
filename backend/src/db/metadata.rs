@@ -10,7 +10,7 @@ pub async fn metadata_for_class_group(
     load_metadata(
         pool,
         "SELECT p.code AS period, c.code AS course_code, c.name AS course_name, \
-                cg.group_label, cg.year_label, cg.program_label \
+                cg.group_label, cg.year_label, cg.program_label, cg.description_lines \
          FROM class_groups cg \
          JOIN periods p ON p.id = cg.period_id \
          JOIN courses c ON c.id = cg.course_id \
@@ -25,7 +25,7 @@ pub async fn metadata_for_partial(pool: &SqlitePool, partial_id: i64) -> AppResu
     load_metadata(
         pool,
         "SELECT p.code AS period, c.code AS course_code, c.name AS course_name, \
-                cg.group_label, cg.year_label, cg.program_label \
+                cg.group_label, cg.year_label, cg.program_label, cg.description_lines \
          FROM partials pa \
          JOIN class_groups cg ON cg.id = pa.class_group_id \
          JOIN periods p ON p.id = cg.period_id \
@@ -56,6 +56,9 @@ async fn load_metadata(
         group_label: row.try_get("group_label")?,
         year_label: row.try_get("year_label")?,
         program_label: row.try_get("program_label")?,
-        description_lines: Vec::new(),
+        description_lines: row
+            .try_get::<Option<String>, _>("description_lines")?
+            .and_then(|raw| serde_json::from_str(&raw).ok())
+            .unwrap_or_default(),
     })
 }

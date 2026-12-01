@@ -51,6 +51,9 @@ pub(crate) fn merge_metadata(target: &mut ClassMetadata, source: &ClassMetadata)
     if target.program_label.is_none() {
         target.program_label = source.program_label.clone();
     }
+    if target.description_lines.is_empty() {
+        target.description_lines = source.description_lines.clone();
+    }
 }
 
 pub(crate) fn required<'a>(value: &'a Option<String>, field: &str) -> AppResult<&'a str> {

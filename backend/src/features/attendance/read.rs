@@ -94,7 +94,7 @@ pub async fn load_attendance(
             AttendanceRecord {
                 carnet: enrollment.carnet.clone(),
                 name: enrollment.name.clone(),
-                program: metadata.program_label.clone(),
+                program: enrollment.program.clone(),
                 states: values,
                 official_percent: official_percent
                     .get(&enrollment.enrollment_id)

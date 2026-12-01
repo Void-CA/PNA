@@ -108,7 +108,14 @@ pub(super) async fn persist_grades(
             now,
         )
         .await?;
-        let enrollment_id = upsert_enrollment(conn, class_group_id, student_id, now).await?;
+        let enrollment_id = upsert_enrollment(
+            conn,
+            class_group_id,
+            student_id,
+            record.program.as_deref(),
+            now,
+        )
+        .await?;
 
         sqlx::query(
             "INSERT OR IGNORE INTO enrollment_sources (enrollment_id, import_id, created_at) \

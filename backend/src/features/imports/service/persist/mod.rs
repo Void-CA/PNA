@@ -58,6 +58,8 @@ pub(super) async fn persist_class(
     let course_code = required(&class.metadata.course_code, "código de asignatura")?;
     let course_name = class.metadata.course_name.as_deref().unwrap_or(course_code);
     let group_label = required(&class.metadata.group_label, "grupo")?;
+    let description_lines =
+        serde_json::to_string(&class.metadata.description_lines).ok();
     let now = now_ms();
 
     let mut tx = pool.begin().await?;
@@ -71,6 +73,7 @@ pub(super) async fn persist_class(
         group_label,
         class.metadata.year_label.as_deref(),
         class.metadata.program_label.as_deref(),
+        description_lines.as_deref(),
         now,
     )
     .await?;

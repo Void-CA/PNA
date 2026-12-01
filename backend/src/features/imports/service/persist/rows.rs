@@ -37,6 +37,7 @@ pub(super) async fn upsert_course(
     Ok(id)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn upsert_class_group(
     conn: &mut SqliteConnection,
     period_id: i64,
@@ -44,16 +45,18 @@ pub(super) async fn upsert_class_group(
     group_label: &str,
     year_label: Option<&str>,
     program_label: Option<&str>,
+    description_lines: Option<&str>,
     now: i64,
 ) -> AppResult<i64> {
     let (id,): (i64,) = sqlx::query_as(
         "INSERT INTO class_groups \
-         (period_id, course_id, group_label, year_label, program_label, \
+         (period_id, course_id, group_label, year_label, program_label, description_lines, \
           pinned, archived_at, last_opened_at, open_count, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) \
+         VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) \
          ON CONFLICT(period_id, course_id, group_label) DO UPDATE SET \
             year_label = COALESCE(excluded.year_label, class_groups.year_label), \
             program_label = COALESCE(excluded.program_label, class_groups.program_label), \
+            description_lines = COALESCE(excluded.description_lines, class_groups.description_lines), \
             updated_at = excluded.updated_at \
          RETURNING id",
     )
@@ -62,6 +65,7 @@ pub(super) async fn upsert_class_group(
     .bind(group_label)
     .bind(year_label)
     .bind(program_label)
+    .bind(description_lines)
     .bind(now)
     .bind(now)
     .fetch_one(&mut *conn)
@@ -149,15 +153,19 @@ pub(super) async fn upsert_enrollment(
     conn: &mut SqliteConnection,
     class_group_id: i64,
     student_id: i64,
+    program: Option<&str>,
     now: i64,
 ) -> AppResult<i64> {
     let (id,): (i64,) = sqlx::query_as(
-        "INSERT INTO enrollments (class_group_id, student_id, created_at) VALUES (?, ?, ?) \
-         ON CONFLICT(class_group_id, student_id) DO UPDATE SET class_group_id = excluded.class_group_id \
+        "INSERT INTO enrollments (class_group_id, student_id, program, created_at) \
+         VALUES (?, ?, ?, ?) \
+         ON CONFLICT(class_group_id, student_id) DO UPDATE SET \
+            program = COALESCE(excluded.program, enrollments.program) \
          RETURNING id",
     )
     .bind(class_group_id)
     .bind(student_id)
+    .bind(program)
     .bind(now)
     .fetch_one(&mut *conn)
     .await?;

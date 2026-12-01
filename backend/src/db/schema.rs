@@ -35,6 +35,9 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     if previous_version < 9 {
         backfill_partial_status(pool).await?;
     }
+    if previous_version < 10 {
+        backfill_enrollment_program(pool).await?;
+    }
     migrate_student_identity(pool).await?;
     // El índice se crea después de la migración para que las bases existentes
     // ya tengan la columna `content_hash`.
@@ -47,7 +50,7 @@ pub async fn initialize(pool: &SqlitePool) -> AppResult<()> {
     )
     .execute(pool)
     .await?;
-    sqlx::query("PRAGMA user_version = 9").execute(pool).await?;
+    sqlx::query("PRAGMA user_version = 10").execute(pool).await?;
     Ok(())
 }
 
@@ -101,6 +104,15 @@ async fn ensure_columns(pool: &SqlitePool) -> AppResult<()> {
         ],
     )
     .await?;
+
+    ensure_columns_for(
+        pool,
+        "class_groups",
+        &[("description_lines", "TEXT")],
+    )
+    .await?;
+
+    ensure_columns_for(pool, "enrollments", &[("program", "TEXT")]).await?;
 
     ensure_columns_for(pool, "students", &[("carnet_base", "TEXT")]).await?;
 
@@ -233,6 +245,20 @@ async fn backfill_partial_status(pool: &SqlitePool) -> AppResult<()> {
     .execute(pool)
     .await?;
 
+    Ok(())
+}
+
+/// Migración de completitud: el programa por estudiante antes se descartaba y
+/// se reemplazaba por el programa del curso al leer.
+async fn backfill_enrollment_program(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE enrollments SET program = ( \
+            SELECT cg.program_label FROM class_groups cg \
+            WHERE cg.id = enrollments.class_group_id \
+         ) WHERE program IS NULL",
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

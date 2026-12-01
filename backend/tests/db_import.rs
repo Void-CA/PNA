@@ -144,7 +144,7 @@ async fn migrates_existing_imports_table_to_content_hash() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -219,6 +219,8 @@ async fn migrates_v7_sources_to_current_provenance() {
         "ALTER TABLE partial_results DROP COLUMN final_source",
         "ALTER TABLE partial_results DROP COLUMN grades_import_id",
         "ALTER TABLE partial_results DROP COLUMN attendance_import_id",
+        "ALTER TABLE class_groups DROP COLUMN description_lines",
+        "ALTER TABLE enrollments DROP COLUMN program",
         "PRAGMA user_version = 7",
     ] {
         sqlx::query(statement).execute(&pool).await.unwrap();
@@ -230,7 +232,7 @@ async fn migrates_v7_sources_to_current_provenance() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
 
     let active_imports: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports WHERE active = 1")
         .fetch_one(&pool)
@@ -260,6 +262,13 @@ async fn migrates_v7_sources_to_current_provenance() {
             .await
             .unwrap();
     assert_eq!(statuses, vec!["open".to_string(), "closed".to_string()]);
+
+    let program: Option<String> =
+        sqlx::query_scalar("SELECT program FROM enrollments LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(program.as_deref(), Some("IMS"));
 
     std::fs::remove_dir_all(dir).ok();
 }
@@ -325,6 +334,22 @@ async fn imports_and_reloads_a_full_class() {
         .await
         .unwrap();
     assert_eq!(detail.metadata.course_code.as_deref(), Some("0406"));
+    assert!(
+        detail
+            .metadata
+            .description_lines
+            .iter()
+            .any(|line| line.contains("PERIODO")),
+        "los metadatos originales deben sobrevivir a la relectura"
+    );
+    assert!(
+        detail
+            .course
+            .students
+            .iter()
+            .all(|student| student.program.as_deref() == Some("IMS")),
+        "el programa por estudiante no debe reemplazarse por el del curso"
+    );
     assert_eq!(detail.partials.len(), 2);
     assert!(detail.partials.iter().all(|partial| partial.has_grades));
     assert!(detail.partials.iter().all(|partial| partial.has_attendance));

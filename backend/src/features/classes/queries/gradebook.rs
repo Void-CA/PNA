@@ -150,7 +150,7 @@ pub async fn load_gradebook(
                 carnet: enrollment.carnet.clone(),
                 name: enrollment.name.clone(),
                 email: enrollment.email.clone(),
-                program: metadata.program_label.clone(),
+                program: enrollment.program.clone(),
                 grades: grade_values,
                 aggregates: aggregate_values,
             })
