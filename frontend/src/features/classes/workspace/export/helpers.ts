@@ -5,15 +5,11 @@ import { fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type { AttendanceState } from '@/features/classes/contracts/attendance';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
-import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
 import {
   attendanceSymbol,
   partialShortLabel,
 } from '@/features/classes/lib/format';
-import {
-  type AcademicRisk,
-  type AttendanceRight,
-} from '@/features/classes/lib/risk';
+import type { AttendanceRight } from '@/features/classes/lib/risk';
 
 export function scoreOrEmpty(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : fmtScore(value);
@@ -77,28 +73,6 @@ export function attendanceDetailFor(
     second !== null ? `${partialShortLabel(2)} ${fmtPercent(second, 0)}` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'Sin datos';
-}
-
-export function partialAcademicRisk(
-  partial: PartialAnalysis | null,
-  carnet: string,
-): AcademicRisk {
-  return (
-    partial?.students.find((item) => item.carnet === carnet)?.risk ?? 'no_data'
-  );
-}
-
-export function phaseAcademicRisk(
-  course: CourseAnalysis,
-  carnet: string,
-  phase: 1 | 2 | 'final',
-): AcademicRisk {
-  const student = course.students.find((item) => item.carnet === carnet);
-  if (phase === 1) return partialAcademicRisk(course.partial1, carnet);
-  if (phase === 2 && student?.final_grade === null) {
-    return partialAcademicRisk(course.partial2, carnet);
-  }
-  return student?.risk ?? 'no_data';
 }
 
 export function countAttendanceRisk(course: CourseAnalysis): number {

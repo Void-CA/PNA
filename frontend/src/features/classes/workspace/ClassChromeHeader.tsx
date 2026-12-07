@@ -20,7 +20,10 @@ import {
 import { PageHeader } from '@/shared/components/PageHeader';
 import { ExportMenu } from '@/features/classes/workspace/export/ExportMenu';
 import { classTitle } from '@/features/classes/lib/format';
-import type { ClassProjection } from '@/features/classes/contracts/analytics';
+import type {
+  ClassAnalytics,
+  ClassProjection,
+} from '@/features/classes/contracts/analytics';
 import type { ClassMetadata } from '@/features/classes/contracts/metadata';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../contracts/selection';
@@ -30,6 +33,7 @@ export function ClassChromeHeader({
   course,
   selectedPartial,
   projection,
+  analytics,
   isQuick,
   archived,
   pinned,
@@ -45,6 +49,7 @@ export function ClassChromeHeader({
   course: CourseAnalysis;
   selectedPartial: PartialSelection;
   projection: ClassProjection | null;
+  analytics: ClassAnalytics | null;
   isQuick: boolean;
   archived: boolean;
   pinned: boolean;
@@ -82,6 +87,7 @@ export function ClassChromeHeader({
             course={course}
             partial={selectedPartial}
             projection={projection}
+            analytics={analytics}
           />
           {isQuick ? (
             <>

@@ -5,6 +5,7 @@ import { saveCsv, savePdf } from '@/shared/lib/fileExport';
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
 
 import type {
+  ClassAnalytics,
   ClassProjection,
   StudentProjection,
 } from '@/features/classes/contracts/analytics';
@@ -15,35 +16,28 @@ import {
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
-  commonRemainingRange,
   fmtProjectionPoints,
-  fmtRemainingRange,
-  projectionCounts,
   projectionLabel,
-  projectionNeedShortLabel,
   projectionRateShortLabel,
-  projectionRemainingLabel,
 } from '@/features/classes/lib/projection';
 import {
   ATTENDANCE_MIN_PCT,
-  academicRiskLabel,
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
   courseOutcomeLabel,
 } from '@/features/classes/lib/risk';
 
+import { buildClassReport } from './classReport/build';
 import {
   addFooter,
-  attendanceDetailFor,
   attendancePctFor,
   baseName,
-  countAttendanceRisk,
   csvAttendanceSymbol,
   finalAttendanceRight,
   metadataLine,
-  phaseAcademicRisk,
   scoreOrEmpty,
 } from './helpers';
+import { loadLogoDataUrl } from './pdf/logo';
 
 export async function exportClassCsv(
   course: CourseAnalysis,
@@ -58,7 +52,6 @@ export async function exportClassCsv(
       partialLabel(2),
       course.class.finals_are_definitive ? 'Final' : 'Final provisional',
       'Resultado',
-      'Rendimiento final',
       'Proyección',
       'Puntos necesarios',
       'Puntos disponibles',
@@ -78,9 +71,6 @@ export async function exportClassCsv(
         student.final_is_definitive
           ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
           : 'Provisional',
-        `${academicRiskLabel(student.risk)}${
-          student.final_is_definitive ? '' : ' (provisional)'
-        }`,
         projectionStatusCell(projectedStudent),
         projectionNeedPointsCell(projectedStudent),
         projectionAvailablePointsCell(projectedStudent),
@@ -112,7 +102,6 @@ export async function exportPartialCsv(
       ...partial.evaluations.map((evaluation) => evaluation.name),
       'NP',
       'NP oficial',
-      'Rendimiento',
       ...(includeProjection
         ? [
             'Proyección',
@@ -132,7 +121,6 @@ export async function exportPartialCsv(
         ),
         fmtScore(student.np),
         scoreOrEmpty(student.official_np),
-        academicRiskLabel(phaseAcademicRisk(course, student.carnet, ordinal)),
         ...(includeProjection
           ? [
               projectionStatusCell(projectedStudent),
@@ -180,107 +168,11 @@ export async function exportAttendanceCsv(
 export async function exportClassPdf(
   course: CourseAnalysis,
   projection: ClassProjection | null = null,
+  analytics: ClassAnalytics | null = null,
 ): Promise<boolean> {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-  const title = classTitle(course.metadata);
-  const projected = projectionByCarnet(projection);
-  const projectedCounts = projection
-    ? projectionCounts(projection.students)
-    : null;
-  const commonRemaining = projection
-    ? commonRemainingRange(projection.students)
-    : null;
-  const showRemainingColumn = projection !== null && commonRemaining === null;
-
-  doc.setFontSize(18);
-  doc.text(`Reporte de clase — ${title}`, 40, 42);
-  doc.setFontSize(10);
-  doc.setTextColor(90);
-  doc.text(metadataLine(course), 40, 60);
-  doc.setTextColor(30);
-
-  const provisional = course.class.finals_are_definitive ? '' : ' (provisional)';
-  const summary = [
-    `Estudiantes: ${course.class.student_count}`,
-    `Promedio ${
-      course.class.finals_are_definitive ? 'final' : 'acumulado'
-    }: ${fmtNumber(course.class.average_final, 1)}${provisional}`,
-    `Aprobados${provisional}: ${course.class.approved_count}`,
-    `Reprobados${provisional}: ${course.class.failed_count}`,
-    `En curso: ${course.class.in_progress_count}`,
-    `Sin derecho a examen: ${countAttendanceRisk(course)}`,
-  ];
-  const projectionSummary = projectedCounts
-    ? `Proyección: ${projectedCounts.assured} asegurados · ${projectedCounts.feasible} asequibles · ${projectedCounts.conditional} condicionales · ${projectedCounts.risky} riesgosos · ${projectedCounts.impossible} imposibles${
-        projectedCounts.unknown > 0
-          ? ` · ${projectedCounts.unknown} sin datos`
-          : ''
-      }${
-        commonRemaining
-          ? ` · quedan ${fmtRemainingRange(
-              commonRemaining.min,
-              commonRemaining.max,
-            )} pts en juego`
-          : ''
-      }`
-    : null;
-  doc.setFontSize(9);
-  doc.text(summary.join('   |   '), 40, 78);
-  if (projectionSummary) {
-    doc.text(projectionSummary, 40, 92);
-  }
-
-  const head = [
-    'Carnet',
-    'Nombre',
-    partialLabel(1),
-    partialLabel(2),
-    course.class.finals_are_definitive ? 'Final' : 'Final provisional',
-    'Resultado',
-    'Rendimiento final',
-    'Proyección',
-    'Necesita',
-    ...(showRemainingColumn ? ['Quedan'] : []),
-    'Exigencia',
-    'Asistencia · primer y segundo parcial',
-    'Derecho',
-  ];
-
-  autoTable(doc, {
-    startY: projectionSummary ? 106 : 94,
-    head: [head],
-    body: course.students.map((student) => {
-      const projectedStudent = projected.get(student.carnet) ?? null;
-      return [
-        student.carnet,
-        student.name,
-        scoreOrEmpty(student.np1),
-        scoreOrEmpty(student.np2),
-        finalScoreOrEmpty(student),
-        student.final_is_definitive
-          ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
-          : 'Provisional',
-        `${academicRiskLabel(student.risk)}${
-          student.final_is_definitive ? '' : ' (provisional)'
-        }`,
-        projectedStudent ? projectionLabel(projectedStudent.status) : '—',
-        projectionNeedShortLabel(projectedStudent),
-        ...(showRemainingColumn
-          ? [projectionRemainingLabel(projectedStudent)]
-          : []),
-        projectionRateShortLabel(projectedStudent),
-        attendanceDetailFor(course, student.carnet),
-        attendanceRightShortLabel(finalAttendanceRight(course, student.carnet)),
-      ];
-    }),
-    styles: { fontSize: 7, cellPadding: 3 },
-    headStyles: { fillColor: [79, 70, 229], textColor: 255 },
-    alternateRowStyles: { fillColor: [248, 250, 252] },
-    margin: { left: 40, right: 40 },
-  });
-
-  addFooter(doc);
-  return savePdf(`${baseName(course)}_final.pdf`, doc);
+  const logo = await loadLogoDataUrl();
+  const doc = buildClassReport(course, projection, analytics, logo);
+  return savePdf(`${baseName(course)}_informe_ejecutivo.pdf`, doc);
 }
 
 export async function exportAttendancePdf(

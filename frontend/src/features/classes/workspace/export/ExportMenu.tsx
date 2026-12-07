@@ -24,16 +24,25 @@ import {
   exportClassPdf,
   exportPartialCsv,
 } from './classExports';
-import type { ClassProjection } from '@/features/classes/contracts/analytics';
+import type {
+  ClassAnalytics,
+  ClassProjection,
+} from '@/features/classes/contracts/analytics';
 import type { CourseAnalysis } from '@/features/classes/contracts/course';
 
 interface ExportMenuProps {
   course: CourseAnalysis;
   partial: 1 | 2 | 'final';
   projection: ClassProjection | null;
+  analytics: ClassAnalytics | null;
 }
 
-export function ExportMenu({ course, partial, projection }: ExportMenuProps) {
+export function ExportMenu({
+  course,
+  partial,
+  projection,
+  analytics,
+}: ExportMenuProps) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const ordinal = partial === 'final' ? null : partial;
@@ -68,10 +77,12 @@ export function ExportMenu({ course, partial, projection }: ExportMenuProps) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuItem
-          onSelect={() => void run(() => exportClassPdf(course, projection))}
+          onSelect={() =>
+            void run(() => exportClassPdf(course, projection, analytics))
+          }
         >
           <FileText size={15} className="text-slate-500" aria-hidden />
-          Reporte de clase (PDF)
+          Informe ejecutivo (PDF)
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => void run(() => exportClassCsv(course, projection))}
