@@ -43,6 +43,7 @@ export interface StudentInsightInput {
   projection: StudentProjection | null;
   evaluationStats: EvaluationStats;
   rank: number | null;
+  rankTies: number | null;
   finalsCount: number;
   percentile: number | null;
 }
@@ -258,7 +259,7 @@ function evaluationInsight({
     return {
       id: 'evaluation-range',
       tone: 'warning',
-      title: 'Rendimiento desigual entre evaluaciones',
+      title: 'Notas desiguales entre evaluaciones',
       detail: `Mejor: ${best.name} (${fmtPercent(
         best.pct,
         0,
@@ -301,7 +302,7 @@ function consistencyInsight(
   return {
     id: 'consistency',
     tone: 'warning',
-    title: `Rendimiento variable en el ${partialLabel(
+    title: `Notas variables en el ${partialLabel(
       variable.ordinal,
     ).toLowerCase()}`,
     detail: `Desviación estándar ${fmtNumber(
@@ -318,6 +319,7 @@ export function buildStudentInsightFeed({
   projection,
   evaluationStats,
   rank,
+  rankTies,
   finalsCount,
   percentile,
 }: StudentInsightInput): StudentInsight[] {
@@ -356,14 +358,22 @@ export function buildStudentInsightFeed({
   if (consistency) items.push(consistency);
 
   if (student.final_is_definitive && rank !== null) {
+    const detail = [
+      percentile === null
+        ? null
+        : `Percentil ${Math.round(percentile)} de la clase.`,
+      rankTies !== null && rankTies > 1
+        ? `${rankTies} estudiantes comparten la nota.`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
     items.push({
       id: 'rank',
       tone: 'neutral',
-      title: `Puesto ${rank} de ${finalsCount}`,
-      detail:
-        percentile === null
-          ? undefined
-          : `Percentil ${Math.round(percentile)} de la clase.`,
+      title: `Top ${rank} de ${finalsCount}`,
+      detail: detail || undefined,
       link: { kind: 'students' },
     });
   }

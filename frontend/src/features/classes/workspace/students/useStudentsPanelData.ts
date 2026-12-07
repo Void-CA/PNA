@@ -7,8 +7,8 @@ import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import type { PartialSelection } from '../../contracts/selection';
 import {
   buildStudentRows,
+  resolveOutcomeColumns,
   selectStudentRows,
-  type StudentRiskBasis,
   type StudentStatusMode,
   type StudentTableAvailability,
 } from './studentRows';
@@ -31,10 +31,8 @@ export function useStudentsPanelData(
         ? 'final'
         : projection !== null
           ? 'projection'
-          : 'risk'
-      : projection !== null && projection.phase !== 'definitive'
-        ? 'projection'
-        : 'risk';
+          : 'none'
+      : 'none';
 
   const rows = useMemo(
     () =>
@@ -58,7 +56,6 @@ export function useStudentsPanelData(
     () =>
       selectStudentRows(rows, {
         search: filters.search,
-        riskFilter: filters.riskFilter,
         projectionFilter: filters.projectionFilter,
         statusMode,
         attendanceFilter: filters.attendanceFilter,
@@ -70,7 +67,6 @@ export function useStudentsPanelData(
     [
       rows,
       filters.search,
-      filters.riskFilter,
       filters.projectionFilter,
       statusMode,
       filters.attendanceFilter,
@@ -81,40 +77,12 @@ export function useStudentsPanelData(
     ],
   );
 
-  const showNeeded =
-    statusMode === 'projection' ||
-    (partial === 1 &&
-      course.students.some(
-        (student) => student.np1 !== null && student.np2 === null,
-      ));
+  const outcomeColumns = resolveOutcomeColumns(partial, statusMode);
+  const showNeeded = outcomeColumns.needed;
 
   const remainingPoints = showNeeded
     ? commonRemainingMax(rows.map((row) => row.remainingMax))
     : null;
-
-  const finalKnown = course.students.some(
-    (student) => student.final_grade !== null,
-  );
-  const allFinalKnown = course.students.every(
-    (student) => student.final_grade !== null,
-  );
-  const riskBasis: StudentRiskBasis =
-    statusMode === 'risk'
-      ? 'partial'
-      : statusMode === 'final'
-        ? 'final'
-        : finalKnown
-          ? allFinalKnown
-            ? 'final'
-            : 'mixed'
-          : 'partial';
-
-  const riskLabel =
-    statusMode === 'final'
-      ? 'Resultado final'
-      : partial === 'final'
-        ? 'Rendimiento final'
-        : `Rendimiento · ${partialLabel(partial).toLowerCase()}`;
 
   const missingPartial: 1 | 2 | null = !course.partial1
     ? 1
@@ -143,24 +111,24 @@ export function useStudentsPanelData(
     final:
       course.class.finals_are_definitive &&
       rows.some((row) => row.final_grade !== null),
-    risk:
-      statusMode !== 'final' &&
-      rows.some((row) => row.academicRisk !== 'no_data'),
-    projection: statusMode === 'projection',
+    top: rows.some((row) => row.top !== null),
+    lostPoints:
+      partial !== 'final' && rows.some((row) => row.lostPoints !== null),
+    performance:
+      partial !== 'final' && rows.some((row) => row.performanceLevel !== null),
+    projection: outcomeColumns.projection,
     statusMode,
     attendance: rows.some((row) => row.attendanceSort !== null),
-    riskBasis,
-    riskLabel,
     attendanceLabel,
     missingPartial,
   };
 
-  const rangeBase = statusMode === 'final' ? 'Nota final' : 'Rendimiento';
+  const rangeBase = statusMode === 'final' ? 'Nota final' : 'Nota del parcial';
   const rangeChipLabel =
     filters.rangeKey === 'none'
       ? statusMode === 'final'
         ? 'Sin nota final'
-        : 'Sin rendimiento'
+        : 'Sin nota del parcial'
       : filters.rangeKey === 'pass'
         ? `${rangeBase} ≥70`
         : filters.rangeKey === 'fail'

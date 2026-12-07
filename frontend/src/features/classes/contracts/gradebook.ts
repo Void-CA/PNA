@@ -1,4 +1,4 @@
-import type { AcademicRisk } from '@/features/classes/lib/risk';
+import type { PartialPerformanceLevel } from '@/features/classes/lib/performanceLevel';
 
 import type { ClassMetadata, ParseWarning } from './metadata';
 
@@ -47,10 +47,10 @@ export interface StudentPartialSummary {
   declared_total: number;
   grades: GradeValue[];
   lost_points: number | null;
-  performance_pct: number | null;
+  level: PartialPerformanceLevel;
   percentile: number | null;
-  /** Banda descriptiva de rendimiento; no es riesgo de aprobación. */
-  risk: AcademicRisk;
+  /** Posición por nota del parcial; los empates comparten el mismo top. */
+  top: number | null;
   in_progress: boolean;
   official_final: number | null;
   points_needed_in_p2: number;
@@ -63,7 +63,6 @@ export interface PartialClassSummary {
   declared_total: number;
   evaluated_total: number;
   overall_average: number | null;
-  overall_performance: number | null;
   overall_std_dev: number | null;
   in_progress_count: number;
 }

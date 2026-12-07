@@ -51,7 +51,7 @@ export function ConsistencyTable({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Consistencia del rendimiento</CardTitle>
+          <CardTitle>Consistencia de las notas</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-slate-500">
@@ -71,7 +71,7 @@ export function ConsistencyTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Consistencia del rendimiento</CardTitle>
+        <CardTitle>Consistencia de las notas</CardTitle>
         <p className="text-xs text-slate-500">
           Desviación estándar de los porcentajes normalizados de las evaluaciones
           ordinarias. El examen se analiza aparte como checkpoint integrador.

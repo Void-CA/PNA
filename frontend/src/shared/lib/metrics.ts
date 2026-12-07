@@ -29,12 +29,11 @@ export function minMax(values: number[]): { min: number; max: number } | null {
   };
 }
 
-export function percentileOf(values: number[], target: number): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const index = sorted.findIndex((value) => value >= target);
-  if (index < 0) return 100;
-  return (index / Math.max(1, sorted.length - 1)) * 100;
+const SCORE_EPSILON = 1e-9;
+
+/** Dos notas son iguales si difieren menos que el ruido de coma flotante. */
+export function sameScore(left: number, right: number): boolean {
+  return Math.abs(left - right) <= SCORE_EPSILON;
 }
 
 export function pearson(

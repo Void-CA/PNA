@@ -1,16 +1,12 @@
 import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
-import { formatDelta } from '@/shared/lib/metrics';
+import { formatDelta, sameScore } from '@/shared/lib/metrics';
 import {
   gradeValueMax,
   gradeValueScore,
   partialLabel,
 } from '@/features/classes/lib/format';
 import {
-  academicRiskBasisForPhase,
-  academicRiskLabel,
   attendanceRightShortLabel,
-  type AcademicRisk,
-  type AcademicRiskBasis,
   type AttendanceRight,
 } from '@/features/classes/lib/risk';
 import type { AttendanceAnalysis, AttendanceStudentSummary } from '@/features/classes/contracts/attendance';
@@ -49,8 +45,6 @@ export interface StudentPartialView {
   analytics: PartialEvaluationAnalytics | null;
   consistency: StudentConsistency | null;
   stats: PartialEvaluationStats;
-  risk: AcademicRisk;
-  riskBasis: AcademicRiskBasis | null;
   right: AttendanceRight;
   status: 'closed' | 'open' | 'unknown';
   expectedTotal: number;
@@ -60,6 +54,10 @@ export interface StudentPartialView {
   studentInAttendance: boolean;
   hasAppliedEvaluations: boolean;
   hasStudentScores: boolean;
+  /** Estudiantes con notas aplicadas en el parcial. */
+  rankedCount: number;
+  /** Cuántos comparten la misma nota que este estudiante. */
+  topTies: number | null;
 }
 
 export type ComparisonTone = 'positive' | 'warning' | 'negative' | 'muted';
@@ -149,21 +147,12 @@ export function buildPartialView(
   const student = partial?.students.find((item) => item.carnet === carnet) ?? null;
   const attendanceStudent =
     attendance?.students.find((item) => item.carnet === carnet) ?? null;
-  const courseStudent = course.students.find((item) => item.carnet === carnet) ?? null;
   const analytics =
     (ordinal === 1 ? detail?.analytics.partial1 : detail?.analytics.partial2) ??
     null;
   const consistency =
     analytics?.consistency.find((item) => item.carnet === carnet) ?? null;
   const expectedTotal = info?.expected_total ?? partial?.class.declared_total ?? 100;
-  const risk =
-    ordinal === 2 && courseStudent?.final_grade !== null
-      ? (courseStudent?.risk ?? student?.risk ?? 'no_data')
-      : (student?.risk ?? 'no_data');
-  const riskBasis = academicRiskBasisForPhase(
-    ordinal,
-    courseStudent?.final_grade ?? null,
-  );
   const hasStudentScores = student
     ? (partial?.evaluations.some(
         (evaluation, index) =>
@@ -171,6 +160,11 @@ export function buildPartialView(
           gradeValueScore(student.grades[index]) !== null,
       ) ?? false)
     : false;
+  const ranked = partial?.students.filter((item) => !item.in_progress) ?? [];
+  const topTies =
+    student && student.top !== null
+      ? ranked.filter((item) => sameScore(item.np, student.np)).length
+      : null;
 
   return {
     ordinal,
@@ -183,8 +177,6 @@ export function buildPartialView(
     analytics,
     consistency,
     stats: collectPartialStats(partial, student),
-    risk,
-    riskBasis,
     right: attendanceStudent?.right ?? 'no_data',
     status: info?.status ?? 'unknown',
     expectedTotal,
@@ -195,6 +187,8 @@ export function buildPartialView(
     hasAppliedEvaluations:
       partial?.evaluations.some((evaluation) => evaluation.applied) ?? false,
     hasStudentScores,
+    rankedCount: ranked.length,
+    topTies,
   };
 }
 
@@ -260,24 +254,6 @@ function pendingCell(view: StudentPartialView): ComparisonCell {
     text: String(view.stats.pending),
     tone: view.stats.pending > 0 ? 'warning' : undefined,
   };
-}
-
-function riskCell(view: StudentPartialView): ComparisonCell {
-  const tone =
-    view.risk === 'on_track'
-      ? 'positive'
-      : view.risk === 'attention'
-        ? 'warning'
-        : view.risk === 'at_risk' || view.risk === 'high_risk'
-          ? 'negative'
-          : 'muted';
-  const hint =
-    view.ordinal === 2 && view.risk !== 'no_data'
-      ? view.riskBasis === 'final'
-        ? 'acumulado'
-        : 'provisional'
-      : undefined;
-  return { text: academicRiskLabel(view.risk), hint, tone };
 }
 
 function attendanceCell(view: StudentPartialView): ComparisonCell {
@@ -406,13 +382,6 @@ export function buildPartialComparison(
         first: pendingCell(first),
         second: pendingCell(second),
         change: pendingChange(first, second),
-      },
-      {
-        id: 'risk',
-        label: 'Rendimiento',
-        first: riskCell(first),
-        second: riskCell(second),
-        change: null,
       },
       {
         id: 'attendance',

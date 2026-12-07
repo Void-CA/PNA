@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  academicRiskBasisForPhase,
-  allowedAbsences,
-  courseOutcomeFromFinal,
-} from './risk';
+import { allowedAbsences, courseOutcomeFromFinal } from './risk';
 
-describe('risk presentation helpers', () => {
-  it('identifies which basis produced the risk', () => {
-    expect(academicRiskBasisForPhase(1, null)).toBe('partial');
-    expect(academicRiskBasisForPhase(2, null)).toBe('partial');
-    expect(academicRiskBasisForPhase(2, 75)).toBe('final');
-    expect(academicRiskBasisForPhase('final', null)).toBeNull();
-  });
-
+describe('attendance and outcome helpers', () => {
   it('computes how many more absences are allowed', () => {
     expect(allowedAbsences(8, 2, 0, 0)).toEqual({
       allowed: 2,

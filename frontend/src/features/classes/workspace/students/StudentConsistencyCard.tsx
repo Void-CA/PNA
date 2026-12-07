@@ -30,7 +30,7 @@ const NOTE_LABELS: Partial<Record<MetricNote, string>> = {
 
 export function StudentConsistencyCard({
   consistency,
-  title = 'Consistencia del rendimiento',
+  title = 'Consistencia de las notas',
 }: {
   consistency: StudentConsistency | null;
   title?: string;

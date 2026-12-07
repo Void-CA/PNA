@@ -6,22 +6,21 @@ import {
   DELTA_FILTERS,
   PROJECTION_FILTERS,
   RANGE_GROUPS,
-  RISK_FILTERS,
   SORT_KEYS,
   isOneOf,
+  normalizeStudentSort,
   type AttendanceFilter,
   type DeltaFilter,
   type ProjectionFilter,
   type RangeGroup,
-  type RiskFilter,
   type SortKey,
   type StudentSort,
 } from './studentRows';
+import type { PartialSelection } from '../../contracts/selection';
 
 export interface StudentsPanelFilters {
   search: string;
   setSearch: (value: string) => void;
-  riskFilter: RiskFilter;
   projectionFilter: ProjectionFilter;
   attendanceFilter: AttendanceFilter;
   sort: StudentSort;
@@ -36,14 +35,11 @@ export interface StudentsPanelFilters {
 
 export function useStudentsPanelFilters(
   defaultSortKey: SortKey = 'final',
+  partial: PartialSelection = 'final',
 ): StudentsPanelFilters {
   const [search, setSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const riskParam = searchParams.get('risk');
-  const riskFilter: RiskFilter = isOneOf(RISK_FILTERS, riskParam)
-    ? riskParam
-    : 'all';
   const projectionParam = searchParams.get('projection');
   const projectionFilter: ProjectionFilter = isOneOf(
     PROJECTION_FILTERS,
@@ -59,10 +55,11 @@ export function useStudentsPanelFilters(
     ? attendanceParam
     : 'all';
   const sortParam = searchParams.get('sort');
-  const sort: StudentSort = {
+  const rawSort: StudentSort = {
     key: isOneOf(SORT_KEYS, sortParam) ? sortParam : defaultSortKey,
     direction: searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
   };
+  const sort = normalizeStudentSort(rawSort, partial, defaultSortKey);
   const rangeKeyParam = searchParams.get('range');
   const rangeKey =
     rangeKeyParam && Object.prototype.hasOwnProperty.call(RANGE_GROUPS, rangeKeyParam)
@@ -94,13 +91,18 @@ export function useStudentsPanelFilters(
 
   const handleSort = (key: SortKey) => {
     const direction =
-      sort.key === key && sort.direction === 'desc' ? 'asc' : 'desc';
+      sort.key === key
+        ? sort.direction === 'desc'
+          ? 'asc'
+          : 'desc'
+        : key === 'top'
+          ? 'asc'
+          : 'desc';
     updateParams({ sort: key, dir: direction });
   };
 
   const hasFilters =
     search.trim().length > 0 ||
-    riskFilter !== 'all' ||
     projectionFilter !== 'all' ||
     attendanceFilter !== 'all' ||
     rangeKey !== null ||
@@ -109,7 +111,6 @@ export function useStudentsPanelFilters(
   return {
     search,
     setSearch,
-    riskFilter,
     projectionFilter,
     attendanceFilter,
     sort,

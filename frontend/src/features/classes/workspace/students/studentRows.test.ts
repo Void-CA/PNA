@@ -10,8 +10,11 @@ import {
   ariaSortFor,
   buildStudentRows,
   countStudentProjections,
-  countStudentRisks,
+  normalizeStudentSort,
+  resolveNpColumns,
+  resolveOutcomeColumns,
   selectStudentRows,
+  topColumnLabel,
   type StudentSort,
 } from './studentRows';
 
@@ -36,11 +39,12 @@ function courseStudent(
     np2: 65,
     final_grade: null,
     final_is_definitive: false,
+    final_top: null,
+    final_percentile: null,
     passed: null,
     points_needed_in_p2: null,
     mathematically_possible: null,
     outcome: 'InProgress',
-    risk: 'no_data',
     attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
@@ -70,9 +74,9 @@ function partial2(
         declared_total: 100,
         grades: [],
         lost_points: 35,
-        performance_pct: 65,
+        level: 'low',
         percentile: 50,
-        risk: 'attention',
+        top: 2,
         in_progress: false,
         official_final: null,
         points_needed_in_p2: 74,
@@ -86,7 +90,6 @@ function partial2(
       declared_total: 100,
       evaluated_total: 100,
       overall_average: 65,
-      overall_performance: 65,
       overall_std_dev: null,
       in_progress_count: 0,
     },
@@ -158,7 +161,7 @@ function projectionFixture(): ClassProjection {
 }
 
 describe('student rows with only the second partial', () => {
-  it('uses the second partial as the risk basis when the final grade is unavailable', () => {
+  it('keeps the second partial when the final grade is unavailable', () => {
     const rows = buildStudentRows(
       course([courseStudent()], partial2()),
       2,
@@ -170,9 +173,10 @@ describe('student rows with only the second partial', () => {
       np1: null,
       np2: 65,
       final_grade: null,
-      academicRisk: 'attention',
-      academicRiskBasis: 'partial',
-      rangePct: 65,
+      rangeValue: 65,
+      lostPoints: 35,
+      availablePoints: 100,
+      performanceLevel: 'low',
       attendanceRight: 'no_data',
     });
   });
@@ -181,10 +185,10 @@ describe('student rows with only the second partial', () => {
     const rows = buildStudentRows(
       course(
         [courseStudent({ np2: 0 })],
-        partial2({ np: 0, performance_pct: 0, in_progress: true, risk: 'no_data' }),
+        partial2({ np: 0, in_progress: true }),
       ),
       2,
-      partial2({ np: 0, performance_pct: 0, in_progress: true, risk: 'no_data' }),
+      partial2({ np: 0, in_progress: true }),
       null,
     );
 
@@ -192,67 +196,17 @@ describe('student rows with only the second partial', () => {
       np1: null,
       np2: null,
       final_grade: null,
-      academicRisk: 'no_data',
-      academicRiskBasis: 'partial',
-      rangePct: null,
-    });
-  });
-
-  it('separates known risks from missing data in the summary counts', () => {
-    const rows = buildStudentRows(
-      course(
-        [courseStudent(), courseStudent({ carnet: '00-0000-1001', name: 'Bruno' })],
-        {
-          ...partial2(),
-          students: [
-            partial2().students[0],
-            {
-              ...partial2().students[0],
-              carnet: '00-0000-1001',
-              name: 'Bruno',
-              np: 0,
-              performance_pct: 0,
-              in_progress: true,
-              risk: 'no_data',
-            },
-          ],
-          class: { ...partial2().class, student_count: 2 },
-        },
-      ),
-      2,
-      {
-        ...partial2(),
-        students: [
-          partial2().students[0],
-          {
-            ...partial2().students[0],
-            carnet: '00-0000-1001',
-            name: 'Bruno',
-            np: 0,
-            performance_pct: 0,
-            in_progress: true,
-            risk: 'no_data',
-          },
-        ],
-        class: { ...partial2().class, student_count: 2 },
-      },
-      null,
-    );
-
-    expect(countStudentRisks(rows)).toMatchObject({
-      attention: 1,
-      noData: 1,
-      known: 1,
-      attendanceKnown: 0,
-      attendanceNoData: 2,
+      rangeValue: null,
+      lostPoints: null,
+      performanceLevel: 'no_data',
     });
   });
 });
 
 describe('student rows with a projection', () => {
   it('uses the remaining points instead of the raw final grade', () => {
-    const p1 = partial2({ np: 88, performance_pct: 88 });
-    const p2 = partial2({ np: 29, performance_pct: (29 / 55) * 100 });
+    const p1 = partial2({ np: 88 });
+    const p2 = partial2({ np: 29 });
     const rows = buildStudentRows(
       course(
         [
@@ -292,7 +246,6 @@ describe('student rows with a projection', () => {
 
     const attention = selectStudentRows(rows, {
       search: '',
-      riskFilter: 'all',
       projectionFilter: 'risk',
       statusMode: 'projection',
       attendanceFilter: 'all',
@@ -305,7 +258,6 @@ describe('student rows with a projection', () => {
 
     const feasible = selectStudentRows(rows, {
       search: '',
-      riskFilter: 'all',
       projectionFilter: 'feasible',
       statusMode: 'projection',
       attendanceFilter: 'all',
@@ -328,7 +280,6 @@ describe('student rows with a projection', () => {
           carnet: '00-0000-1001',
           name: 'Bruno',
           np: 10,
-          performance_pct: 10,
         },
       ],
       class: { ...p2Base.class, student_count: 2 },
@@ -353,7 +304,7 @@ describe('student rows with a projection', () => {
           courseStudent({ carnet: '00-0000-1001', name: 'Bruno' }),
         ],
         p2,
-        partial2({ np: 88, performance_pct: 88 }),
+        partial2({ np: 88 }),
       ),
       2,
       p2,
@@ -363,7 +314,6 @@ describe('student rows with a projection', () => {
 
     const sorted = selectStudentRows(rows, {
       search: '',
-      riskFilter: 'all',
       projectionFilter: 'all',
       statusMode: 'projection',
       attendanceFilter: 'all',
@@ -377,6 +327,191 @@ describe('student rows with a projection', () => {
       '00-0000-1001',
       '00-0000-1000',
     ]);
+  });
+});
+
+describe('student table columns by partial', () => {
+  const availability = { np1: true, np2: true };
+
+  it('shows only the selected partial and labels its top', () => {
+    expect(resolveNpColumns(1, false, availability)).toEqual({
+      np1: true,
+      np2: false,
+    });
+    expect(resolveNpColumns(2, false, availability)).toEqual({
+      np1: false,
+      np2: true,
+    });
+    expect(topColumnLabel(1)).toBe('Top P1');
+    expect(topColumnLabel(2)).toBe('Top P2');
+  });
+
+  it('keeps both partials in the final view', () => {
+    expect(resolveNpColumns('final', false, availability)).toEqual({
+      np1: true,
+      np2: true,
+    });
+    expect(topColumnLabel('final')).toBe('Top final');
+  });
+
+  it('honors compact density and missing partial data', () => {
+    expect(resolveNpColumns(1, true, availability)).toEqual({
+      np1: false,
+      np2: false,
+    });
+    expect(resolveNpColumns(1, false, { np1: false, np2: true })).toEqual({
+      np1: false,
+      np2: false,
+    });
+  });
+
+  it('shows outcome columns only in the final view', () => {
+    expect(resolveOutcomeColumns(1, 'projection')).toEqual({
+      needed: false,
+      projection: false,
+    });
+    expect(resolveOutcomeColumns(2, 'projection')).toEqual({
+      needed: false,
+      projection: false,
+    });
+    expect(resolveOutcomeColumns('final', 'projection')).toEqual({
+      needed: true,
+      projection: true,
+    });
+    expect(resolveOutcomeColumns('final', 'final')).toEqual({
+      needed: false,
+      projection: false,
+    });
+    expect(resolveOutcomeColumns('final', 'none')).toEqual({
+      needed: false,
+      projection: false,
+    });
+  });
+
+  it('normalizes the sort away from a hidden partial column', () => {
+    expect(normalizeStudentSort({ key: 'np2', direction: 'desc' }, 1)).toEqual({
+      key: 'np1',
+      direction: 'desc',
+    });
+    expect(normalizeStudentSort({ key: 'np1', direction: 'asc' }, 2)).toEqual({
+      key: 'np2',
+      direction: 'asc',
+    });
+    expect(normalizeStudentSort({ key: 'top', direction: 'asc' }, 2)).toEqual({
+      key: 'top',
+      direction: 'asc',
+    });
+    expect(
+      normalizeStudentSort({ key: 'final', direction: 'desc' }, 1, 'np1'),
+    ).toEqual({ key: 'np1', direction: 'desc' });
+    expect(
+      normalizeStudentSort({ key: 'final', direction: 'desc' }, 1, 'final'),
+    ).toEqual({ key: 'final', direction: 'desc' });
+    expect(
+      normalizeStudentSort({ key: 'level', direction: 'asc' }, 'final', 'final'),
+    ).toEqual({ key: 'final', direction: 'asc' });
+    expect(
+      normalizeStudentSort({ key: 'lost', direction: 'desc' }, 'final', 'name'),
+    ).toEqual({ key: 'name', direction: 'desc' });
+  });
+});
+
+describe('student top positions', () => {
+  it('maps the top of the selected partial', () => {
+    const rows = buildStudentRows(
+      course([courseStudent()], partial2()),
+      2,
+      partial2(),
+      null,
+    );
+
+    expect(rows[0].top).toBe(2);
+  });
+
+  it('sorts by top ascending and leaves students without a top last', () => {
+    const base = partial2();
+    const partial = {
+      ...base,
+      students: [
+        { ...base.students[0], carnet: '00-0000-1000', top: 2 },
+        {
+          ...base.students[0],
+          carnet: '00-0000-1001',
+          name: 'Bruno',
+          top: 1,
+        },
+        {
+          ...base.students[0],
+          carnet: '00-0000-1002',
+          name: 'Carla',
+          top: null,
+          in_progress: true,
+        },
+      ],
+      class: {
+        ...base.class,
+        student_count: 3,
+        in_progress_count: 1,
+      },
+    };
+    const rows = buildStudentRows(
+      course(
+        [
+          courseStudent(),
+          courseStudent({ carnet: '00-0000-1001', name: 'Bruno' }),
+          courseStudent({ carnet: '00-0000-1002', name: 'Carla' }),
+        ],
+        partial,
+      ),
+      2,
+      partial,
+      null,
+    );
+
+    const sorted = selectStudentRows(rows, {
+      search: '',
+      projectionFilter: 'all',
+      statusMode: 'none',
+      attendanceFilter: 'all',
+      rangeKey: null,
+      range: null,
+      deltaFilter: null,
+      sort: { key: 'top', direction: 'asc' },
+    });
+
+    expect(sorted.map((row) => row.carnet)).toEqual([
+      '00-0000-1001',
+      '00-0000-1000',
+      '00-0000-1002',
+    ]);
+  });
+
+  it('uses the final top only when finals are definitive', () => {
+    const p1 = partial2({ np: 80, top: 1 });
+    const p2 = partial2({ np: 70, top: 2 });
+    const base = course(
+      [
+        courseStudent({
+          np1: 80,
+          np2: 70,
+          final_grade: 75,
+          final_is_definitive: true,
+          final_top: 1,
+        }),
+      ],
+      p2,
+      p1,
+    );
+    const definitive = {
+      ...base,
+      class: { ...base.class, finals_are_definitive: true },
+    };
+
+    const provisionalRows = buildStudentRows(base, 'final', null, null);
+    const definitiveRows = buildStudentRows(definitive, 'final', null, null);
+
+    expect(provisionalRows[0].top).toBeNull();
+    expect(definitiveRows[0].top).toBe(1);
   });
 });
 

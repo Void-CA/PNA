@@ -1,10 +1,7 @@
 import { useMemo } from 'react';
 
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
-import {
-  partialLabel,
-  partialShortLabel,
-} from '@/features/classes/lib/format';
+import { partialShortLabel } from '@/features/classes/lib/format';
 import {
   courseOutcomeFromFinal,
   isAttendanceRisk,
@@ -13,6 +10,7 @@ import type { CourseAnalysis } from '@/features/classes/contracts/course';
 import {
   OUTCOME_COLORS,
   bucketize,
+  buildFinalComparison,
   type AttentionItem,
 } from './overviewData';
 
@@ -52,23 +50,10 @@ export function useFinalOverviewData(course: CourseAnalysis) {
     [course],
   );
 
-  const comparison = [
-    {
-      name: partialLabel(1),
-      promedio: course.partial1?.class.overall_average ?? null,
-      partial: 1 as const,
-    },
-    {
-      name: partialLabel(2),
-      promedio: course.partial2?.class.overall_average ?? null,
-      partial: 2 as const,
-    },
-    {
-      name: 'Final',
-      promedio: course.class.average_final,
-      partial: 'final' as const,
-    },
-  ];
+  const comparison = useMemo(
+    () => buildFinalComparison(course),
+    [course],
+  );
 
   const attendanceByCarnet = useMemo(
     () => ({
@@ -123,8 +108,6 @@ export function useFinalOverviewData(course: CourseAnalysis) {
         return {
           carnet: student.carnet,
           name: student.name,
-          academicRisk: student.risk,
-          academicRiskBasis: null,
           academicDetail:
             student.final_grade !== null
               ? `Final ${fmtScore(student.final_grade)}${

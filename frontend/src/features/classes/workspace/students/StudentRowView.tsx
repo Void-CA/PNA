@@ -1,8 +1,6 @@
 import { TableCell, TableRow } from '@/shared/ui/table';
 import { fmtPercent, fmtScore } from '@/shared/lib/format';
 import {
-  academicRiskLabel,
-  academicRiskText,
   attendanceRightShortLabel,
   attendanceRightText,
   courseOutcomeFromFinal,
@@ -10,30 +8,35 @@ import {
   PASSING_SCORE,
 } from '@/features/classes/lib/risk';
 import { fmtProjectionPoints } from '@/features/classes/lib/projection';
+import { PerformanceLevelBadge } from '@/features/classes/components/PerformanceLevelBadge';
 import { ProjectionStatusBadge } from '@/features/classes/components/ProjectionStatusBadge';
 import type { StudentRow } from './studentRows';
 
 export function StudentRowView({
   student,
+  showTop,
   showNp1,
   showNp2,
+  showLostPoints,
+  showPerformance,
   showFinal,
   showNeeded,
   showRemainingDenominator,
   showProjection,
-  showRisk,
   showAttendance,
   finalView,
   onClick,
 }: {
   student: StudentRow;
+  showTop: boolean;
   showNp1: boolean;
   showNp2: boolean;
+  showLostPoints: boolean;
+  showPerformance: boolean;
   showFinal: boolean;
   showNeeded: boolean;
   showRemainingDenominator: boolean;
   showProjection: boolean;
-  showRisk: boolean;
   showAttendance: boolean;
   finalView: boolean;
   onClick: () => void;
@@ -41,6 +44,18 @@ export function StudentRowView({
   const need = student.needRemaining;
   const remaining = student.remainingMax;
   const rate = student.requiredRate;
+  const lostPct =
+    student.lostPoints !== null &&
+    student.availablePoints !== null &&
+    student.availablePoints > 0
+      ? (student.lostPoints / student.availablePoints) * 100
+      : null;
+  const lostPointsTitle =
+    lostPct === null
+      ? undefined
+      : `${fmtScore(student.lostPoints)}/${fmtScore(
+          student.availablePoints,
+        )} pts perdidos (${fmtPercent(lostPct, 1)})`;
 
   return (
     <TableRow
@@ -63,6 +78,37 @@ export function StudentRowView({
       )}
       {showNp2 && (
         <TableCell className="text-center font-mono">{fmtScore(student.np2)}</TableCell>
+      )}
+      {showLostPoints && (
+        <TableCell className="text-center font-mono" title={lostPointsTitle}>
+          {student.lostPoints === null ? (
+            <span className="text-xs text-slate-300">—</span>
+          ) : (
+            fmtScore(student.lostPoints)
+          )}
+        </TableCell>
+      )}
+      {showPerformance && (
+        <TableCell className="text-center">
+          <PerformanceLevelBadge
+            level={student.performanceLevel ?? 'no_data'}
+            title={lostPointsTitle}
+          />
+        </TableCell>
+      )}
+      {showTop && (
+        <TableCell className="text-center">
+          {student.top === null ? (
+            <span className="text-xs text-slate-300">—</span>
+          ) : (
+            <span
+              className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700"
+              title="Misma nota = mismo Top"
+            >
+              Top {student.top}
+            </span>
+          )}
+        </TableCell>
       )}
       {showFinal && (
         <TableCell className="text-center">
@@ -155,16 +201,6 @@ export function StudentRowView({
           )}
         </TableCell>
       )}
-      {showRisk && (
-        <TableCell className="text-center">
-          <span
-            title={riskTitle(student)}
-            className={`text-xs font-bold ${academicRiskText(student.academicRisk)}`}
-          >
-            {academicRiskLabel(student.academicRisk)}
-          </span>
-        </TableCell>
-      )}
       {showAttendance && (
         <TableCell className="text-center">
           <div
@@ -185,11 +221,4 @@ export function StudentRowView({
       )}
     </TableRow>
   );
-}
-
-function riskTitle(student: StudentRow): string | undefined {
-  if (student.academicRisk === 'no_data') return undefined;
-  return student.academicRiskBasis === 'final'
-    ? 'Rendimiento calculado con la nota final'
-    : 'Rendimiento calculado con los puntos evaluados del parcial';
 }

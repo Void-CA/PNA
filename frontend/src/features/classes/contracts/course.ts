@@ -1,7 +1,4 @@
-import type {
-  AcademicRisk,
-  AttendanceRight,
-} from '@/features/classes/lib/risk';
+import type { AttendanceRight } from '@/features/classes/lib/risk';
 
 import type { AttendanceAnalysis } from './attendance';
 import type { AcademicStatus, PartialAnalysis } from './gradebook';
@@ -15,12 +12,13 @@ export interface CourseStudentSummary {
   np2: number | null;
   final_grade: number | null;
   final_is_definitive: boolean;
+  /** Posición por nota final; los empates comparten el mismo top. */
+  final_top: number | null;
+  final_percentile: number | null;
   passed: boolean | null;
   points_needed_in_p2: number | null;
   mathematically_possible: boolean | null;
   outcome: AcademicStatus;
-  /** Banda descriptiva de rendimiento de la nota final. */
-  risk: AcademicRisk;
   attendance_right: AttendanceRight;
   official_final: number | null;
   computed_final: number | null;

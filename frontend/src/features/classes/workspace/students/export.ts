@@ -18,7 +18,6 @@ import {
   projectionRemainingLabel,
 } from '@/features/classes/lib/projection';
 import {
-  academicRiskLabel,
   attendanceRightShortLabel,
   courseOutcomeFromFinal,
   courseOutcomeLabel,
@@ -58,9 +57,6 @@ export async function exportStudentPdf(
   const outcomeLabel = student.final_is_definitive
     ? courseOutcomeLabel(courseOutcomeFromFinal(student.final_grade))
     : 'Provisional';
-  const riskLabel = `${academicRiskLabel(student.risk)}${
-    student.final_is_definitive ? '' : ' (provisional)'
-  }`;
 
   autoTable(doc, {
     startY: 90,
@@ -70,7 +66,6 @@ export async function exportStudentPdf(
       [partialLabel(1), fmtScore(student.np1)],
       [partialLabel(2), fmtScore(student.np2)],
       ['Resultado', outcomeLabel],
-      ['Rendimiento final', riskLabel],
       [
         'Proyección del curso',
         projection ? projectionLabel(projection.status) : '—',

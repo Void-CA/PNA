@@ -2,10 +2,6 @@ import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Progress } from '@/shared/ui/progress';
 import { fmtNumber, fmtScore } from '@/shared/lib/format';
-import {
-  academicRiskLabel,
-  type AcademicRisk,
-} from '@/features/classes/lib/risk';
 import { partialLabel } from '@/features/classes/lib/format';
 import { buildStudentSituation } from './studentSituation';
 import type { PartialOrdinal, StudentPartialView } from './studentPartial';
@@ -33,14 +29,6 @@ function statusFor(view: StudentPartialView): {
     };
   }
   return { label: 'En curso', variant: 'warning' };
-}
-
-function riskHint(view: StudentPartialView): string {
-  if (view.risk === 'no_data') return 'sin base para clasificar';
-  if (view.ordinal === 2) {
-    return view.riskBasis === 'final' ? 'con nota acumulada' : 'provisional';
-  }
-  return 'avance del parcial';
 }
 
 function descriptionFor(view: StudentPartialView): string {
@@ -75,7 +63,10 @@ export function StudentPartialHero({
   const inProgress = view.student?.in_progress ?? false;
   const showNp = view.hasGrades && view.hasStudentScores;
   const np = showNp ? fmtScore(view.student?.np) : '—';
-  const progress = showNp && view.student ? view.student.performance_pct : null;
+  const progress =
+    showNp && view.student && view.expectedTotal > 0
+      ? Math.min(100, Math.max(0, (view.student.np / view.expectedTotal) * 100))
+      : null;
   const deliveriesValue =
     view.stats.applied === 0
       ? '—'
@@ -86,6 +77,22 @@ export function StudentPartialHero({
       : view.stats.pending > 0
         ? `${view.stats.pending} pendiente${view.stats.pending === 1 ? '' : 's'}`
         : 'sin pendientes';
+  const top = view.student?.top ?? null;
+  const percentile = view.student?.percentile ?? null;
+  const positionValue = top === null ? '—' : `Top ${top}`;
+  const positionHint =
+    top === null
+      ? 'sin notas aplicadas'
+      : [
+          percentile === null ? null : `P${Math.round(percentile)}`,
+          `${view.rankedCount} con nota`,
+          view.topTies !== null && view.topTies > 1
+            ? `${view.topTies} empatados`
+            : null,
+          view.status === 'open' ? 'provisional' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   const situation = buildStudentSituation(data.student, data.projection);
   const securedPass =
@@ -140,21 +147,11 @@ export function StudentPartialHero({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <HeroMetric
-              label="Rendimiento"
-              value={academicRiskLabel(view.risk)}
-              hint={riskHint(view)}
-              tone={riskTone(view.risk)}
-            />
-            <HeroMetric
-              label="Percentil"
-              value={
-                view.student?.percentile === null ||
-                view.student?.percentile === undefined
-                  ? '—'
-                  : `P${Math.round(view.student.percentile)}`
-              }
+              label="Posición"
+              value={positionValue}
+              hint={positionHint}
             />
             <HeroMetric
               label="Perdidos"
@@ -191,39 +188,21 @@ export function StudentPartialHero({
   );
 }
 
-function riskTone(risk: AcademicRisk): 'emerald' | 'amber' | 'rose' | undefined {
-  if (risk === 'on_track') return 'emerald';
-  if (risk === 'attention') return 'amber';
-  if (risk === 'at_risk' || risk === 'high_risk') return 'rose';
-  return undefined;
-}
-
 function HeroMetric({
   label,
   value,
   hint,
-  tone,
 }: {
   label: string;
   value: string;
   hint?: string;
-  tone?: 'emerald' | 'amber' | 'rose';
 }) {
-  const valueClass =
-    tone === 'emerald'
-      ? 'text-emerald-700'
-      : tone === 'amber'
-        ? 'text-amber-700'
-        : tone === 'rose'
-          ? 'text-rose-700'
-          : 'text-slate-800';
-
   return (
     <div className="min-w-[6.5rem] rounded-lg border border-slate-100 px-2.5 py-2">
       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </div>
-      <div className={`font-mono text-sm font-bold ${valueClass}`}>{value}</div>
+      <div className="font-mono text-sm font-bold text-slate-800">{value}</div>
       {hint && <div className="text-[10px] text-slate-400">{hint}</div>}
     </div>
   );

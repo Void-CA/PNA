@@ -1,20 +1,11 @@
-import {
-  type AcademicRisk,
-  type AcademicRiskBasis,
-  type AttendanceRight,
-  type CourseOutcome,
+import { partialLabel } from '@/features/classes/lib/format';
+import type { CourseAnalysis } from '@/features/classes/contracts/course';
+import type {
+  AttendanceRight,
+  CourseOutcome,
 } from '@/features/classes/lib/risk';
-import type { CourseStudentSummary } from '@/features/classes/contracts/course';
-import type { StudentPartialSummary } from '@/features/classes/contracts/gradebook';
 import type { ProjectionStatus } from '@/features/classes/contracts/analytics';
-
-export const RISK_COLORS: Record<AcademicRisk, string> = {
-  on_track: '#10b981',
-  attention: '#f59e0b',
-  at_risk: '#f97316',
-  high_risk: '#f43f5e',
-  no_data: '#94a3b8',
-};
+import { mean, minMax } from '@/shared/lib/metrics';
 
 export const OUTCOME_COLORS: Record<'approved' | 'failed' | 'in_progress', string> = {
   approved: '#10b981',
@@ -25,8 +16,6 @@ export const OUTCOME_COLORS: Record<'approved' | 'failed' | 'in_progress', strin
 export interface AttentionItem {
   carnet: string;
   name: string;
-  academicRisk: AcademicRisk;
-  academicRiskBasis: AcademicRiskBasis | null;
   academicDetail: string;
   outcome?: CourseOutcome;
   projectionStatus?: ProjectionStatus;
@@ -35,13 +24,60 @@ export interface AttentionItem {
   attendanceDetail: string;
 }
 
-export const RISK_ORDER: Record<AcademicRisk, number> = {
-  high_risk: 0,
-  at_risk: 1,
-  attention: 2,
-  no_data: 3,
-  on_track: 4,
-};
+export interface FinalComparisonEntry {
+  name: string;
+  partial: 1 | 2 | 'final';
+  min: number | null;
+  average: number | null;
+  max: number | null;
+  count: number;
+}
+
+function summarize(
+  values: number[],
+): Omit<FinalComparisonEntry, 'name' | 'partial'> {
+  if (values.length === 0) {
+    return { min: null, average: null, max: null, count: 0 };
+  }
+
+  const bounds = minMax(values);
+  return {
+    min: bounds?.min ?? null,
+    average: mean(values),
+    max: bounds?.max ?? null,
+    count: values.length,
+  };
+}
+
+/**
+ * Distribución de notas por parcial para la comparativa final. Solo considera
+ * estudiantes con nota aplicada; el final usa los estudiantes con nota final.
+ */
+export function buildFinalComparison(
+  course: CourseAnalysis,
+): FinalComparisonEntry[] {
+  const first = summarize(
+    (course.partial1?.students ?? [])
+      .filter((student) => !student.in_progress)
+      .map((student) => student.np),
+  );
+  const second = summarize(
+    (course.partial2?.students ?? [])
+      .filter((student) => !student.in_progress)
+      .map((student) => student.np),
+  );
+  const final = summarize(
+    course.students
+      .map((student) => student.final_grade)
+      .filter((value): value is number => value !== null),
+  );
+
+  return [
+    { name: partialLabel(1), partial: 1, ...first },
+    { name: partialLabel(2), partial: 2, ...second },
+    { name: 'Final', partial: 'final', ...final },
+  ];
+}
 
 export function bucketize(
   values: number[],
@@ -56,33 +92,10 @@ export function bucketize(
     { label: '90-100', min: 90, max: 100.0001 },
   ];
 
-  const percentages = values.map((value) => (max > 0 ? (value / max) * 100 : 0));
+  const normalized = values.map((value) => (max > 0 ? (value / max) * 100 : 0));
   return ranges.map((range) => ({
     label: range.label,
-    count: percentages.filter((value) => value >= range.min && value < range.max).length,
+    count: normalized.filter((value) => value >= range.min && value < range.max).length,
     range: range.label,
   }));
-}
-
-export function countAcademicRisks(
-  students: StudentPartialSummary[],
-  courseByCarnet: Map<string, CourseStudentSummary>,
-  ordinal: 1 | 2,
-): Record<AcademicRisk, number> {
-  const counts: Record<AcademicRisk, number> = {
-    on_track: 0,
-    attention: 0,
-    at_risk: 0,
-    high_risk: 0,
-    no_data: 0,
-  };
-  students.forEach((student) => {
-    const courseStudent = courseByCarnet.get(student.carnet);
-    const risk =
-      ordinal === 2 && courseStudent?.final_grade !== null
-        ? (courseStudent?.risk ?? student.risk)
-        : student.risk;
-    counts[risk] += 1;
-  });
-  return counts;
 }

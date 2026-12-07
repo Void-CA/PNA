@@ -32,7 +32,7 @@ export function StudentsPanel({
       : partial === 1 && course.partial1
         ? 'np1'
         : 'name';
-  const filters = useStudentsPanelFilters(defaultSortKey);
+  const filters = useStudentsPanelFilters(defaultSortKey, partial);
   const {
     filtered,
     showNeeded,
@@ -47,10 +47,8 @@ export function StudentsPanel({
         search={filters.search}
         onSearchChange={filters.setSearch}
         statusMode={availability.statusMode}
-        riskFilter={filters.riskFilter}
         projectionFilter={filters.projectionFilter}
         attendanceFilter={filters.attendanceFilter}
-        onRiskChange={(value) => filters.updateParams({ risk: value })}
         onProjectionChange={(value) =>
           filters.updateParams({ projection: value })
         }

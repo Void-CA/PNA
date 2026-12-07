@@ -75,6 +75,7 @@ export function ClassDataProvider({ children }: { children: ReactNode }) {
           imports: [],
           course: quick.course,
           analytics: { partial1: null, partial2: null, projection: null },
+          dataset: null,
           inconsistencies: [],
           pinned: false,
           archived: false,

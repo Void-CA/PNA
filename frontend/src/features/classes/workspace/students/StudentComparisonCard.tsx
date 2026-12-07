@@ -10,7 +10,6 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { fmtScore } from '@/shared/lib/format';
-import { formatDelta } from '@/shared/lib/metrics';
 import type {
   ComparisonCell,
   ComparisonTone,
@@ -46,31 +45,26 @@ function courseContext(view: StudentPartialView): string {
   return `${status} · ${appliedSummary(view)}`;
 }
 
-function percentileLabel(view: StudentPartialView): string {
-  const value = view.student?.percentile;
-  return value === null || value === undefined
-    ? '—'
-    : `P${Math.round(value)}`;
+function positionLabel(view: StudentPartialView): string {
+  const top = view.student?.top ?? null;
+  const percentile = view.student?.percentile ?? null;
+  const parts = [
+    top === null ? null : `Top ${top}`,
+    percentile === null ? null : `P${Math.round(percentile)}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : '—';
 }
 
 export function StudentComparisonCard({ data }: { data: StudentPageData }) {
   const finalValue =
     data.student.final_grade === null
       ? '—'
-      : `${fmtScore(data.student.final_grade)} (${
-          data.student.final_source === 'official' ? 'oficial' : 'calculada'
-        }${data.student.final_is_definitive ? '' : ', provisional'})`;
-  const deltaClass =
-    data.delta === null
-      ? 'text-slate-800'
-      : data.delta > 0
-        ? 'text-emerald-700'
-        : data.delta < 0
-          ? 'text-rose-700'
-          : 'text-slate-800';
+      : fmtScore(data.student.final_grade);
   const hasAttendance =
     data.partial1.attendance !== null || data.partial2.attendance !== null;
-  const hasPercentile =
+  const hasPosition =
+    (data.partial1.student?.top ?? null) !== null ||
+    (data.partial2.student?.top ?? null) !== null ||
     (data.partial1.student?.percentile ?? null) !== null ||
     (data.partial2.student?.percentile ?? null) !== null;
   const rows = hasAttendance
@@ -148,33 +142,33 @@ export function StudentComparisonCard({ data }: { data: StudentPageData }) {
           </p>
         )}
 
-        {hasPercentile && (
+        {hasPosition && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 px-[var(--card-pad)] py-2 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-slate-500">
               <Users size={12} aria-hidden /> Contexto del grupo
             </span>
             <span>
-              Percentil del parcial: P1 {percentileLabel(data.partial1)} · P2{' '}
-              {percentileLabel(data.partial2)}
+              Posición en el grupo: P1 {positionLabel(data.partial1)} · P2{' '}
+              {positionLabel(data.partial2)}
             </span>
           </div>
         )}
 
         <div className="border-t border-slate-100 px-[var(--card-pad)] py-3">
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <FooterMetric label="Nota final" value={finalValue} />
-            <FooterMetric
-              label="Δ parciales"
-              value={formatDelta(data.delta)}
-              className={deltaClass}
-            />
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Nota final
+            </div>
+            <div className="font-mono text-sm font-bold text-slate-800">
+              {finalValue}
+            </div>
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
             Entregas registradas = evaluaciones aplicadas con un registro del
             estudiante. Pendientes = evaluaciones aplicadas sin registro. El
-            estado del curso y el percentil son contexto; «Sin planilla»
-            significa que el parcial no tiene asistencia importada. Un guion
-            significa que todavía no hay datos.
+            estado del curso y la posición en el grupo son contexto; «Sin
+            planilla» significa que el parcial no tiene asistencia importada.
+            Un guion significa que todavía no hay datos.
           </p>
         </div>
       </CardContent>
@@ -204,25 +198,4 @@ function ComparisonChange({ cell }: { cell: ComparisonCell | null }) {
     return <span className="text-xs text-slate-300">—</span>;
   }
   return <ComparisonCellView cell={cell} />;
-}
-
-function FooterMetric({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: string;
-  className?: string;
-}) {
-  return (
-    <div>
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        {label}
-      </div>
-      <div className={`font-mono text-sm font-bold ${className ?? 'text-slate-800'}`}>
-        {value}
-      </div>
-    </div>
-  );
 }

@@ -11,8 +11,6 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import {
-  academicRiskLabel,
-  academicRiskText,
   attendanceRightShortLabel,
   attendanceRightText,
   courseOutcomeLabel,
@@ -27,7 +25,7 @@ export function AttentionList({
   items,
   emptyText,
   emptyAction,
-  academicMode = 'risk',
+  academicMode = 'outcome',
   showAcademic = true,
   showAttendance = true,
   onOpen,
@@ -37,7 +35,7 @@ export function AttentionList({
   items: AttentionItem[];
   emptyText: string;
   emptyAction?: ReactNode;
-  academicMode?: 'risk' | 'projection' | 'outcome';
+  academicMode?: 'projection' | 'outcome' | 'none';
   showAcademic?: boolean;
   showAttendance?: boolean;
   onOpen: (carnet: string) => void;
@@ -65,9 +63,7 @@ export function AttentionList({
                   <TableHead>
                     {academicMode === 'projection'
                       ? 'Proyección'
-                      : academicMode === 'outcome'
-                        ? 'Resultado'
-                        : 'Rendimiento'}
+                      : 'Resultado'}
                   </TableHead>
                 )}
                 {showAttendance && <TableHead>Asistencia</TableHead>}
@@ -111,7 +107,7 @@ export function AttentionList({
                               {student.projectionLabel ?? 'Sin datos'}
                             </span>
                           )
-                        ) : academicMode === 'outcome' ? (
+                        ) : (
                           <span
                             className={`text-xs font-bold ${
                               student.outcome === 'approved'
@@ -124,15 +120,6 @@ export function AttentionList({
                             {student.outcome
                               ? courseOutcomeLabel(student.outcome)
                               : 'Sin datos'}
-                          </span>
-                        ) : (
-                          <span
-                            title={academicRiskTitle(student)}
-                            className={`text-xs font-bold ${academicRiskText(
-                              student.academicRisk,
-                            )}`}
-                          >
-                            {academicRiskLabel(student.academicRisk)}
                           </span>
                         )}
                         <span className="text-xs text-slate-500">
@@ -171,11 +158,4 @@ export function AttentionList({
       </CardContent>
     </Card>
   );
-}
-
-function academicRiskTitle(student: AttentionItem): string | undefined {
-  if (student.academicRisk === 'no_data') return undefined;
-  return student.academicRiskBasis === 'final'
-    ? 'Rendimiento calculado con la nota final'
-    : 'Rendimiento calculado con los puntos evaluados del parcial';
 }

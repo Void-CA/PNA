@@ -5,10 +5,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table';
-import { partialLabel } from '@/features/classes/lib/format';
 import type { PartialSelection } from '../../contracts/selection';
 import {
   ariaSortFor,
+  resolveNpColumns,
+  topColumnLabel,
   type SortKey,
   type StudentRow,
   type StudentSort,
@@ -38,10 +39,19 @@ export function StudentsTable({
   onSort: (key: SortKey) => void;
   onSelect: (carnet: string) => void;
 }) {
-  const showNp1 = !compact && availability.np1;
-  const showNp2 = !compact && availability.np2;
+  const { np1: showNp1, np2: showNp2 } = resolveNpColumns(
+    partial,
+    compact,
+    availability,
+  );
+  const showLostPoints =
+    !compact && partial !== 'final' && availability.lostPoints;
+  const showPerformance =
+    !compact && partial !== 'final' && availability.performance;
   const activeDirection = (key: SortKey) =>
     sort.key === key ? sort.direction : undefined;
+  const nota1Label = partial === 'final' ? 'Nota P1' : 'Nota';
+  const nota2Label = partial === 'final' ? 'Nota P2' : 'Nota';
 
   return (
     <>
@@ -63,7 +73,7 @@ export function StudentsTable({
                   aria-sort={ariaSortFor(sort, 'np1')}
                 >
                   <SortButton
-                    label={partialLabel(1)}
+                    label={nota1Label}
                     direction={activeDirection('np1')}
                     onClick={() => onSort('np1')}
                     center
@@ -76,9 +86,48 @@ export function StudentsTable({
                   aria-sort={ariaSortFor(sort, 'np2')}
                 >
                   <SortButton
-                    label={partialLabel(2)}
+                    label={nota2Label}
                     direction={activeDirection('np2')}
                     onClick={() => onSort('np2')}
+                    center
+                  />
+                </TableHead>
+              )}
+              {showLostPoints && (
+                <TableHead
+                  className="min-w-[110px] text-center"
+                  aria-sort={ariaSortFor(sort, 'lost')}
+                >
+                  <SortButton
+                    label="Pts perdidos"
+                    direction={activeDirection('lost')}
+                    onClick={() => onSort('lost')}
+                    center
+                  />
+                </TableHead>
+              )}
+              {showPerformance && (
+                <TableHead
+                  className="min-w-[130px] text-center"
+                  aria-sort={ariaSortFor(sort, 'level')}
+                >
+                  <SortButton
+                    label="Rendimiento"
+                    direction={activeDirection('level')}
+                    onClick={() => onSort('level')}
+                    center
+                  />
+                </TableHead>
+              )}
+              {availability.top && (
+                <TableHead
+                  className="text-center"
+                  aria-sort={ariaSortFor(sort, 'top')}
+                >
+                  <SortButton
+                    label={topColumnLabel(partial)}
+                    direction={activeDirection('top')}
+                    onClick={() => onSort('top')}
                     center
                   />
                 </TableHead>
@@ -111,16 +160,6 @@ export function StudentsTable({
                   />
                 </TableHead>
               )}
-              {availability.risk && (
-                <TableHead className="text-center" aria-sort={ariaSortFor(sort, 'risk')}>
-                  <SortButton
-                    label={availability.riskLabel}
-                    direction={activeDirection('risk')}
-                    onClick={() => onSort('risk')}
-                    center
-                  />
-                </TableHead>
-              )}
               {availability.attendance && (
                 <TableHead
                   className="min-w-[132px] text-center"
@@ -141,13 +180,15 @@ export function StudentsTable({
               <StudentRowView
                 key={student.carnet}
                 student={student}
+                showTop={availability.top}
                 showNp1={showNp1}
                 showNp2={showNp2}
+                showLostPoints={showLostPoints}
+                showPerformance={showPerformance}
                 showFinal={availability.final}
                 showNeeded={showNeeded}
                 showRemainingDenominator={commonRemaining === null}
                 showProjection={availability.projection}
-                showRisk={availability.risk}
                 showAttendance={availability.attendance}
                 finalView={partial === 'final'}
                 onClick={() => onSelect(student.carnet)}

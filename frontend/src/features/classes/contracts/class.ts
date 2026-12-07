@@ -1,4 +1,5 @@
 import type { ClassAnalytics, PartialStatus } from './analytics';
+import type { AnalysisDataset } from './analysisDataset';
 import type { CourseAnalysis } from './course';
 import type { ClassMetadata } from './metadata';
 
@@ -40,6 +41,7 @@ export interface ClassDetail {
   imports: ImportInfo[];
   course: CourseAnalysis;
   analytics: ClassAnalytics;
+  dataset: AnalysisDataset | null;
   inconsistencies: ClassInconsistency[];
   pinned: boolean;
   archived: boolean;

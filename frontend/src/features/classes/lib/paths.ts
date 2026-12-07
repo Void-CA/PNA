@@ -7,7 +7,6 @@ export interface ClassLinkParams {
 }
 
 export interface StudentsLinkParams extends ClassLinkParams {
-  risk?: string;
   projection?: string;
   attendance?: string;
   sort?: string;

@@ -36,11 +36,12 @@ function courseStudent(
     np2: null,
     final_grade: null,
     final_is_definitive: false,
+    final_top: null,
+    final_percentile: null,
     passed: null,
     points_needed_in_p2: null,
     mathematically_possible: null,
     outcome: 'InProgress',
-    risk: 'no_data',
     attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
@@ -66,10 +67,10 @@ function partialStudent(
     declared_total: 100,
     grades: [],
     lost_points: null,
-    performance_pct: null,
+    level: 'no_data',
     percentile: null,
+    top: null,
     in_progress: true,
-    risk: 'no_data',
     official_final: null,
     points_needed_in_p2: 0,
     mathematically_possible: true,
@@ -88,7 +89,6 @@ function somePartial(): PartialAnalysis {
       declared_total: 100,
       evaluated_total: 100,
       overall_average: null,
-      overall_performance: null,
       overall_std_dev: null,
       in_progress_count: 0,
     },
@@ -148,8 +148,6 @@ function view(
     analytics: null,
     consistency: null,
     stats: { applied: 0, total: 0, recorded: 0, pending: 0, best: null, worst: null },
-    risk: 'no_data',
-    riskBasis: null,
     right: 'no_data',
     status: 'unknown',
     expectedTotal: 100,
@@ -159,6 +157,8 @@ function view(
     studentInAttendance: false,
     hasAppliedEvaluations: false,
     hasStudentScores: false,
+    rankedCount: 0,
+    topTies: null,
     ...patch,
   };
 }
@@ -202,6 +202,7 @@ function build(
     projection: null,
     evaluationStats: { best: null, worst: null, missing: 0 },
     rank: null,
+    rankTies: null,
     finalsCount: 0,
     percentile: null,
     ...overrides,
@@ -404,7 +405,7 @@ describe('buildStudentInsightFeed', () => {
       percentile: 75,
     });
     expect(definitive.find((insight) => insight.id === 'rank')?.title).toBe(
-      'Puesto 5 de 20',
+      'Top 5 de 20',
     );
 
     const provisional = build({

@@ -43,11 +43,12 @@ function courseStudent(
     np2: null,
     final_grade: null,
     final_is_definitive: false,
+    final_top: null,
+    final_percentile: null,
     passed: null,
     points_needed_in_p2: null,
     mathematically_possible: null,
     outcome: 'InProgress',
-    risk: 'no_data',
     attendance_right: 'no_data',
     official_final: null,
     computed_final: null,
@@ -73,10 +74,10 @@ function partialStudent(
     declared_total: 100,
     grades: [],
     lost_points: null,
-    performance_pct: null,
+    level: 'no_data',
     percentile: null,
+    top: null,
     in_progress: false,
-    risk: 'no_data',
     official_final: null,
     points_needed_in_p2: 0,
     mathematically_possible: true,
@@ -120,7 +121,6 @@ function partial(
       declared_total: 100,
       evaluated_total: 100,
       overall_average: 70,
-      overall_performance: 70,
       overall_std_dev: null,
       in_progress_count: 0,
     },
@@ -222,6 +222,7 @@ function classDetail(
     imports: [],
     course: current,
     analytics: { partial1: null, partial2: null, projection: null },
+    dataset: null,
     inconsistencies: [],
     pinned: false,
     archived: false,
@@ -302,16 +303,10 @@ describe('collectPartialStats', () => {
 });
 
 describe('buildPartialView', () => {
-  it('combines grades, attendance, risk and exam right for a partial', () => {
+  it('combines grades, attendance and exam right for a partial', () => {
     const student = courseStudent({ np1: 72 });
     const current = course({
-      partial1: partial([
-        partialStudent({
-          np: 72,
-          performance_pct: 72,
-          risk: 'on_track',
-        }),
-      ]),
+      partial1: partial([partialStudent({ np: 72 })]),
       attendance1: attendance([attendanceStudent({ pct: 90 })]),
       students: [student],
     });
@@ -322,30 +317,9 @@ describe('buildPartialView', () => {
     expect(view.hasAttendance).toBe(true);
     expect(view.studentInGrades).toBe(true);
     expect(view.studentInAttendance).toBe(true);
-    expect(view.risk).toBe('on_track');
     expect(view.right).toBe('preserved');
     expect(view.status).toBe('unknown');
     expect(view.stats.applied).toBe(0);
-  });
-
-  it('uses the final grade to classify risk in the second partial', () => {
-    const student = courseStudent({
-      np1: 80,
-      np2: 60,
-      final_grade: 70,
-      final_is_definitive: true,
-      risk: 'on_track',
-    });
-    const current = course({
-      partial1: partial([partialStudent({ np: 80 })]),
-      partial2: partial([partialStudent({ np: 60 })]),
-      students: [student],
-    });
-
-    const view = buildPartialView(current, null, CARNET, 2);
-
-    expect(view.risk).toBe('on_track');
-    expect(view.riskBasis).toBe('final');
   });
 
   it('exposes the stored partial status when the class detail is available', () => {
@@ -377,6 +351,27 @@ describe('buildPartialView', () => {
     expect(view.student).toBeNull();
     expect(view.hasGrades).toBe(false);
     expect(view.studentInGrades).toBe(false);
+  });
+
+  it('counts ranked students and top ties', () => {
+    const current = course({
+      partial1: partial([
+        partialStudent({ carnet: CARNET, np: 100, top: 1 }),
+        partialStudent({ carnet: 'other-1', np: 100, top: 1 }),
+        partialStudent({ carnet: 'other-2', np: 97, top: 2 }),
+        partialStudent({
+          carnet: 'other-3',
+          np: 0,
+          top: null,
+          in_progress: true,
+        }),
+      ]),
+    });
+
+    const view = buildPartialView(current, null, CARNET, 1);
+
+    expect(view.rankedCount).toBe(3);
+    expect(view.topTies).toBe(2);
   });
 
   it('distinguishes an applied evaluation from a real student score', () => {
@@ -411,7 +406,6 @@ describe('buildPartialComparison', () => {
         [
           partialStudent({
             np: 72,
-            performance_pct: 72,
             percentile: 70,
             grades: [{ status: 'numeric', value: 72 }],
           }),
@@ -422,7 +416,6 @@ describe('buildPartialComparison', () => {
         [
           partialStudent({
             np: 64,
-            performance_pct: 64,
             percentile: 40,
             grades: [{ status: 'numeric', value: 64 }],
           }),
@@ -455,7 +448,6 @@ describe('buildPartialComparison', () => {
       'np',
       'recorded',
       'pending',
-      'risk',
       'attendance',
       'right',
     ]);

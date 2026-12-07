@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { percentileOf } from '@/shared/lib/metrics';
+import { sameScore } from '@/shared/lib/metrics';
 import type { StudentProjection } from '@/features/classes/contracts/analytics';
 import type { ClassDetail } from '@/features/classes/contracts/class';
 import type {
@@ -28,10 +28,9 @@ export interface StudentPageData {
   progress2: StudentProgressPoint[];
   evaluationStats: ReturnType<typeof collectEvaluationStats>;
   insightFeed: StudentInsight[];
-  finals: number[];
   rank: number | null;
   percentile: number | null;
-  delta: number | null;
+  rankTies: number | null;
   previous: CourseStudentSummary | null;
   next: CourseStudentSummary | null;
 }
@@ -57,28 +56,20 @@ export function useStudentPageData(
     const progress2 = buildProgress(course, carnet, 2);
     const evaluationStats = collectEvaluationStats(course, carnet);
 
-    const finals = course.students
-      .map((item) => item.final_grade)
-      .filter((value): value is number => value !== null);
-    const rank =
-      student.final_grade === null
+    const finalGrade = student.final_grade;
+    const finalsCount = course.students.filter(
+      (item) => item.final_grade !== null,
+    ).length;
+    const rank = student.final_top;
+    const percentile = student.final_percentile;
+    const rankTies =
+      finalGrade === null
         ? null
-        : [...course.students]
-            .filter((item) => item.final_grade !== null)
-            .sort((a, b) => (b.final_grade ?? 0) - (a.final_grade ?? 0))
-            .findIndex((item) => item.carnet === student.carnet) + 1;
-    const percentile =
-      student.final_grade === null
-        ? null
-        : percentileOf(finals, student.final_grade);
-    const delta =
-      partial1.hasStudentScores &&
-      partial2.hasStudentScores &&
-      partial1.student &&
-      partial2.student
-        ? partial2.student.np - partial1.student.np
-        : null;
-
+        : course.students.filter(
+            (item) =>
+              item.final_grade !== null &&
+              sameScore(item.final_grade, finalGrade),
+          ).length;
     const siblings = [...course.students].sort((a, b) =>
       a.name.localeCompare(b.name),
     );
@@ -104,13 +95,13 @@ export function useStudentPageData(
         projection,
         evaluationStats,
         rank,
-        finalsCount: finals.length,
+        rankTies,
+        finalsCount,
         percentile,
       }),
-      finals,
       rank,
       percentile,
-      delta,
+      rankTies,
       previous,
       next,
     };

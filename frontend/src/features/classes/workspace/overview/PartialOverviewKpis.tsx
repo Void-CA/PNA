@@ -1,20 +1,20 @@
 import {
   AlertTriangle,
   ClipboardCheck,
-  Gauge,
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
 
 import { StatCard } from '@/shared/components/StatCard';
-import { fmtNumber, fmtPercent, fmtScore } from '@/shared/lib/format';
+import { fmtNumber, fmtScore } from '@/shared/lib/format';
 import {
   evaluationsPath,
   studentsPath,
 } from '@/features/classes/lib/paths';
-import { ATTENDANCE_MIN_PCT, type AcademicRisk } from '@/features/classes/lib/risk';
+import { ATTENDANCE_MIN_PCT } from '@/features/classes/lib/risk';
 import type { AttendanceAnalysis } from '@/features/classes/contracts/attendance';
 import type { PartialAnalysis } from '@/features/classes/contracts/gradebook';
+import type { PartialOverviewStatusMode } from './usePartialOverviewData';
 import { PartialPointsCard } from './PartialPointsCard';
 
 export function PartialOverviewKpis({
@@ -22,15 +22,11 @@ export function PartialOverviewKpis({
   ordinal,
   analysis,
   attendance,
-  risks,
-  academicRiskCount,
-  knownRiskCount,
-  knownStatusCount,
-  riskBasis,
   statusMode,
   statusCount,
   statusLabel,
   statusSummary,
+  knownStatusCount,
   expectedTotal,
   observedTotal,
   pendingTotal,
@@ -41,62 +37,34 @@ export function PartialOverviewKpis({
   ordinal: 1 | 2;
   analysis: PartialAnalysis;
   attendance: AttendanceAnalysis | null;
-  risks: Record<AcademicRisk, number>;
-  academicRiskCount: number;
-  knownRiskCount: number;
-  knownStatusCount: number;
-  riskBasis: 'partial' | 'final' | 'mixed';
-  statusMode: 'risk' | 'projection';
+  statusMode: PartialOverviewStatusMode;
   statusCount: number;
   statusLabel: string;
   statusSummary: string;
+  knownStatusCount: number;
   expectedTotal: number;
   observedTotal: number;
   pendingTotal: number | null;
   attendanceRiskCount: number;
   applied: number;
 }) {
-  const hasKnownRisk = knownRiskCount > 0;
-  const showStatus =
-    statusMode === 'projection' ? knownStatusCount > 0 : hasKnownRisk;
-  const statusValue =
-    statusMode === 'projection' ? statusCount : academicRiskCount;
   const totalEvaluations = analysis.evaluations.length;
   const pendingEvaluations = Math.max(totalEvaluations - applied, 0);
-  const riskLabel =
-    ordinal === 1
-      ? 'Rendimiento'
-      : riskBasis === 'partial'
-        ? 'Rendimiento · 2.º parcial'
-        : riskBasis === 'mixed'
-          ? 'Rendimiento acumulado o del parcial'
-          : 'Rendimiento';
-  const projectionTone =
+  const showStatus = statusMode !== 'none' && knownStatusCount > 0;
+  const statusTone =
     statusMode === 'projection'
       ? statusCount > 0
         ? 'amber'
         : 'emerald'
-      : !hasKnownRisk
-        ? 'slate'
-        : academicRiskCount > 0
-          ? 'amber'
-          : 'emerald';
+      : statusCount > 0
+        ? 'rose'
+        : 'emerald';
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
       <PartialPointsCard
         observedTotal={observedTotal}
         expectedTotal={expectedTotal}
-      />
-      <StatCard
-        icon={Gauge}
-        label="Rendimiento del parcial"
-        value={fmtPercent(analysis.class.overall_performance, 0)}
-        hint={`${fmtScore(analysis.class.evaluated_total)} de ${fmtScore(
-          expectedTotal,
-        )} pts evaluados`}
-        tone="blue"
-        to={studentsPath(classId, { partial: ordinal })}
       />
       <StatCard
         icon={TrendingUp}
@@ -110,33 +78,26 @@ export function PartialOverviewKpis({
         tone="indigo"
         to={evaluationsPath(classId, { partial: ordinal })}
       />
-      <StatCard
-        icon={AlertTriangle}
-        label={statusMode === 'projection' ? statusLabel : riskLabel}
-        value={showStatus ? String(statusValue) : '—'}
-        hint={
-          showStatus
-            ? statusMode === 'projection'
+      {statusMode !== 'none' && (
+        <StatCard
+          icon={AlertTriangle}
+          label={statusLabel}
+          value={showStatus ? String(statusCount) : '—'}
+          hint={
+            showStatus
               ? statusSummary
-              : `${risks.attention} atención · ${
-                  risks.at_risk + risks.high_risk
-                } con rendimiento bajo${
-                  risks.no_data > 0 ? ` · ${risks.no_data} sin datos` : ''
-                }`
-            : 'sin datos suficientes para clasificar'
-        }
-        tone={projectionTone}
-        to={
-          showStatus
-            ? studentsPath(
-                classId,
-                statusMode === 'projection'
-                  ? { partial: ordinal, projection: 'risk' }
-                  : { partial: ordinal, risk: 'risk' },
-              )
-            : undefined
-        }
-      />
+              : 'sin datos suficientes para clasificar'
+          }
+          tone={statusTone}
+          to={
+            showStatus
+              ? statusMode === 'projection'
+                ? studentsPath(classId, { partial: ordinal, projection: 'risk' })
+                : studentsPath(classId, { partial: 'final', range: 'fail' })
+              : undefined
+          }
+        />
+      )}
       <StatCard
         icon={ShieldAlert}
         label="Sin derecho a examen"
