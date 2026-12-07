@@ -1,8 +1,24 @@
-import { Database, HardDrive, Loader2, RefreshCw, Save, Users } from 'lucide-react';
+import {
+  Database,
+  DatabaseBackup,
+  HardDrive,
+  Info,
+  Loader2,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 
-import { Alert } from '@/shared/ui/alert';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/ui/card';
 import type { AppInfo } from './contracts';
 import { MiniStat } from './SettingsUi';
 
@@ -21,15 +37,23 @@ export function BackupCard({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Datos y respaldo</CardTitle>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <DatabaseBackup size={16} />
+          </span>
+          Datos y respaldo
+          <Badge variant="success" className="ml-auto gap-1">
+            <ShieldCheck size={11} />
+            Solo local
+          </Badge>
+        </CardTitle>
+        <CardDescription className="pl-10 text-xs">
+          Tu base vive en este equipo. Crea copias para moverla o conservarla.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-slate-600">
-          Tus clases se guardan en este equipo. Crea una copia para moverla a otro
-          equipo o conservarla por seguridad.
-        </p>
 
+      <CardContent className="space-y-4">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <Loader2 size={15} className="animate-spin" /> Leyendo información...
@@ -73,10 +97,14 @@ export function BackupCard({
           </Button>
         </div>
 
-        <Alert tone="info">
-          Los archivos originales se conservan junto a tus datos. Nada se envía a
-          internet.
-        </Alert>
+        <div className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+          <Info size={14} className="mt-0.5 shrink-0 text-slate-400" />
+          <span>
+            Los archivos originales se conservan junto a tus datos. La
+            restauración se aplica al reiniciar y guarda un respaldo de la base
+            actual.
+          </span>
+        </div>
       </CardContent>
     </Card>
   );
