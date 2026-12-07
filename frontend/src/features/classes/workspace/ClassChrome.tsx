@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -52,6 +52,16 @@ export function ClassChrome() {
     );
   }
 
+  const base = `/classes/${classId}`;
+  const partialOnlyView =
+    location.pathname === `${base}/evaluations` ||
+    location.pathname.startsWith(`${base}/evaluations/`) ||
+    location.pathname === `${base}/attendance`;
+
+  if (selectedPartial === 'final' && partialOnlyView) {
+    return <Navigate to={{ pathname: base, search: location.search }} replace />;
+  }
+
   return (
     <div>
       <ClassChromeHeader
@@ -73,13 +83,16 @@ export function ClassChrome() {
 
       <PartialSwitcher
         course={course}
-        partials={detail?.partials ?? []}
         selected={selectedPartial}
         inconsistencies={detail?.inconsistencies ?? []}
         onChange={setSelectedPartial}
       />
 
-      <ClassTabs base={`/classes/${classId}`} search={location.search} />
+      <ClassTabs
+        base={base}
+        search={location.search}
+        selectedPartial={selectedPartial}
+      />
 
       <Outlet />
 

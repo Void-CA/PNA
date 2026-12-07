@@ -1,24 +1,22 @@
 import { fmtNumber } from '@/shared/lib/format';
 import { partialLabel } from '@/features/classes/lib/format';
 import { useClassData } from '@/features/classes/workspace/ClassDataContext';
-import type { ClassInconsistency, PartialInfo } from '../contracts/class';
+import type { ClassInconsistency } from '../contracts/class';
 import type { PartialSelection } from '../contracts/selection';
 
 export function PartialSwitcher({
   course,
-  partials,
   selected,
   inconsistencies,
   onChange,
 }: {
   course: NonNullable<ReturnType<typeof useClassData>['course']>;
-  partials: PartialInfo[];
   selected: PartialSelection;
   inconsistencies: ClassInconsistency[];
   onChange: (value: PartialSelection) => void;
 }) {
   const items: {
-    value: 1 | 2;
+    value: PartialSelection;
     label: string;
     valueLabel: string;
     disabled: boolean;
@@ -35,6 +33,12 @@ export function PartialSwitcher({
       valueLabel: fmtNumber(course.partial2?.class.overall_average, 1),
       disabled: !course.partial2 && !course.attendance2,
     },
+    {
+      value: 'final',
+      label: 'Final',
+      valueLabel: fmtNumber(course.class.average_final, 1),
+      disabled: false,
+    },
   ];
 
   return (
@@ -43,7 +47,7 @@ export function PartialSwitcher({
         <div
           className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
           role="group"
-          aria-label="Parcial"
+          aria-label="Parcial o final"
         >
           {items.map((item) => (
             <button
@@ -68,33 +72,15 @@ export function PartialSwitcher({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          {selected === 'final' && (
-            <span>
-              {course.class.finals_are_definitive
-                ? 'Resultado final · promedio de los dos parciales'
-                : course.class.average_final !== null
-                  ? 'Resultado provisional · promedio acumulado'
-                  : 'Resultado provisional · falta un parcial'}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() =>
-              onChange(
-                selected === 'final'
-                  ? partials.find((partial) => partial.ordinal === 2)
-                      ?.status === 'open'
-                    ? 2
-                    : 1
-                  : 'final',
-              )
-            }
-            className="font-semibold text-indigo-700 transition-colors hover:text-indigo-900"
-          >
-            {selected === 'final' ? 'Volver a parciales' : 'Ver resumen final'}
-          </button>
-        </div>
+        {selected === 'final' && (
+          <div className="text-xs text-slate-500">
+            {course.class.finals_are_definitive
+              ? 'Resultado final · promedio de los dos parciales'
+              : course.class.average_final !== null
+                ? 'Resultado provisional · promedio acumulado'
+                : 'Resultado provisional · falta un parcial'}
+          </div>
+        )}
       </div>
 
       {inconsistencies.map((item) => (

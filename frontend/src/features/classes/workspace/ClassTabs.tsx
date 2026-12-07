@@ -8,6 +8,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 
+import type { PartialSelection } from '../contracts/selection';
+
 const TABS = [
   { path: '', label: 'Resumen', icon: BookOpen, end: true },
   { path: 'students', label: 'Estudiantes', icon: UsersRound },
@@ -17,10 +19,25 @@ const TABS = [
   { path: 'imports', label: 'Importaciones', icon: FolderOpen },
 ];
 
-export function ClassTabs({ base, search }: { base: string; search: string }) {
+const PARTIAL_ONLY_TABS = new Set(['evaluations', 'attendance']);
+
+export function ClassTabs({
+  base,
+  search,
+  selectedPartial,
+}: {
+  base: string;
+  search: string;
+  selectedPartial: PartialSelection;
+}) {
+  const tabs =
+    selectedPartial === 'final'
+      ? TABS.filter((tab) => !PARTIAL_ONLY_TABS.has(tab.path))
+      : TABS;
+
   return (
     <nav className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-slate-200">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <NavLink
           key={tab.path}
           to={{ pathname: tab.path ? `${base}/${tab.path}` : base, search }}
