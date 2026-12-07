@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 
 use pna_lib::domain::{
-    AggregateColumn, AggregateKind, AttendanceAnalysis, ClassMetadata, ConsistencyBand,
-    CourseAnalysis, DataStatus, EngineError, EvaluationColumn, EvaluationKind, EvaluationRole,
-    ExamSource, GradeRecord, GradeValue, MaxScoreSource, MetricNote, PartialEvaluationAnalytics,
-    PartialStatus, Gradebook, ProjectionPhase, ProjectionStatus, SheetKind, Validity, WeightBasis,
-    build_p1_projection, build_projection, detect_and_parse, parse_attendance, parse_gradebook,
+    AggregateColumn, AggregateKind, AttendanceAnalysis, ClassAnalytics, ClassMetadata,
+    ConsistencyBand, CourseAnalysis, DataStatus, EngineError, EvaluationColumn, EvaluationKind,
+    EvaluationRole, ExamSource, GradeRecord, GradeValue, MaxScoreSource, MetricNote,
+    PartialEvaluationAnalytics, PartialStatus, Gradebook, ProjectionPhase, ProjectionStatus,
+    SheetKind, Validity, WeightBasis, build_analysis_dataset, build_p1_projection, build_projection,
+    detect_and_parse, parse_attendance, parse_gradebook,
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -954,4 +955,92 @@ fn projection_uses_100_points_and_reports_remaining_points() {
     assert_eq!(threshold.final_grade, Some(70.0));
     assert_eq!(threshold.passed, Some(true));
     assert!((threshold.rate.unwrap() - 22.0 / 55.0).abs() < 1e-9);
+}
+
+#[test]
+fn analysis_dataset_serializes_normalized_scores_and_profiles() {
+    let p1 = parse_gradebook(&fixture("grades_p1_estructuras.xls")).unwrap();
+    let p2 = parse_gradebook(&fixture("grades_p2_estructuras.xls")).unwrap();
+    let course = CourseAnalysis::build(Some(&p1), Some(&p2), None, None);
+
+    let partial1 =
+        PartialEvaluationAnalytics::build(&p1, PartialStatus::Closed, Some(100.0));
+    let partial2 = PartialEvaluationAnalytics::build(&p2, PartialStatus::Open, Some(100.0));
+    let projection = build_projection(&course, Some(&partial1), &partial2);
+    let analytics = ClassAnalytics {
+        partial1: Some(partial1),
+        partial2: Some(partial2),
+        projection,
+    };
+
+    let dataset = build_analysis_dataset(&course, &analytics, Some(&p1), Some(&p2));
+
+    assert_eq!(dataset.students.len(), course.class.student_count);
+    assert_eq!(
+        dataset.evaluations.len(),
+        p1.evaluations.len() + p2.evaluations.len()
+    );
+    assert_eq!(
+        dataset.scores.len(),
+        p1.records.len() * p1.evaluations.len()
+            + p2.records.len() * p2.evaluations.len()
+    );
+    assert_eq!(dataset.profiles.len(), course.class.student_count);
+    assert_eq!(dataset.evidence.student_count, course.class.student_count);
+    assert!(dataset.projections.is_some());
+    assert_eq!(
+        dataset
+            .partials
+            .partial1
+            .as_ref()
+            .map(|partial| partial.status),
+        Some(PartialStatus::Closed)
+    );
+    assert_eq!(
+        dataset
+            .partials
+            .partial2
+            .as_ref()
+            .map(|partial| partial.status),
+        Some(PartialStatus::Open)
+    );
+
+    let profile_with_ordinary = dataset
+        .profiles
+        .iter()
+        .find(|profile| {
+            profile
+                .partial1
+                .as_ref()
+                .and_then(|partial| partial.ordinary_pct)
+                .is_some()
+        })
+        .expect("al menos un estudiante con evaluaciones ordinarias en P1");
+    assert!(profile_with_ordinary
+        .partial1
+        .as_ref()
+        .unwrap()
+        .ordinary_pct
+        .is_some());
+
+    let profile_with_context = dataset
+        .profiles
+        .iter()
+        .find(|profile| {
+            profile
+                .partial2
+                .as_ref()
+                .and_then(|partial| partial.context_gap)
+                .is_some()
+        })
+        .expect("al menos un estudiante con ordinario y examen en P2");
+    let partial = profile_with_context.partial2.as_ref().unwrap();
+    assert!(partial.ordinary_pct.is_some());
+    assert!(partial.exam_pct.is_some());
+    assert!(partial.context_gap.is_some());
+
+    let evidence = dataset.evidence.partial2.as_ref().unwrap();
+    assert_eq!(evidence.roster_size, p2.records.len());
+    assert!(evidence.profiles_with_ordinary > 0);
+    assert!(evidence.profiles_with_context_gap > 0);
 }

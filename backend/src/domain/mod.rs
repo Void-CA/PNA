@@ -14,13 +14,17 @@ pub use analysis::{
     worst_attendance_right,
 };
 pub use analytics::{
-    Alignment, ClassAnalytics, ClassProjection, Concentration, ConsistencyBand, DataStatus,
-    EvaluationAnalytics, EvaluationRole, ExamAnalytics, ExamSource, Interval, IntervalKind,
-    MetricNote, PartialEvaluationAnalytics, PartialStatus, ProjectionPhase, ProjectionScenario,
+    Alignment, AnalysisAttendance, AnalysisDataset, AnalysisDatasetEvidence, AnalysisEvaluation,
+    AnalysisEvaluationCoverage, AnalysisMaxSourceCount, AnalysisMissingCount, AnalysisMissingReason,
+    AnalysisPartialEvidence, AnalysisPartialInfo, AnalysisPartialProfile, AnalysisPartials,
+    AnalysisProfile, AnalysisRosterEvidence, AnalysisScore, AnalysisStudent, ClassAnalytics,
+    ClassProjection, Concentration, ConsistencyBand, DataStatus, EvaluationAnalytics,
+    EvaluationRole, ExamAnalytics, ExamSource, Interval, IntervalKind, MetricNote,
+    PartialEvaluationAnalytics, PartialStatus, ProjectionPhase, ProjectionScenario,
     ProjectionStatus, ScenarioKind, StudentConsistency, StudentProjection, Validity, WeightBasis,
-    build_p1_projection, build_projection,
+    build_analysis_dataset, build_p1_projection, build_projection,
 };
-pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceState, AttendanceSheet};
+pub use attendance::{AttendanceRecord, AttendanceSession, AttendanceSheet, AttendanceState};
 pub use carnet::{carnet_identity, carnet_segments, prefer_carnet};
 pub use error::EngineError;
 pub use grades::{

@@ -1071,6 +1071,20 @@ async fn older_file_requires_confirmation_and_keeps_previous_version() {
 
     let detail = load_course(&pool, class_group_id).await.unwrap();
     assert_eq!(detail.course.class.student_count, 31);
+    assert_eq!(detail.dataset.students.len(), 31);
+    assert_eq!(
+        detail.dataset.profiles.len(),
+        detail.course.students.len(),
+        "el dataset debe cubrir el roster del curso"
+    );
+    assert!(
+        !detail.dataset.evaluations.is_empty(),
+        "el dataset debe incluir las evaluaciones del parcial"
+    );
+    assert!(
+        !detail.dataset.scores.is_empty(),
+        "el dataset debe incluir la matriz normalizada"
+    );
     let active_versions: (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*), SUM(i.active) FROM imports i \
          JOIN partials pa ON pa.id = i.partial_id \

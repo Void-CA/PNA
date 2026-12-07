@@ -4,7 +4,7 @@ use crate::app::error::{AppError, AppResult};
 use crate::db::metadata::metadata_for_class_group;
 use crate::domain::{
     ClassAnalytics, CourseAnalysis, PartialEvaluationAnalytics, PartialStatus,
-    TOTAL_PARTIAL_POINTS, build_p1_projection, build_projection,
+    TOTAL_PARTIAL_POINTS, build_analysis_dataset, build_p1_projection, build_projection,
 };
 use crate::features::attendance::read::load_attendance;
 use crate::features::classes::dto::{ClassDetail, ClassInconsistency};
@@ -132,6 +132,13 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         projection,
     };
 
+    let dataset = build_analysis_dataset(
+        &course,
+        &analytics,
+        partial1.as_ref(),
+        partial2.as_ref(),
+    );
+
     Ok(ClassDetail {
         class_group_id,
         metadata,
@@ -139,6 +146,7 @@ pub async fn load_course(pool: &SqlitePool, class_group_id: i64) -> AppResult<Cl
         imports,
         course,
         analytics,
+        dataset,
         inconsistencies,
         pinned: lifecycle.try_get::<i64, _>("pinned")? != 0,
         archived: lifecycle
