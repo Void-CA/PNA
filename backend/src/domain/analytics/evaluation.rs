@@ -1,7 +1,6 @@
 use crate::domain::grades::model::{
     AggregateKind, EvaluationKind, GradeValue, MaxScoreSource, Gradebook,
 };
-use crate::domain::grades::rules::evaluation_likely_not_applied;
 
 use super::context::{EvaluationContext, EvaluationSeries, clamp_pct, supported_weight_bases};
 use super::model::{
@@ -27,6 +26,13 @@ const EPSILON: f64 = 1e-9;
 
 fn is_ordinary(series: &EvaluationSeries) -> bool {
     series.role == EvaluationRole::Instrument && series.kind == EvaluationKind::Ordinary
+}
+
+/// Una evaluación ordinaria solo es referencia si tiene datos utilizables.
+/// Las evaluaciones con todos los puntajes en 0 se tratan como no realizadas
+/// y no deben contaminar consistencia, alineación ni el compuesto ordinario.
+fn is_usable_ordinary(series: &EvaluationSeries) -> bool {
+    is_ordinary(series) && !series_all_zero(series)
 }
 
 fn is_exam(series: &EvaluationSeries) -> bool {
@@ -329,7 +335,7 @@ fn build_alignment(
     let ordinary_count = context
         .series
         .iter()
-        .filter(|candidate| is_ordinary(candidate))
+        .filter(|candidate| is_usable_ordinary(candidate))
         .count();
     let required_ordinary = if is_exam(series) {
         MIN_OTHER_EVALUATIONS
@@ -354,7 +360,7 @@ fn build_alignment(
         let mut available = 0usize;
 
         for (other_index, other) in context.series.iter().enumerate() {
-            if other_index == index || !is_ordinary(other) {
+            if other_index == index || !is_usable_ordinary(other) {
                 continue;
             }
             if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
@@ -539,17 +545,22 @@ fn build_consistency(
     context: &EvaluationContext,
     data_status: DataStatus,
 ) -> Vec<StudentConsistency> {
-    let ordinary_indices = context
+    let all_ordinary_indices = context
         .series
         .iter()
         .enumerate()
         .filter(|(_, series)| is_ordinary(series))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    let ordinary_count = ordinary_indices.len();
-    let has_all_zero = ordinary_indices
+    let has_all_zero = all_ordinary_indices
         .iter()
         .any(|index| series_all_zero(&context.series[*index]));
+    let ordinary_indices = all_ordinary_indices
+        .iter()
+        .copied()
+        .filter(|index| !series_all_zero(&context.series[*index]))
+        .collect::<Vec<_>>();
+    let ordinary_count = ordinary_indices.len();
 
     let mut students = gradebook
         .records
@@ -838,7 +849,7 @@ fn ordinary_composites(context: &EvaluationContext) -> Vec<Option<f64>> {
             let mut weighted_sum = 0.0;
             let mut available_weight = 0.0;
             for series in &context.series {
-                if !is_ordinary(series) {
+                if !is_usable_ordinary(series) {
                     continue;
                 }
                 if let Some(value) = series.pct.get(student).and_then(|value| *value) {
@@ -865,12 +876,7 @@ fn aggregate_scores(gradebook: &Gradebook, index: usize) -> Vec<f64> {
 }
 
 fn series_all_zero(series: &EvaluationSeries) -> bool {
-    let scores = series
-        .pct
-        .iter()
-        .filter_map(|value| *value)
-        .collect::<Vec<_>>();
-    evaluation_likely_not_applied(&scores, series.pct.len())
+    series.all_zero
 }
 
 fn percentile_rank(sorted: &[f64], value: f64) -> f64 {
@@ -1188,7 +1194,7 @@ fn leave_one_out_rho(
         .series
         .iter()
         .enumerate()
-        .filter(|(other_index, other)| *other_index != index && is_ordinary(other))
+        .filter(|(other_index, other)| *other_index != index && is_usable_ordinary(other))
         .map(|(other_index, _)| other_index)
         .collect::<Vec<_>>();
     if others.len() < 2 {
@@ -1261,7 +1267,7 @@ fn missingness_profile(
         let mut available_weight = 0.0;
         let mut available = 0usize;
         for (other_index, other) in context.series.iter().enumerate() {
-            if other_index == index || !is_ordinary(other) {
+            if other_index == index || !is_usable_ordinary(other) {
                 continue;
             }
             if let Some(other_value) = other.pct.get(student).and_then(|value| *value) {
@@ -1316,6 +1322,7 @@ mod tests {
     use super::*;
 
     fn series(position: usize, pct: Vec<Option<f64>>) -> EvaluationSeries {
+        let all_zero = !pct.is_empty() && pct.iter().all(|value| *value == Some(0.0));
         EvaluationSeries {
             position,
             name: format!("Evaluación {position}"),
@@ -1327,6 +1334,7 @@ mod tests {
             pct,
             heterogeneous_max: false,
             out_of_range: 0,
+            all_zero,
         }
     }
 

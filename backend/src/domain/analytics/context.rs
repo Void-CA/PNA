@@ -1,6 +1,7 @@
 use crate::domain::grades::model::{
     EvaluationColumn, EvaluationKind, GradeValue, MaxScoreSource, Gradebook,
 };
+use crate::domain::grades::rules::evaluation_likely_not_applied;
 use crate::domain::parsing::sheet::normalize_header;
 
 use super::model::{EvaluationRole, WeightBasis};
@@ -20,6 +21,10 @@ pub(crate) struct EvaluationSeries {
     pub pct: Vec<Option<f64>>,
     pub heterogeneous_max: bool,
     pub out_of_range: usize,
+    /// Todos los puntajes numéricos son 0. Se calcula con los valores crudos,
+    /// no con los porcentajes, para no perder la señal cuando el máximo es
+    /// desconocido.
+    pub all_zero: bool,
 }
 
 pub(crate) struct EvaluationContext {
@@ -138,6 +143,13 @@ fn build_series(
     let mut pct = Vec::with_capacity(roster);
     let mut heterogeneous_max = false;
     let mut out_of_range = 0;
+    let raw_scores = gradebook
+        .records
+        .iter()
+        .filter_map(|record| record.grades.get(position))
+        .filter_map(GradeValue::raw_score)
+        .collect::<Vec<_>>();
+    let all_zero = evaluation_likely_not_applied(&raw_scores, roster);
 
     for record in &gradebook.records {
         let grade = record.grades.get(position);
@@ -164,6 +176,7 @@ fn build_series(
         pct,
         heterogeneous_max,
         out_of_range,
+        all_zero,
     }
 }
 

@@ -154,7 +154,7 @@ pub struct Alignment {
     /// Rango de `rho` al excluir una evaluación de la referencia a la vez.
     pub loo_range: Option<Interval>,
     pub loo_sign_changes: bool,
-    /// Diferencia de rendimiento restante entre estudiantes sin y con nota en
+    /// Diferencia de puntaje restante entre estudiantes sin y con nota en
     /// esta evaluación. Solo se calcula si hay faltantes.
     pub missingness_gap: Option<f64>,
     pub missingness_flagged: bool,
