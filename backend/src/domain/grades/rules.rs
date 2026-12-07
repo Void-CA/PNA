@@ -46,7 +46,7 @@ pub struct PartialClosure {
 }
 
 /// Resultado académico definitivo del curso. No describe el avance de un
-/// parcial: para eso está la banda de rendimiento y la proyección.
+/// parcial: para eso están las notas del parcial y la proyección.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AcademicStatus {
     /// El curso ya está aprobado.

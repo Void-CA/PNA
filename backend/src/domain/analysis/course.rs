@@ -11,12 +11,9 @@ use crate::domain::parsing::metadata::ClassMetadata;
 
 use std::collections::HashMap;
 
-use super::attendance::AttendanceAnalysis;
+use super::attendance::{AttendanceAnalysis, AttendanceRight, worst_attendance_right};
 use super::partial::{PartialAnalysis, StudentPartialSummary};
-use super::risk::{
-    AcademicRisk, AttendanceRight, academic_risk_from_percent, worst_attendance_right,
-};
-use super::stats::mean;
+use super::stats::{compute_dense_tops, compute_percentiles, mean};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CourseStudentSummary {
@@ -29,14 +26,15 @@ pub struct CourseStudentSummary {
     /// `true` solo cuando ambos parciales están cerrados. Una nota final
     /// calculada con un parcial abierto es acumulada, no definitiva.
     pub final_is_definitive: bool,
+    /// Posición por nota final. Los empates comparten el mismo top.
+    pub final_top: Option<u32>,
+    /// Percentil de la nota final dentro del grupo. Los empates comparten valor.
+    pub final_percentile: Option<f64>,
     pub passed: Option<bool>,
     pub points_needed_in_p2: Option<f64>,
     pub mathematically_possible: Option<bool>,
     /// Resultado definitivo del curso. `InProgress` mientras falte la nota final.
     pub outcome: AcademicStatus,
-    /// Banda descriptiva de rendimiento de la nota final. No es el resultado
-    /// del curso ni una probabilidad de reprobar.
-    pub risk: AcademicRisk,
     pub attendance_right: AttendanceRight,
     pub official_final: Option<f64>,
     pub computed_final: Option<f64>,
@@ -169,7 +167,6 @@ impl CourseAnalysis {
             student.points_needed_in_p2 = student.np1.map(points_needed_in_p2);
             student.mathematically_possible = student.np1.map(mathematically_possible);
             student.outcome = course_status_for_result(&result);
-            student.risk = academic_risk_from_percent(student.final_grade);
             student.attendance_right = combined_attendance_right(
                 attendance_analysis1.as_ref(),
                 attendance_analysis2.as_ref(),
@@ -194,6 +191,18 @@ impl CourseAnalysis {
             .iter()
             .filter_map(|student| student.final_grade)
             .collect::<Vec<_>>();
+        let final_tops = compute_dense_tops(&finals);
+        let final_percentiles = compute_percentiles(&finals);
+        for ((student, top), percentile) in students
+            .iter_mut()
+            .filter(|student| student.final_grade.is_some())
+            .zip(final_tops)
+            .zip(final_percentiles)
+        {
+            student.final_top = Some(top);
+            student.final_percentile = percentile;
+        }
+
         let class = CourseClassSummary {
             student_count: students.len(),
             partial1_students: analysis1
@@ -392,11 +401,12 @@ fn upsert_course_student(
         np2: None,
         final_grade: None,
         final_is_definitive: false,
+        final_top: None,
+        final_percentile: None,
         passed: None,
         points_needed_in_p2: None,
         mathematically_possible: None,
         outcome: AcademicStatus::InProgress,
-        risk: AcademicRisk::NoData,
         attendance_right: AttendanceRight::NoData,
         official_final: None,
         computed_final: None,
@@ -462,5 +472,64 @@ fn combined_attendance(
         Some(present as f64 / recorded as f64 * 100.0)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::grades::model::{
+        EvaluationColumn, EvaluationKind, GradeValue, MaxScoreSource,
+    };
+
+    fn gradebook(scores: &[(&str, f64)]) -> Gradebook {
+        Gradebook {
+            metadata: ClassMetadata::default(),
+            evaluations: vec![EvaluationColumn {
+                name: "Práctica".to_string(),
+                index: 0,
+                kind: EvaluationKind::Ordinary,
+                max_score: Some(10.0),
+                max_score_source: MaxScoreSource::Fraction,
+                weight_percent: Some(100.0),
+            }],
+            aggregates: Vec::new(),
+            records: scores
+                .iter()
+                .map(|(carnet, score)| GradeRecord {
+                    carnet: (*carnet).to_string(),
+                    name: format!("Estudiante {carnet}"),
+                    email: None,
+                    program: None,
+                    grades: vec![GradeValue::Fraction {
+                        obtained: *score,
+                        total: 10.0,
+                    }],
+                    aggregates: Vec::new(),
+                })
+                .collect(),
+            warnings: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn final_top_shares_ties_between_equal_final_grades() {
+        let first = gradebook(&[("1", 10.0), ("2", 10.0), ("3", 7.0)]);
+        let second = gradebook(&[("1", 10.0), ("2", 10.0), ("3", 7.0)]);
+
+        let analysis = CourseAnalysis::build(Some(&first), Some(&second), None, None);
+        let student = |carnet: &str| {
+            analysis
+                .students
+                .iter()
+                .find(|student| student.carnet == carnet)
+                .expect("el estudiante debe existir")
+        };
+
+        assert_eq!(student("1").final_top, Some(1));
+        assert_eq!(student("2").final_top, Some(1));
+        assert_eq!(student("3").final_top, Some(2));
+        assert_eq!(student("1").final_percentile, Some(100.0));
+        assert_eq!(student("3").final_percentile, Some(0.0));
     }
 }

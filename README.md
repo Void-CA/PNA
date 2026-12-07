@@ -14,7 +14,7 @@ Construida con **Tauri 2 + Rust + React** y persistencia en **SQLite** mediante 
 - Chequeo rápido sin guardar o guardado en la biblioteca local.
 - Detección de archivos idénticos y versiones actualizadas por huella SHA-256 y por contenido: las versiones nuevas reemplazan los datos del parcial y los archivos idénticos se omiten por defecto.
 - Asistencias de solo lectura: vista por sesiones con lista de ausentes, matriz completa opcional y datos que se actualizan al reimportar.
-- Rendimiento académico y derecho a examen separados: bandas 70/60/50 sobre puntos evaluados y asistencia mínima del 80% por parcial.
+- Rendimiento del parcial, proyección y resultado del curso separados del derecho a examen: niveles de puntos perdidos, estados de proyección y asistencia mínima del 80% por parcial.
 - Reportes PDF y CSV de clase, parcial, evaluación y estudiante.
 - Análisis por evaluación: concentración de la pérdida, dificultad y asociación con el rendimiento ordinario (DG01/DG02), con intervalos y sensibilidad a los supuestos.
 - Estado automático del parcial: se cierra cuando el examen tiene al menos una nota mayor que 0; cada parcial vale 100 puntos.
@@ -66,7 +66,7 @@ pnpm backend:test         # pruebas de Rust (dominio + base de datos)
 - **Nota final**: `round((NP1 + NP2) / 2)`.
 - **Aprobación**: nota final ≥ 70.
 - **Puntos necesarios en P2 (con P1 cerrado)**: `139 − NP1`. Si supera 100, el estudiante ya no puede aprobar. El umbral es 139 porque `round((NP1 + NP2) / 2) ≥ 70` admite un promedio de 69.5.
-- **Rendimiento académico**: `NP / puntos evaluados de la clase × 100`, donde los puntos evaluados son las evaluaciones aplicadas (se excluyen las que probablemente no se realizaron). Las notas faltantes del estudiante cuentan en contra. Bandas: ≥70 al día, 60–69 atención, 50–59 bajo, <50 muy bajo. Es una medida descriptiva: no decide si el curso está aprobado.
+- **Rendimiento del parcial**: puntos perdidos sobre puntos disponibles en las evaluaciones aplicadas. Bandas: Excelente menos de 15%, Bueno 15% a menos de 30%, Medio 30% a menos de 35%, Bajo 35% a menos de 40%, Muy Bajo 40% o más. Es un descriptor del parcial, provisional mientras el parcial sigue abierto; no es una proyección ni un riesgo de aprobación.
 - **Proyección del curso**: `139 − (NP1 + NP2 actual)` sobre los puntos que aún puede ganar el estudiante. En el parcial 1 abierto incluye los pendientes de P1 y los 100 puntos de P2; en el parcial 2 incluye solo los pendientes de P2. Estados: asegurado, asequible, condicional, riesgoso, imposible o sin datos. Es una proyección, no una predicción.
 - **Resultado del curso**: aprobado si la nota final llega a 70, reprobado si no; en curso mientras falte la nota final. La nota final oficial, si existe, gobierna sobre la calculada.
 - **Asistencia**: presentes ÷ (presentes + ausentes + justificados). La justificación no cuenta como presente. El derecho a examen se conserva con **80% o más por parcial** y también se decide en el backend.
@@ -96,4 +96,4 @@ pnpm backend:test
 pnpm frontend:test
 ```
 
-Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente, el reemplazo de asistencias y la identidad de estudiantes con cambio de carrera. Las pruebas del frontend cubren las reglas de rendimiento/asistencia y el cálculo de asistencia.
+Las pruebas del dominio usan los archivos reales en `backend/tests/fixtures/`. Las pruebas de base de datos importan una clase completa (notas y asistencia de dos parciales), verifican la nota final contra la columna oficial, la reimportación idempotente, el reemplazo de asistencias y la identidad de estudiantes con cambio de carrera. Las pruebas del frontend cubren las reglas de proyección/resultado, asistencia y el cálculo de asistencia.
