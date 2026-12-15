@@ -260,24 +260,63 @@ fn evaluated_weight_basis(gradebook: &Gradebook) -> EvaluatedWeightBasis {
     let instruments = gradebook
         .evaluations
         .iter()
-        .filter(|evaluation| !is_cec_name(&evaluation.name))
+        .enumerate()
+        .filter(|(_, evaluation)| !is_cec_name(&evaluation.name))
         .collect::<Vec<_>>();
 
-    if !instruments.is_empty()
-        && instruments
+    // Un examen todavía en blanco no debe forzar pesos iguales para todo el
+    // parcial. Solo las evaluaciones con datos definen la escala.
+    let active = instruments
+        .iter()
+        .copied()
+        .filter(|(index, evaluation)| {
+            instrument_has_scores(gradebook, *index, evaluation.max_score)
+        })
+        .collect::<Vec<_>>();
+    let scale = if active.is_empty() {
+        instruments
+    } else {
+        active
+    };
+
+    if !scale.is_empty()
+        && scale
             .iter()
-            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
+            .all(|(_, evaluation)| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
     {
         EvaluatedWeightBasis::Official
-    } else if !instruments.is_empty()
-        && instruments
+    } else if !scale.is_empty()
+        && scale
             .iter()
-            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0))
+            .all(|(_, evaluation)| evaluation.max_score.is_some_and(|max| max > 0.0))
     {
         EvaluatedWeightBasis::MaxScore
     } else {
         EvaluatedWeightBasis::Equal
     }
+}
+
+fn instrument_has_scores(
+    gradebook: &Gradebook,
+    index: usize,
+    max_score: Option<f64>,
+) -> bool {
+    let mut has_value = false;
+    let mut has_positive = false;
+    for value in gradebook
+        .records
+        .iter()
+        .filter_map(|record| record.grades.get(index))
+        .filter_map(GradeValue::raw_score)
+    {
+        has_value = true;
+        if value > 0.0 {
+            has_positive = true;
+            break;
+        }
+    }
+
+    has_positive || (has_value && max_score.is_some_and(|max| max > 0.0))
 }
 
 fn is_cec_name(name: &str) -> bool {
@@ -615,5 +654,41 @@ mod tests {
 
         assert_eq!(analysis.students[0].top, Some(1));
         assert_eq!(analysis.students[0].percentile, Some(100.0));
+    }
+
+    #[test]
+    fn pending_exam_without_scale_uses_other_max_scores() {
+        let mut project = evaluation(0, "Proyecto");
+        project.max_score = Some(25.0);
+        project.weight_percent = None;
+        let mut practice = evaluation(1, "Práctica");
+        practice.max_score = Some(15.0);
+        practice.weight_percent = None;
+        let mut exam = evaluation(2, "Examen");
+        exam.max_score = None;
+        exam.max_score_source = MaxScoreSource::Unknown;
+        exam.weight_percent = None;
+
+        let gradebook = gradebook(
+            vec![project, practice, exam],
+            vec![record(
+                "1",
+                vec![
+                    GradeValue::Fraction {
+                        obtained: 20.0,
+                        total: 25.0,
+                    },
+                    GradeValue::Fraction {
+                        obtained: 12.0,
+                        total: 15.0,
+                    },
+                    GradeValue::NotRecorded,
+                ],
+            )],
+        );
+
+        let analysis = PartialAnalysis::from(&gradebook);
+
+        assert_eq!(analysis.class.evaluated_total, 40.0);
     }
 }

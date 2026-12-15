@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-15T02:23:43.820Z",
+  "privacy": "Synthetic data only. Names, carnets, emails and grades are fictitious.",
+  "structure": "Cada parcial: 60 pts ordinarios + 10 pts CEC + 30 pts examen (70/30).",
+  "datasets": [
+    {
+      "folder": "dataset-01-programacion",
+      "course": "Programación I",
+      "code": "0101",
+      "group": "Gpo 1",
+      "year": "II AÑO",
+      "period": "IIIC-2026",
+      "students": 24,
+      "files": [
+        "01-P1-notas.xlsx",
+        "02-P1-asistencia.xlsx",
+        "03-P2-notas.xlsx",
+        "04-P2-asistencia.xlsx"
+      ],
+      "structure": {
+        "ordinary": 60,
+        "cec": 10,
+        "exam": 30,
+        "p1Closed": true,
+        "p2Closed": false
+      },
+      "expectedPoints": {
+        "partial1": {
+          "registered": 100,
+          "pending": 0
+        },
+        "partial2": {
+          "registered": 70,
+          "pending": 30
+        }
+      },
+      "notes": "Parcial 2 abierto: 70 puntos ordinarios registrados y 30 de examen pendientes."
+    },
+    {
+      "folder": "dataset-02-bases-de-datos",
+      "course": "Bases de Datos",
+      "code": "0202",
+      "group": "Gpo 1",
+      "year": "III AÑO",
+      "period": "IIIC-2026",
+      "students": 22,
+      "files": [
+        "01-P1-notas.xlsx",
+        "02-P1-asistencia.xlsx",
+        "03-P2-notas.xlsx",
+        "04-P2-asistencia.xlsx"
+      ],
+      "structure": {
+        "ordinary": 60,
+        "cec": 10,
+        "exam": 30,
+        "p1Closed": true,
+        "p2Closed": false
+      },
+      "expectedPoints": {
+        "partial1": {
+          "registered": 100,
+          "pending": 0
+        },
+        "partial2": {
+          "registered": 70,
+          "pending": 30
+        }
+      },
+      "notes": "Parcial 2 abierto: 70 puntos ordinarios registrados y 30 de examen pendientes."
+    },
+    {
+      "folder": "dataset-03-redes",
+      "course": "Redes y Sistemas Distribuidos",
+      "code": "0303",
+      "group": "Gpo 2",
+      "year": "IV AÑO",
+      "period": "IIIC-2026",
+      "students": 20,
+      "files": [
+        "01-P1-notas.xlsx",
+        "02-P1-asistencia.xlsx",
+        "03-P2-notas.xlsx",
+        "04-P2-asistencia.xlsx"
+      ],
+      "structure": {
+        "ordinary": 60,
+        "cec": 10,
+        "exam": 30,
+        "p1Closed": true,
+        "p2Closed": true
+      },
+      "expectedPoints": {
+        "partial1": {
+          "registered": 100,
+          "pending": 0
+        },
+        "partial2": {
+          "registered": 100,
+          "pending": 0
+        }
+      },
+      "notes": "Ambos parciales cerrados: nota final definitiva y NOTA FINAL oficial."
+    },
+    {
+      "folder": "dataset-04-casos-limite",
+      "course": "Estructuras de Datos",
+      "code": "0404",
+      "group": "Gpo 3",
+      "year": "II AÑO",
+      "period": "IIIC-2026",
+      "students": 9,
+      "files": [
+        "01-P1-notas.xlsx",
+        "02-P1-asistencia.xlsx",
+        "03-P2-notas.xlsx",
+        "04-P2-asistencia.xlsx"
+      ],
+      "structure": {
+        "ordinary": 60,
+        "cec": 10,
+        "exam": 30,
+        "p1Closed": true,
+        "p2Closed": false
+      },
+      "expectedPoints": {
+        "partial1": {
+          "registered": 100,
+          "pending": 0
+        },
+        "partial2": {
+          "registered": 60,
+          "pending": 40
+        }
+      },
+      "notes": "Incluye una evaluación all-zero, celdas NP/NSP, una sesión de asistencia no realizada y un grupo pequeño."
+    }
+  ]
+}

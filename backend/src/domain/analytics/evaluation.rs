@@ -1320,6 +1320,8 @@ fn dedupe(notes: Vec<MetricNote>) -> Vec<MetricNote> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::grades::model::{EvaluationColumn, GradeRecord};
+    use crate::domain::parsing::metadata::ClassMetadata;
 
     fn series(position: usize, pct: Vec<Option<f64>>) -> EvaluationSeries {
         let all_zero = !pct.is_empty() && pct.iter().all(|value| *value == Some(0.0));
@@ -1339,6 +1341,81 @@ mod tests {
     }
 
     #[test]
+    fn pending_exam_without_scale_does_not_collapse_registered_points() {
+        fn evaluation(
+            index: usize,
+            name: &str,
+            kind: EvaluationKind,
+            max_score: Option<f64>,
+            source: MaxScoreSource,
+        ) -> EvaluationColumn {
+            EvaluationColumn {
+                name: name.to_string(),
+                index,
+                kind,
+                max_score,
+                max_score_source: source,
+                weight_percent: None,
+            }
+        }
+        let gradebook = Gradebook {
+            metadata: ClassMetadata::default(),
+            evaluations: vec![
+                evaluation(
+                    0,
+                    "Proyecto",
+                    EvaluationKind::Ordinary,
+                    Some(25.0),
+                    MaxScoreSource::Fraction,
+                ),
+                evaluation(
+                    1,
+                    "Práctica",
+                    EvaluationKind::Ordinary,
+                    Some(15.0),
+                    MaxScoreSource::Fraction,
+                ),
+                evaluation(
+                    2,
+                    "Examen",
+                    EvaluationKind::Exam,
+                    None,
+                    MaxScoreSource::Unknown,
+                ),
+            ],
+            aggregates: Vec::new(),
+            records: vec![GradeRecord {
+                carnet: "1".to_string(),
+                name: "Estudiante".to_string(),
+                email: None,
+                program: None,
+                grades: vec![
+                    GradeValue::Fraction {
+                        obtained: 20.0,
+                        total: 25.0,
+                    },
+                    GradeValue::Fraction {
+                        obtained: 12.0,
+                        total: 15.0,
+                    },
+                    GradeValue::NotRecorded,
+                ],
+                aggregates: Vec::new(),
+            }],
+            warnings: Vec::new(),
+        };
+
+        let analytics =
+            PartialEvaluationAnalytics::build(&gradebook, PartialStatus::Open, Some(100.0));
+
+        assert_eq!(analytics.weight_basis, WeightBasis::MaxScore);
+        assert_eq!(analytics.observed_weight, 40.0);
+        assert_eq!(analytics.evaluated_weight, 40.0);
+        assert_eq!(analytics.pending_weight, Some(60.0));
+        assert_eq!(analytics.data_status, DataStatus::Partial);
+    }
+
+    #[test]
     fn all_zero_evaluation_is_provisional() {
         let roster = 10;
         let all_zero = series(0, vec![Some(0.0); roster]);
@@ -1348,8 +1425,7 @@ mod tests {
             series: vec![all_zero],
         };
         let stats = series_stats(&context.series[0]);
-        let concentration =
-            build_concentration(&context, &context.series[0], &stats).unwrap();
+        let concentration = build_concentration(&context, &context.series[0], &stats).unwrap();
         assert_eq!(concentration.validity, Validity::Provisional);
         assert!(concentration.notes.contains(&MetricNote::AllZero));
     }

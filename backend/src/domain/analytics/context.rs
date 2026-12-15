@@ -69,27 +69,77 @@ impl EvaluationContext {
 }
 
 pub(crate) fn detected_weight_basis(gradebook: &Gradebook) -> WeightBasis {
-    let instruments = gradebook
-        .evaluations
-        .iter()
-        .filter(|evaluation| !is_cec(&evaluation.name))
-        .collect::<Vec<_>>();
+    let instruments = scale_instruments(gradebook);
 
     if !instruments.is_empty()
         && instruments
             .iter()
-            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
+            .all(|(_, evaluation)| evaluation.weight_percent.is_some_and(|weight| weight > 0.0))
     {
         WeightBasis::Official
     } else if !instruments.is_empty()
         && instruments
             .iter()
-            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0))
+            .all(|(_, evaluation)| evaluation.max_score.is_some_and(|max| max > 0.0))
     {
         WeightBasis::MaxScore
     } else {
         WeightBasis::Equal
     }
+}
+
+/// Evaluaciones que definen la escala del parcial.
+///
+/// Excluye los componentes (CEC) y, cuando ya hay datos, las evaluaciones sin
+/// registrar. Un examen todavía en blanco no debe degradar toda la escala a
+/// pesos iguales: eso convertía el parcial en `2/100` cuando solo había dos
+/// evaluaciones con notas.
+fn scale_instruments(gradebook: &Gradebook) -> Vec<(usize, &EvaluationColumn)> {
+    let instruments = gradebook
+        .evaluations
+        .iter()
+        .enumerate()
+        .filter(|(_, evaluation)| !is_cec(&evaluation.name))
+        .collect::<Vec<_>>();
+
+    let active = instruments
+        .iter()
+        .copied()
+        .filter(|(index, evaluation)| {
+            instrument_has_scores(gradebook, *index, evaluation.max_score)
+        })
+        .collect::<Vec<_>>();
+
+    if active.is_empty() {
+        instruments
+    } else {
+        active
+    }
+}
+
+fn instrument_has_scores(
+    gradebook: &Gradebook,
+    index: usize,
+    max_score: Option<f64>,
+) -> bool {
+    let mut has_value = false;
+    let mut has_positive = false;
+    for value in gradebook
+        .records
+        .iter()
+        .filter_map(|record| record.grades.get(index))
+        .filter_map(GradeValue::raw_score)
+    {
+        has_value = true;
+        if value > 0.0 {
+            has_positive = true;
+            break;
+        }
+    }
+
+    // Un examen con todas las celdas en 0 y sin máximo conocido se trata como
+    // todavía no aplicado; una evaluación all-zero con máximo sí define escala.
+    has_positive || (has_value && max_score.is_some_and(|max| max > 0.0))
 }
 
 /// Escalas plausibles para el mismo conjunto de evaluaciones.
@@ -98,20 +148,16 @@ pub(crate) fn detected_weight_basis(gradebook: &Gradebook) -> WeightBasis {
 /// recurso cuando no hay ni pesos oficiales ni máximos. Comparar `MaxScore`
 /// contra `Equal` no aporta información sobre la ponderación real.
 pub(crate) fn supported_weight_bases(gradebook: &Gradebook) -> Vec<WeightBasis> {
-    let instruments = gradebook
-        .evaluations
-        .iter()
-        .filter(|evaluation| !is_cec(&evaluation.name))
-        .collect::<Vec<_>>();
+    let instruments = scale_instruments(gradebook);
 
     let official = !instruments.is_empty()
         && instruments
             .iter()
-            .all(|evaluation| evaluation.weight_percent.is_some_and(|weight| weight > 0.0));
+            .all(|(_, evaluation)| evaluation.weight_percent.is_some_and(|weight| weight > 0.0));
     let max_score = !instruments.is_empty()
         && instruments
             .iter()
-            .all(|evaluation| evaluation.max_score.is_some_and(|max| max > 0.0));
+            .all(|(_, evaluation)| evaluation.max_score.is_some_and(|max| max > 0.0));
 
     match (official, max_score) {
         (true, true) => vec![WeightBasis::Official, WeightBasis::MaxScore],
@@ -138,7 +184,13 @@ fn build_series(
         WeightBasis::MaxScore => evaluation.max_score.filter(|m| *m > 0.0),
         WeightBasis::Equal => None,
     }
-    .unwrap_or(1.0);
+    .unwrap_or(if weight_basis == WeightBasis::Equal {
+        1.0
+    } else {
+        // Una evaluación sin escala ni peso todavía no aporta puntos
+        // declarados; asignarle 1.0 inventaría un total distinto de 100.
+        0.0
+    });
 
     let mut pct = Vec::with_capacity(roster);
     let mut heterogeneous_max = false;
@@ -286,6 +338,61 @@ mod tests {
         assert_eq!(context.weight_basis, WeightBasis::Equal);
         assert_eq!(context.series[0].weight, 1.0);
         assert_eq!(context.series[1].weight, 1.0);
+    }
+
+    #[test]
+    fn pending_exam_without_scale_keeps_max_score_weights() {
+        let mut exam = evaluation("Examen", None, None);
+        exam.kind = EvaluationKind::Exam;
+        let gradebook = gradebook_with_grades(
+            vec![
+                evaluation("Proyecto", Some(25.0), None),
+                evaluation("Práctica", Some(15.0), None),
+                exam,
+            ],
+            vec![
+                GradeValue::Fraction {
+                    obtained: 20.0,
+                    total: 25.0,
+                },
+                GradeValue::Fraction {
+                    obtained: 12.0,
+                    total: 15.0,
+                },
+                GradeValue::NotRecorded,
+            ],
+        );
+
+        let context = EvaluationContext::from_gradebook(&gradebook);
+        assert_eq!(context.weight_basis, WeightBasis::MaxScore);
+        assert_eq!(context.series[0].weight, 25.0);
+        assert_eq!(context.series[1].weight, 15.0);
+        assert_eq!(context.series[2].weight, 0.0);
+        assert_eq!(context.observed_weight(), 40.0);
+        assert_eq!(
+            supported_weight_bases(&gradebook),
+            vec![WeightBasis::MaxScore]
+        );
+    }
+
+    fn gradebook_with_grades(
+        evaluations: Vec<EvaluationColumn>,
+        grades: Vec<GradeValue>,
+    ) -> Gradebook {
+        Gradebook {
+            metadata: ClassMetadata::default(),
+            evaluations,
+            aggregates: Vec::new(),
+            records: vec![GradeRecord {
+                carnet: "1".to_string(),
+                name: "Estudiante".to_string(),
+                email: None,
+                program: None,
+                grades,
+                aggregates: Vec::new(),
+            }],
+            warnings: Vec::new(),
+        }
     }
 
     #[test]
